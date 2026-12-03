@@ -10,6 +10,9 @@
   import { closeWindow, focusWindow, moveWindow, resizeWindow, setWindowMode, windows, winKey } from '../lib/windows.svelte';
   import Icon from './Icon.svelte';
   import WikiLinks from './WikiLinks.svelte';
+  import TicketNumber from './TicketNumber.svelte';
+  import { changeTicketNumber, copyNumber } from '../lib/ticketNumbers.svelte';
+  import { oldNumberItems } from '../lib/trayActions';
   import MopRun from './MopRun.svelte';
   import { phone } from '../lib/phone.svelte';
   import { dragButton } from '../lib/rightDrag';
@@ -247,12 +250,28 @@
     ondblclick={() => !phone.on && setWindowMode(key, win.mode === 'full' ? 'open' : 'full')}
     use:paperMenu={() => {
       // A note's window: right-click the title bar to change its kind or move it to the wiki.
+      // A ticket's: copy or change its number (round 22).
+      if (win.kind === 'tray' && title) {
+        const number = title;
+        return {
+          sections: [
+            {
+              head: number,
+              items: [
+                { label: 'Copy ticket number', icon: 'copy', act: () => void copyNumber(number) },
+                ...oldNumberItems(number),
+                { label: 'Change ticket number…', icon: 'edit', act: () => void changeTicketNumber(number) },
+              ],
+            },
+          ],
+        };
+      }
       const sections = win.kind === 'note' && note ? noteKindSections(note) : [];
       return sections.length ? { sections } : null;
     }}
   >
     <span class="ic" aria-hidden="true"></span>
-    <span class="ttl">{title || '…'}</span>
+    <span class="ttl">{#if win.kind === 'tray' && title}<TicketNumber number={title} inline />{:else}{title || '…'}{/if}</span>
     <span class="sub">{sub}</span>
     <!-- A phone shows one window at a time, full screen: only Close. -->
     {#if !phone.on}

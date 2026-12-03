@@ -23,6 +23,7 @@
   import ShortcutOverlay from '../components/ShortcutOverlay.svelte';
   import Toast from '../components/Toast.svelte';
   import DayPrompt from '../components/DayPrompt.svelte';
+  import RenumberPrompt from '../components/RenumberPrompt.svelte';
   import Settings from '../views/Settings.svelte';
   import Canvas from '../views/Canvas.svelte';
   import Day from '../views/Day.svelte';
@@ -186,6 +187,7 @@
 <PaperMenu />
 <Toast />
 <DayPrompt />
+<RenumberPrompt />
 <ShortcutOverlay />
 
 <style>

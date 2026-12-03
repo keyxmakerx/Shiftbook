@@ -23,6 +23,7 @@
   import MopChip from './MopChip.svelte';
   import { openMopWindow } from '../lib/mops.svelte';
   import RenameBox from './RenameBox.svelte';
+  import TicketNumber from './TicketNumber.svelte';
   import { renaming, startRename } from '../lib/rename.svelte';
   import { workTickets } from '../lib/workTickets';
   import { moreLines } from '../lib/putOnTicket';
@@ -433,7 +434,7 @@
     <span class="kind">
       {#if t.item.done}Ticket{:else}<span class="open">Still open</span>{/if} · {fmtMinutes(t.item.minutes)}{dayWord(t.date)}
     </span>
-    <span class="title mono">{t.item.ticket}</span>
+    <span class="title mono"><TicketNumber number={t.item.ticket} /></span>
     <!-- A ticket's MOP shows here; "+ MOP" stays off the card's front (round 19): it's in the
          slide-out, the right-click menu and Ctrl+Space. -->
     <MopChip ticket={t.item.ticket} />

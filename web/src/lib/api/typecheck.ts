@@ -59,6 +59,7 @@ import type { WikiView as GenWikiList } from './generated/WikiView';
 import type { WikiPageView as GenWikiPage } from './generated/WikiPageView';
 import type { NoteVersionView as GenNoteVersion } from './generated/NoteVersionView';
 import type { MopRunView as GenMopRun } from './generated/MopRunView';
+import type { OldNumbersView as GenOldNumbers } from './generated/OldNumbersView';
 import type { MopTemplateView as GenMopTemplate } from './generated/MopTemplateView';
 import type { PinOutcome as GenPinOutcome } from './generated/PinOutcome';
 import type { Prefs as GenPrefs } from './generated/Prefs';
@@ -159,6 +160,7 @@ export type Checks = [
   Assert<Same<Ui.WikiPage, GenWikiPage>>,
   Assert<Same<Ui.NoteVersion, GenNoteVersion>>,
   Assert<Same<Ui.MopRun, GenMopRun>>,
+  Assert<Same<Ui.OldNumbers, GenOldNumbers>>,
   Assert<Same<Ui.MopTemplate, GenMopTemplate>>,
   Assert<Same<Ui.PinOutcome, GenPinOutcome>>,
   Assert<Same<Ui.Prefs, GenPrefs>>,

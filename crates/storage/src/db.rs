@@ -114,6 +114,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "MOPs on their change ticket",
         include_str!("../migrations/0021_mop_runs.sql"),
     ),
+    (
+        25,
+        "a ticket's earlier numbers",
+        include_str!("../migrations/0025_old_ticket_numbers.sql"),
+    ),
 ];
 
 fn migrator() -> Migrator {

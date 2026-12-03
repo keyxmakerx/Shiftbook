@@ -53,6 +53,8 @@ fn main() {
             "same_work",
             "items",
             "item_set_done",
+            "ticket_renumber",
+            "ticket_old_numbers",
             "parse_capture_line",
             "capture_log",
             "tray_day",

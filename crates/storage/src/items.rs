@@ -7,17 +7,24 @@
 
 use std::collections::HashMap;
 
+use shiftbook_core::ids::NoteId;
 use shiftbook_core::ids::{ItemId, OwnerId, ProjectId, RecurringTaskId};
-use shiftbook_core::items::{done_from, reopens, seed_item, ItemKind, Occurrence};
+use shiftbook_core::items::{
+    done_from, join_old_numbers, old_numbers_after, parse_old_numbers, reopens, seed_item,
+    swap_number, ItemKind, Occurrence,
+};
 use shiftbook_core::minutes::Minutes;
 use shiftbook_core::model::EntryTarget;
+use shiftbook_core::notes::join_tags;
 use shiftbook_core::samework::{ticket_so_far, SoFar};
 use sqlx::sqlite::SqliteConnection;
 use sqlx::Row;
 use time::Date;
 
+use crate::change::one_ticket;
+use crate::notes::NoteInput;
 use crate::repo::{now_text, parse_opt_ts, parse_ts, parse_uuid, Result};
-use crate::work::{corrupt_date, opt_uuid};
+use crate::work::{corrupt_date, opt_uuid, sync_tray};
 
 /// What a row copies from its item when it's made.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -609,6 +616,134 @@ impl crate::SqliteStore {
         set_item_done(&mut tx, owner, item, done, from).await?;
         tx.commit().await?;
         Ok(())
+    }
+
+    /// Give a ticket a new number (round 22): its notepad, MOPs, time and days all stay with
+    /// it, and every copy of the number (tray rows, tickets on entries, the days' roll-ups)
+    /// changes too. With `remember`, the number it leaves is kept with the ticket so it can
+    /// still be copied and found; without, as when the change is undone, it's only let go of
+    /// the number it goes back to. Whole mentions of the old number in its MOPs' titles and
+    /// steps change as well. Returns the new number as stored.
+    ///
+    /// A number that's already another ticket's is refused ([`StorageError::Duplicate`]),
+    /// as are blank text and more than one number.
+    pub async fn renumber_ticket(
+        &self,
+        owner: OwnerId,
+        from: &str,
+        to: &str,
+        remember: bool,
+    ) -> Result<String> {
+        let to = one_ticket(to)?;
+        let mut tx = self.write_tx().await?;
+        let row: Option<(String, String, String)> = sqlx::query_as(
+            "SELECT id, number, old_numbers FROM items WHERE owner_id = $1 \
+             AND lower(number) = lower($2) AND deleted_at IS NULL",
+        )
+        .bind(owner.to_string())
+        .bind(from.trim())
+        .fetch_optional(&mut *tx)
+        .await?;
+        let (item, number, old) = row.ok_or(crate::StorageError::NotFound)?;
+        if number == to {
+            return Ok(to);
+        }
+        let taken: Option<String> = sqlx::query_scalar(
+            "SELECT id FROM items WHERE owner_id = $1 AND lower(number) = lower($2) \
+             AND deleted_at IS NULL AND id <> $3",
+        )
+        .bind(owner.to_string())
+        .bind(&to)
+        .bind(&item)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if taken.is_some() {
+            return Err(crate::StorageError::Duplicate(to));
+        }
+        let old = old_numbers_after(&parse_old_numbers(&old), &number, &to, remember);
+        let now = now_text();
+        sqlx::query(
+            "UPDATE items SET number = $1, old_numbers = $2, updated_at = $3 \
+             WHERE id = $4 AND owner_id = $5",
+        )
+        .bind(&to)
+        .bind(join_old_numbers(&old))
+        .bind(&now)
+        .bind(&item)
+        .bind(owner.to_string())
+        .execute(&mut *tx)
+        .await?;
+        for sql in [
+            "UPDATE ticket_tray SET ticket_number = $1, updated_at = $2 \
+             WHERE owner_id = $3 AND item_id = $4",
+            "UPDATE tickets SET ticket_number = $1, updated_at = $2 \
+             WHERE owner_id = $3 AND item_id = $4",
+        ] {
+            sqlx::query(sql)
+                .bind(&to)
+                .bind(&now)
+                .bind(owner.to_string())
+                .bind(&item)
+                .execute(&mut *tx)
+                .await?;
+        }
+        // Each day's roll-up entry lists its tray's numbers: build them again.
+        let days: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT date FROM ticket_tray WHERE owner_id = $1 AND item_id = $2 \
+             AND deleted_at IS NULL",
+        )
+        .bind(owner.to_string())
+        .bind(&item)
+        .fetch_all(&mut *tx)
+        .await?;
+        for day in days {
+            sync_tray(&mut tx, owner, corrupt_date(&day)?).await?;
+        }
+        let mops: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM mop_runs WHERE owner_id = $1 AND item_id = $2 AND deleted_at IS NULL",
+        )
+        .bind(owner.to_string())
+        .bind(&item)
+        .fetch_all(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        // The MOPs' words go through the usual save, so each keeps its earlier version.
+        for id in mops {
+            let id = NoteId::from_uuid(parse_uuid(&id)?);
+            let Ok(note) = self.get_note(owner, id).await else {
+                continue;
+            };
+            let title = swap_number(&note.title, &number, &to);
+            let body = swap_number(&note.body, &number, &to);
+            if title == note.title && body == note.body {
+                continue;
+            }
+            let input = NoteInput {
+                kind: note.kind,
+                title,
+                body,
+                project: note.project_id,
+                tags: join_tags(&note.tags),
+                template: note.template,
+            };
+            self.update_note(owner, id, &input).await?;
+        }
+        Ok(to)
+    }
+
+    /// Tickets that had other numbers before: (number now, earlier numbers oldest first).
+    pub async fn ticket_old_numbers(&self, owner: OwnerId) -> Result<Vec<(String, Vec<String>)>> {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT number, old_numbers FROM items WHERE owner_id = $1 AND number IS NOT NULL \
+             AND old_numbers <> '' AND deleted_at IS NULL ORDER BY number",
+        )
+        .bind(owner.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(n, old)| (n, parse_old_numbers(&old)))
+            .collect())
     }
 }
 

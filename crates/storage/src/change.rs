@@ -93,7 +93,7 @@ fn run_from_row(row: &SqliteRow) -> Result<MopRun> {
 }
 
 /// One ticket number, as the tray would take it. Blank or more than one: refused.
-fn one_ticket(ticket: &str) -> Result<String> {
+pub(crate) fn one_ticket(ticket: &str) -> Result<String> {
     match new_tray_tickets::<&str>(&[], ticket)?.as_slice() {
         [one] => Ok(one.clone()),
         _ => Err(CoreError::NotAChoice {

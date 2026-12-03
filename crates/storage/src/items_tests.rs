@@ -230,3 +230,111 @@ fn a_mix_of_actions_keeps_every_copy_in_step() {
         assert_in_step(&s, me).await;
     });
 }
+
+#[test]
+fn a_ticket_keeps_everything_when_its_number_changes() {
+    use crate::change::MopFrom;
+    use crate::StorageError;
+
+    let dir = TestDir::new("items-renumber");
+    block_on(async {
+        let (s, me) = setup(&dir).await;
+        let day = date!(2026 - 12 - 01);
+        let next = date!(2026 - 12 - 02);
+        let tray = s.tray_add(me, day, "CHG0148775").await.unwrap();
+        s.tray_set_note(me, tray.items[0].id, "Cert renewal, call the NOC first")
+            .await
+            .unwrap();
+        s.tray_add(me, next, "CHG0148775").await.unwrap();
+        s.create_entry(me, &input(next, 30, "Prep the cert"), "CHG0148775")
+            .await
+            .unwrap();
+        let mop = s
+            .attach_mop(
+                me,
+                "CHG0148775",
+                MopFrom::Blank("MOP-Renewal-CHG0148775".into()),
+                day,
+            )
+            .await
+            .unwrap();
+        let mut body = s.get_note(me, mop.id).await.unwrap();
+        body.body = "1. Tell the NOC CHG0148775 is starting".into();
+        s.update_note(
+            me,
+            mop.id,
+            &crate::notes::NoteInput {
+                kind: body.kind,
+                title: body.title.clone(),
+                body: body.body.clone(),
+                project: None,
+                tags: String::new(),
+                template: false,
+            },
+        )
+        .await
+        .unwrap();
+        s.tray_add(me, day, "CHG0200000").await.unwrap();
+
+        // Already another ticket's number: refused, nothing changes.
+        assert!(matches!(
+            s.renumber_ticket(me, "CHG0148775", "chg0200000", true)
+                .await,
+            Err(StorageError::Duplicate(_))
+        ));
+        assert!(s
+            .renumber_ticket(me, "CHG0148775", "  ", true)
+            .await
+            .is_err());
+        assert!(s.renumber_ticket(me, "CHG404", "CHG1", true).await.is_err());
+
+        let new = s
+            .renumber_ticket(me, "chg0148775", " chg0149001 ", true)
+            .await
+            .unwrap();
+        assert_eq!(new, "CHG0149001");
+        // Every day, the entry's ticket and the roll-ups say the new number.
+        for d in [day, next] {
+            let tray = s.tray_day(me, d).await.unwrap();
+            assert!(tray.items.iter().any(|i| i.ticket_number == "CHG0149001"));
+            assert!(!tray.items.iter().any(|i| i.ticket_number == "CHG0148775"));
+        }
+        let entries = s.list_entries(me, next, next).await.unwrap();
+        let numbers: Vec<&str> = entries
+            .iter()
+            .flat_map(|e| e.tickets.iter().map(|t| t.ticket_number.as_str()))
+            .collect();
+        assert!(numbers.contains(&"CHG0149001"));
+        assert!(!numbers.contains(&"CHG0148775"));
+        // The notepad and the MOP stayed with it; the MOP's words say the new number.
+        let tray = s.tray_day(me, day).await.unwrap();
+        let row = tray
+            .items
+            .iter()
+            .find(|i| i.ticket_number == "CHG0149001")
+            .unwrap();
+        assert_eq!(
+            row.note.as_deref(),
+            Some("Cert renewal, call the NOC first")
+        );
+        let runs = s.mop_runs(me, Some("CHG0149001")).await.unwrap();
+        assert_eq!(runs.len(), 1);
+        let mop = s.get_note(me, mop.id).await.unwrap();
+        assert_eq!(mop.title, "MOP-Renewal-CHG0149001");
+        assert_eq!(mop.body, "1. Tell the NOC CHG0149001 is starting");
+        // The old number is remembered.
+        assert_eq!(
+            s.ticket_old_numbers(me).await.unwrap(),
+            [("CHG0149001".to_string(), vec!["CHG0148775".to_string()])]
+        );
+        assert_in_step(&s, me).await;
+
+        // Undo: back to the old number, and nothing remembered.
+        s.renumber_ticket(me, "CHG0149001", "CHG0148775", false)
+            .await
+            .unwrap();
+        assert!(s.ticket_old_numbers(me).await.unwrap().is_empty());
+        assert_eq!(s.mop_runs(me, Some("CHG0148775")).await.unwrap().len(), 1);
+        assert_in_step(&s, me).await;
+    });
+}

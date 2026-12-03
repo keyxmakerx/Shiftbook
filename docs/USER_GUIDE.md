@@ -53,7 +53,10 @@ works the way it does is in `DECISIONS.md`.
   they roll up into one “Tickets” entry for the day; a box beside each ticket takes a few
   words, and its slide-out holds a full notepad; a new ticket starts **Still open** and comes
   back each day until you **tick** it done; give a ticket a project and its minutes count under
-  that project instead); the entries list with +15m/+30m/+1h and ticket chips you click to copy
+  that project instead); the entries list with +15m/+30m/+1h and ticket chips you click to copy (any ticket number
+  copies on a click, even while protected; right-click → **Change ticket number…** when a change
+  is raised again under a new number, and the old one stays small underneath as "was …", click
+  to copy it)
   (click an entry for the same slide-out as on the Desk). +15m/+30m/+1h on an entry from an
   earlier day adds the time today (to today's entry with the same title and project, or a copy
   of it), never to the old day; on Day, it goes to the day you have open; **Notes** (Jot a quick thought, Today's note that saves as you type, and recent

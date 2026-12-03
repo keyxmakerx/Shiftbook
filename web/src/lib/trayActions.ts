@@ -13,6 +13,7 @@ import { app, attempt, flashEntry, projectById, refresh } from './store.svelte';
 import { toast } from './toast.svelte';
 import { repeating, repeatingChoices } from './repeating.svelte';
 import { openWindow } from './windows.svelte';
+import { changeTicketNumber, wasOf } from './ticketNumbers.svelte';
 
 /** Show a changed tray: the open day's tray updates, everything else reloads. */
 export async function applyTray(day: TrayDay | undefined): Promise<void> {
@@ -98,6 +99,13 @@ async function copy(text: string, what: string) {
   toast((await copyText(text)) ? `Copied ${what}` : "Couldn't copy here.");
 }
 
+/** "Copy old number CHG…" for each number a ticket had before (round 22), newest first. */
+export function oldNumberItems(ticket: string): MenuItem[] {
+  return [...wasOf(ticket)]
+    .reverse()
+    .map((n) => ({ label: `Copy old number ${n}`, icon: 'copy' as const, act: () => void copy(n, `the old number, ${n}`) }));
+}
+
 /**
  * A tray ticket's paper menu. `notepad` opens its notepad where it is shown. About a dozen
  * rows (the daily-use review, 10 Nov): time, days and projects open in place under their own
@@ -147,11 +155,13 @@ export function trayMenu(item: TrayItem, notepad?: () => void): MenuSpec {
     pinMenuItem('tray', item.id),
     { label: 'Pop out the notepad', icon: 'expand', act: () => openWindow('tray', item.id) },
     { label: 'Copy ticket number', icon: 'copy', act: () => void copy(item.ticket, item.ticket) },
+    ...oldNumberItems(item.ticket),
     ...item.links.map((l) => ({
       label: `Copy ${l.fieldName} link`,
       icon: 'link' as const,
       act: () => void copy(l.url, 'the link'),
     })),
+    { label: 'Change ticket number…', icon: 'edit', act: () => void changeTicketNumber(item.ticket) },
   ];
   if (!hasMop) more.push({ label: 'Attach a MOP…', icon: 'book', act: () => attachMop(item.ticket) });
   items.push({ label: 'More', icon: 'more', sub: [{ items: more }] });
@@ -181,11 +191,13 @@ export function carriedMenu(item: CarriedItem, notepad?: () => void): MenuSpec {
             act: () => void carryCarried(item),
           },
           { label: 'Copy ticket number', icon: 'copy', act: () => void copy(item.ticket, item.ticket) },
+          ...oldNumberItems(item.ticket),
           ...item.links.map((l) => ({
             label: `Copy ${l.fieldName} link`,
             icon: 'link' as const,
             act: () => void copy(l.url, 'the link'),
           })),
+          { label: 'Change ticket number…', icon: 'edit', act: () => void changeTicketNumber(item.ticket) },
         ],
       },
     ],

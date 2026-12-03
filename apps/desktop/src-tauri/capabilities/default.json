@@ -56,6 +56,8 @@
     "allow-same-work",
     "allow-items",
     "allow-item-set-done",
+    "allow-ticket-renumber",
+    "allow-ticket-old-numbers",
     "allow-parse-capture-line",
     "allow-capture-log",
     "allow-tray-day",

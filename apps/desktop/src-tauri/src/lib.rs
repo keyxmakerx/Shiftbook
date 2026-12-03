@@ -755,6 +755,8 @@ pub fn run() {
             api::same_work,
             api::items,
             api::item_set_done,
+            api::ticket_renumber,
+            api::ticket_old_numbers,
             api::parse_capture_line,
             api::capture_log,
             api::tray_day,
