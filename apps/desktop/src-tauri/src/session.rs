@@ -796,8 +796,15 @@ impl VaultSession {
     pub async fn automatic_backup(&self) -> Result<bool, CommandError> {
         let made = self.make_automatic_backup().await;
         let problem = match made {
-            // Locked meanwhile, or not due: nothing new is known.
-            Ok(false) | Err(CommandError::Locked) => return made,
+            Err(CommandError::Locked) => return made,
+            // Not due: today's backup is there after all. That says nothing about damage.
+            Ok(false) => {
+                let mut inner = self.inner.lock().await;
+                if inner.backup_problem == Some(BackupProblem::NotSaved) {
+                    inner.backup_problem = None;
+                }
+                return made;
+            }
             Ok(true) => None,
             Err(CommandError::DataDamaged) => Some(BackupProblem::DataDamaged),
             Err(_) => Some(BackupProblem::NotSaved),
@@ -817,9 +824,7 @@ impl VaultSession {
             return Ok(false);
         }
         let inner = self.inner.lock().await;
-        let Some(session) = inner.session.as_ref() else {
-            return Ok(false);
-        };
+        let session = inner.session.as_ref().ok_or(CommandError::Locked)?;
         let bytes = self
             .backup_bytes(&session.store, &session.vault)
             .await
@@ -1529,6 +1534,16 @@ mod tests {
             );
             std::fs::remove_file(backups_dir(&dir.0)).unwrap();
             assert_eq!(session.automatic_backup().await, Ok(true));
+            assert_eq!(session.backup_problem().await, Ok(None));
+
+            // The folder was away for a while, with today's backup already in it.
+            let away = dir.0.join("away");
+            std::fs::rename(backups_dir(&dir.0), &away).unwrap();
+            std::fs::write(backups_dir(&dir.0), b"in the way").unwrap();
+            assert!(session.automatic_backup().await.is_err());
+            std::fs::remove_file(backups_dir(&dir.0)).unwrap();
+            std::fs::rename(&away, backups_dir(&dir.0)).unwrap();
+            assert_eq!(session.automatic_backup().await, Ok(false));
             assert_eq!(session.backup_problem().await, Ok(None));
             session.lock().await.unwrap();
         });

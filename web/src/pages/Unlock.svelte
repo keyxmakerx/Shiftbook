@@ -182,7 +182,7 @@
       {rescue === 'data_missing'
         ? 'the file with your work in it is missing from this computer.'
         : "the file with your work in it can't be read."}
-      Restore a backup to carry on. Nothing has been deleted.
+      Restore a backup to carry on. Shiftbook hasn't changed anything.
     </p>
     <div class="rescue">
       <RestoreBackup broken onRestored={() => onUnlocked(kind === 'recovery_key', false)} />

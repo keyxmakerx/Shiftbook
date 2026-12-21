@@ -181,7 +181,7 @@
         return `${i.about.count === 1 ? 'To-do' : `${i.about.count} to-dos`} open · ${i.about.words}`;
       case 'backup_failed':
         return i.about.damaged
-          ? 'Go back to a backup from before it was damaged. Your older backups are safe.'
+          ? 'Go back to a backup from before it was damaged. Backups are kept in separate files.'
           : 'Your work is saved, but there is no new backup of it. The disk may be full.';
       case 'still_open':
         return i.about.tickets.join(' · ');
