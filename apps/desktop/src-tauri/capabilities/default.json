@@ -68,6 +68,8 @@
     "allow-same-work",
     "allow-items",
     "allow-item-set-done",
+    "allow-ticket-renumber",
+    "allow-ticket-old-numbers",
     "allow-parse-capture-line",
     "allow-capture-lines-of",
     "allow-capture-log",

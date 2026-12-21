@@ -2,6 +2,23 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## Asked in chat — 3 Dec 2026 (a ticket's number can change; click a number to copy it)
+The owner asked for both directly in chat, so they skipped the sign-off sheet:
+- **Change ticket number…** (right-click a ticket's chip or Desk card → More, or the title bar
+  of its pop-out notepad), for a change that was cancelled and raised again. The notepad, MOPs,
+  time and days stay with the ticket. Every copy of the number changes too: tray rows, tickets on
+  entries, and the days' roll-ups. Whole mentions of the old number in its MOPs' titles and
+  steps also change, and each MOP keeps its earlier version. A number that is already another
+  ticket's is refused, and Undo puts the old number back.
+  The rule is `old_numbers_after` / `swap_number` in core; storage is `renumber_ticket`.
+- **The old number is kept**, quiet and out of the way: a small grey "was CHG…" under the new
+  number on the Desk card, the pop-out and the MOP window, and after the chip in the tray, the
+  entries and the Tickets page. Click it to copy the old number; the menus also have "Copy old
+  number". Find matches old numbers too. Migration `0025_old_ticket_numbers.sql` (numbered 25
+  to leave 22 to 24 to the open round 21 branch) adds `items.old_numbers`.
+- **Click a ticket number to copy it, even while protected**: the number on a Desk card, in a
+  pop-out's title bar and in the MOP window now copies on click, as the chips already did.
+
 ## Round 22 — 18 Nov 2026 (waiting for an answer)
 One card, `r22-code-blocks` (`rounds/r22-code-blocks.json`): the owner's note on `r21-notepads`
 drawn as a plan. Pasted command output becomes a fixed-width block inside a notepad, labelled

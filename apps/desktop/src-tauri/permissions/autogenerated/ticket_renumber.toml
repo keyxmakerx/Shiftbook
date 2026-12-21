@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ticket-renumber"
+description = "Enables the ticket_renumber command without any pre-configured scope."
+commands.allow = ["ticket_renumber"]
+
+[[permission]]
+identifier = "deny-ticket-renumber"
+description = "Denies the ticket_renumber command without any pre-configured scope."
+commands.deny = ["ticket_renumber"]

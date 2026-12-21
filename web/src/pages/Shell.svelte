@@ -33,6 +33,7 @@
   import LeavePrompt from '../components/LeavePrompt.svelte';
   import { lockOrOffer, watchLeave } from '../lib/leave.svelte';
   import { watchRecent } from '../lib/recent.svelte';
+  import RenumberPrompt from '../components/RenumberPrompt.svelte';
   import Settings from '../views/Settings.svelte';
   import Canvas from '../views/Canvas.svelte';
   import Day from '../views/Day.svelte';
@@ -221,6 +222,7 @@
 <LeavePrompt />
 <AskText />
 <FindBar />
+<RenumberPrompt />
 <ShortcutOverlay />
 
 <style>

@@ -61,7 +61,9 @@ works the way it does is in `DECISIONS.md`.
   day you pick: it waits under **Snoozed (2)**, still counts as open, and comes back on its
   day, or sooner if you work on it or press Wake; give a ticket a project and its minutes count under
   that project instead); the entries list with +15m/+30m/+1h and ticket chips you click to copy
-  (click an entry for the same slide-out as on the Desk). Right-click an entry, then More:
+  (any ticket number copies on a click, even while protected; right-click → **Change ticket
+  number…** when a change is raised again under a new number, and the old one stays small
+  underneath as "was …", click to copy it). Click an entry for the same slide-out as on the Desk. Right-click an entry, then More:
   **Split in two…** shares its time between it and a new entry (name both, use − and + for the
   time; the first keeps the tickets and the notepad), and **Merge with** puts another entry
   from the same day into it (its time, notes and tickets come over). On the Desk, select two
