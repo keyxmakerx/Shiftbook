@@ -512,4 +512,84 @@ mod tests {
             assert_eq!(desk.cards.len(), 3, "work, the done ticket, the jot");
         });
     }
+
+    /// Months later: moved cards from back then are off the Desk, a ticket still open stays,
+    /// and the Archive counts what it holds (not what was deleted since).
+    #[test]
+    fn old_moved_cards_leave_and_the_archive_is_counted() {
+        use crate::session::VaultSession;
+        use crate::test_support::{block_on, TempDir};
+        use shiftbook_core::canvas::Drawer;
+        use shiftbook_storage::work::EntryInput;
+
+        let dir = TempDir::new("desk-later");
+        let session = VaultSession::new(Some(dir.0.clone()));
+        block_on(async {
+            session
+                .setup(crate::session::take_secret("a long enough password".into()))
+                .await
+                .unwrap();
+            let (store, me) = session.data().await.unwrap();
+            let then = date!(2026 - 10 - 22);
+            let mut entries = Vec::new();
+            for title in ["Moved", "Pinned", "Archived", "Archived, deleted"] {
+                let input = EntryInput {
+                    date: then,
+                    minutes: Minutes(30),
+                    description: title.into(),
+                    project: None,
+                    recurring: None,
+                    category: None,
+                    next_step: None,
+                    timesheet_code_id: None,
+                };
+                let rec = store.create_entry(me, &input, "").await.unwrap();
+                let id = *rec.entry.id.as_uuid();
+                store
+                    .move_card(me, CardKind::Entry, id, 40, 40)
+                    .await
+                    .unwrap();
+                entries.push((rec.entry.id, id));
+            }
+            store
+                .pin(me, CardKind::Entry, entries[1].1, None)
+                .await
+                .unwrap();
+            for (_, id) in &entries[2..] {
+                store
+                    .file_card(me, (CardKind::Entry, *id), Drawer::Archive)
+                    .await
+                    .unwrap();
+            }
+            store.delete_entry(me, entries[3].0).await.unwrap();
+            store.tray_add(me, then, "INC0000001").await.unwrap();
+            let day = store.tray_add(me, then, "INC0000002").await.unwrap();
+            for item in &day.items {
+                let id = *item.id.as_uuid();
+                store
+                    .move_card(me, CardKind::Tray, id, 400, 40)
+                    .await
+                    .unwrap();
+                if item.ticket_number == "INC0000002" {
+                    store.tray_set_done(me, item.id, true).await.unwrap();
+                }
+            }
+
+            // Spots are stamped with the real clock, so look from well after it.
+            let later = time::OffsetDateTime::now_utc().date() + time::Duration::days(200);
+            let (desk, _) = desk(&store, me, later, None).await.unwrap();
+            let mut shown: Vec<String> = desk
+                .cards
+                .iter()
+                .map(|c| match (&c.entry, &c.tray) {
+                    (Some(e), _) => e.description.clone(),
+                    (_, Some(t)) => t.item.ticket.clone(),
+                    _ => String::new(),
+                })
+                .collect();
+            shown.sort();
+            assert_eq!(shown, ["INC0000001", "Pinned"]);
+            assert_eq!(desk.drawers[0].count, 1, "only the live archived card");
+        });
+    }
 }
