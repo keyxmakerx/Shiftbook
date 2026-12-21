@@ -56,7 +56,7 @@ cargo test --workspace
 ```
 
 On Linux, CI also uses the built app with real key presses, on throwaway data (needs
-`webkit2gtk-driver` and `xvfb`):
+`xvfb` and `webkitgtk-webdriver`, called `webkit2gtk-driver` on Ubuntu 24.04 and older):
 
 ```bash
 cargo build -p shiftbook-desktop --features tauri/custom-protocol   # after npm run build

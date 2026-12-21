@@ -129,7 +129,7 @@ jobs:
             librsvg2-dev \
             build-essential \
             pkg-config \
-            webkit2gtk-driver \
+            webkitgtk-webdriver \
             xvfb
 
       - name: Build the app

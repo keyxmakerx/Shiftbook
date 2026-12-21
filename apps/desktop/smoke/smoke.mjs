@@ -2,7 +2,8 @@
 // checks what the screen shows and what was saved. The other tests never open a screen, which
 // is how the top box could lose everything typed into it from 0.6.0 to 0.8.3 (round 21).
 //
-// Linux only (it needs WebKitWebDriver, from the package webkit2gtk-driver). No npm packages.
+// Linux only. It needs WebKitWebDriver: the package webkitgtk-webdriver, or webkit2gtk-driver on
+// Ubuntu 24.04 and older. No npm packages.
 //   cd web && npm run build && cd ..
 //   cargo build -p shiftbook-desktop --features tauri/custom-protocol
 //   xvfb-run -a node apps/desktop/smoke/smoke.mjs target/debug/shiftbook-desktop
