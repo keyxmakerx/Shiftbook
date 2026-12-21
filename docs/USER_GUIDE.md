@@ -24,8 +24,7 @@ works the way it does is in `DECISIONS.md`.
   Right-click anything for its paper menu: about a dozen rows, where a row with ▾ (Follow up,
   Project, Time, File in a drawer, More…) opens its choices in place. The bottom bar has zoom,
   Fit and **View** (Timeline, Show all link lines, Boards, Tidy into stacks, Clear old cards…).
-  The side panel has today's hours,
-  Log work, Due soon, Where was I?, the Tickets tray and the wrap-up. **Project areas**
+  The side panel is your day (below). **Project areas**
   (right-click empty paper) give cards dropped into them that project; **links** join cards
   that share a ticket, or two or more specific words no other card uses (everyday words such
   as "because" or "really" never count), and you can draw your own (a card's lines show while
@@ -47,33 +46,42 @@ works the way it does is in `DECISIONS.md`.
   timesheet. **Boards** open a project, a meeting series, the Daily notes, a folder or the
   **Archive** full screen, as a Notebook, a Board of its own or a List; links in notes show
   with Copy. See `CANVAS.md`.
-- **Day:** for starting and ending the day: today's hours against 8 h and the week total; **Log work** (paste a ticket or type a
-  few words, press 15m/30m/45m/1h/2h — a ticket already logged today gets the time added to its
-  entry; paste **several lines** and each becomes its own entry: a list shows them with the
-  time each line had, a time button fills the lines that had none, and Log all logs them, with
-  one Undo for the lot, or One entry instead puts it all on one line as before); the **Tickets** tray (paste tickets as you work on them; a small box asks how long
-  you've spent so far (15 minutes if you skip it), which you can step up or down later, and
-  they roll up into one “Tickets” entry for the day; a box beside each ticket takes a few
-  words, and its slide-out holds a full notepad; a new ticket starts **Still open** and comes
-  back each day until you **tick** it done, saying how long it has been open ("open 6 days",
-  the longest first, in amber from 3 days; **Settings → Your day** changes the number); right-click a still-open
-  ticket and **Snooze** keeps it out of the list until tomorrow, in 3 days, next week or a
-  day you pick: it waits under **Snoozed (2)**, still counts as open, and comes back on its
-  day, or sooner if you work on it or press Wake; give a ticket a project and its minutes count under
-  that project instead); the entries list with +15m/+30m/+1h and ticket chips you click to copy
-  (any ticket number copies on a click, even while protected; right-click → **Change ticket
+- **The side panel (your day):** the Desk's panel is where you log and look back. From the top:
+  the hours against your target for the day and the week's total; **Log work**; Where was I?; the
+  day's list; **Needs you**; and the notes. Click a day in the ribbon and the panel shows that day
+  (a strip says so, with Back to today); the cards stay today's.
+  **Log work** takes everything: type a few words or paste a ticket, then press
+  15m/30m/45m/1h/2h. Words make an entry. A ticket on its own gets one line for the day: log it
+  again and the time is added to that line, and several tickets at once share the time. A ticket
+  that is already on one of the day's entries, or belongs to earlier work with a name, adds to
+  that work instead. Paste **several lines** and a list shows them with the time each line had; a
+  time button fills the lines that had none, and Log all logs them, with one Undo for the lot, or
+  One entry instead puts it all on one line.
+  In **the day's list**, an entry has +15m/+30m/+1h (rest on it) and ticket chips you click to
+  copy, and a ticket has − and + for its time. A new ticket starts still open and comes back each
+  day until you **tick** it done. Click either for its slide-out, with a full notepad. Give a
+  ticket a project and its minutes count under that project; the others add up to one "Tickets"
+  entry on the Timesheet.
+  **Needs you** lists repeating things due now and the tickets still open from before, saying how
+  long each has been open ("open 6 days", the longest first, in amber from 3 days; **Settings →
+  Your day** changes the number). The first three show, Show lists the rest, and **+ Today** puts
+  one on today. Right-click a still-open ticket and **Snooze** keeps it out of the list until
+  tomorrow, in 3 days, next week or a day you pick: it waits under **snoozed**, still counts as
+  open, and comes back on its day, or sooner if you work on it or press Wake.
+  Any ticket number copies on a click, even while protected; right-click → **Change ticket
   number…** when a change is raised again under a new number, and the old one stays small
-  underneath as "was …", click to copy it). Click an entry for the same slide-out as on the Desk. Right-click an entry, then More:
+  underneath as "was …", click to copy it. Right-click an entry, then More:
   **Split in two…** shares its time between it and a new entry (name both, use − and + for the
   time; the first keeps the tickets and the notepad), and **Merge with** puts another entry
   from the same day into it (its time, notes and tickets come over). On the Desk, select two
-  entries from the same day and press **Merge these two**. Both have Undo. +15m/+30m/+1h on an entry from an
-  earlier day adds the time today (to today's entry with the same title and project, or a copy
-  of it), never to the old day; on Day, it goes to the day you have open; **Notes** (Jot a quick thought, Today's note that saves as you type (the first time you open it each day it already lists today's meetings with their times and the things you brought up for today as tick boxes, then a Notes heading; nothing is kept until you type or tick, and **Settings → Notes** switches either part off), and recent
+  entries from the same day and press **Merge these two**. Both have Undo. +15m/+30m/+1h on a
+  card from an earlier day adds the time today (to today's entry with the same title and
+  project, or a copy of it), never to the old day, unless that is the day you have open.
+  **Notes** (press Show: jot a quick thought, Today's note that saves as you type (the first time you open it each day it already lists today's meetings with their times and the things you brought up for today as tick boxes, then a Notes heading; nothing is kept until you type or tick, and **Settings → Notes** switches either part off), and recent
   meeting notes, all kept in Notes; right-click a jot, or use the button in Notes, to **Log it as
   an entry**: its title becomes what you did and the jot is archived; on the Desk, right-click
   a note card and **Put on a ticket** to move its words into that ticket's notepad, so the
-  ticket is one card instead of two); the Inbox.
+  ticket is one card instead of two). On a phone, all of this is the **Day** page.
 - **Windows, the bottom bar and the bell:** **Pop out** in a slide-out (or Open in a window on
   a right-click menu) puts a notepad or a note in a window that floats over everything and
   saves as you type. Drag its title bar to move it and its corner to resize it; ▴ rolls it up
@@ -90,7 +98,7 @@ works the way it does is in `DECISIONS.md`.
   the right: its panel slides in with meetings about to start, things brought up for today and
   tickets still open. Meetings that repeat are set in **Settings → Meetings** (days, time, how
   early to remind); the bell opens that day's meeting note. All of it stays inside Shiftbook.
-- **Saved responses:** the copy button on the Tickets tray lists messages you paste into tickets
+- **Saved responses:** **Responses** above the day's tickets lists messages you paste into tickets
   again and again (“Fixed and confirmed with the user”); pick one and it's copied. Write
   them in Settings → Responses. A response can hold blanks: `{ticket}`, `{date}` and `{name}`.
   When you tick a ticket done, the message at the bottom offers **Copy a response** beside
@@ -115,7 +123,7 @@ works the way it does is in `DECISIONS.md`.
   without hours) saves it to the Inbox. Type without a time to **Find**: the same box searches
   your entries, Inbox scraps, notes and commands. Logging to another day leaves you on the day
   you were looking at; the message says where it went, with **Show it** and Undo. Whenever the
-  Desk or Day shows a day that isn't today, a strip under the ribbon says so, with **Back to
+  panel shows a day that isn't today, a strip under the ribbon says so, with **Back to
   today**.
 - **Notes:** Jot, Daily, Meeting, Page and MOP notes, each with an optional project and tags,
   saved as you type. Search every note with the match highlighted, filter by kind, and
@@ -140,10 +148,10 @@ works the way it does is in `DECISIONS.md`.
   and **Save as template**. Templates are kept in the Wiki; **Use a template**
   in a ticket's slide-out, or Ctrl+Space with the ticket number, starts a MOP from one with
   the ticket filled in.
-- **Your day:** a daily target for each weekday (the ring uses it), a “Same as yesterday” row
+- **Your day:** a daily target for each weekday (the bar above Log work uses it), a “Same as yesterday” row
   in Log work, and an optional end-of-day **wrap-up** card (off by default) with hours today,
   entries that need a code, the tray and a short “Tomorrow I start with…” list. At that time
-  it sits at the top of the Desk's panel with Log work and Tickets folded under it (Show them
+  it sits at the top of the Desk's panel with Log work and the day folded under it (Show them
   brings them back) and a dot on the bell, until Done for the day or Not today. If you press
   Lock (or Ctrl+L), or close the window, after that time with the wrap-up still waiting,
   Shiftbook asks once: **Wrap up** takes you to it, **Just lock** (or **Just close**) carries
@@ -202,7 +210,7 @@ works the way it does is in `DECISIONS.md`.
   object lifts, a paper sheet pulls out from under it with every option, and icon buttons line
   its side and top. Click elsewhere or press Esc to fold it away. Shift+F10 or the Menu key
   opens it from the keyboard.
-- **Keys:** N focuses Log work, Ctrl+Space capture, 1 to 5 switch views (Desk, Day, Timesheet, Notes, Wiki), 6 opens **Organise** (Tickets, Projects, Repeating, Lists) and Ctrl+, opens Settings (at home the Timesheet is hidden, so the numbers move down one), Ctrl+L lock, Ctrl+F find in the open notepad or MOP, Ctrl+; the time into a notepad, Ctrl + / − / 0
+- **Keys:** N focuses Log work, Ctrl+Space capture, 1 to 4 switch views (Desk, Timesheet, Notes, Wiki), 5 opens **Organise** (Tickets, Projects, Repeating, Lists) and Ctrl+, opens Settings (at home the Timesheet is hidden, so the numbers move down one), Ctrl+L lock, Ctrl+F find in the open notepad or MOP, Ctrl+; the time into a notepad, Ctrl + / − / 0
   text size, arrow keys move between entries, Esc closes menus, capture and the drawer. Hold
   Ctrl to see every shortcut.
 - **Jump back:** hold Ctrl and press Tab to see what you had open lately (views, entries,

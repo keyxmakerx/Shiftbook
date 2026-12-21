@@ -104,7 +104,7 @@
   });
 
   const key = $derived(`${card.kind}:${card.id}`);
-  // 'card': the same ticket's row in the Tickets tray beside the Desk has this key too.
+  // 'card': the same ticket's row in the list beside the Desk has this key too.
   const open = $derived(panelOpenAt(key, 'card'));
   // Entries and tickets have the slide-out; notes open in Notes, scraps get logged.
   const hasPanel = $derived(!!card.entry || !!card.tray);

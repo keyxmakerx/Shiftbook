@@ -1386,7 +1386,7 @@
       await applyTray(day);
       await load();
       if (added.length) pasted = { sx: Math.min(spot.sx, board.clientWidth - 320), sy: Math.min(spot.sy, board.clientHeight - 150), ids: added };
-      else toast(tickets.length === 1 ? `${tickets[0]} is already in the Tickets tray.` : 'Those tickets are already in the Tickets tray.');
+      else toast(tickets.length === 1 ? `${tickets[0]} is already on today's list.` : 'Those tickets are already on today\'s list.');
       return;
     }
     const at = toCanvas(view, spot.sx, spot.sy);

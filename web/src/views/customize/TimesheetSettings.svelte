@@ -122,7 +122,7 @@
   <p class="sub">An entry without its own code, and whose project or repeating thing has none, gets one of these.</p>
   {#if app.prefs}
     <div class="cz-row">
-      <span class="cz-grow"><strong>Tickets</strong> <span class="from">from the Tickets tray</span></span>
+      <span class="cz-grow"><strong>Tickets</strong> <span class="from">adds up the day's tickets</span></span>
       <CodeSelect
         value={app.prefs.ticketsCode}
         label="Code for tickets"

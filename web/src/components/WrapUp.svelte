@@ -102,7 +102,7 @@
           <b>{uncoded}</b><span class="lbl">{uncoded === 1 ? 'needs a code' : 'need a code'}</span>
         </button>
       {/if}
-      <div><b>{trayCount}</b><span class="lbl">{trayCount === 1 ? 'ticket in tray' : 'tickets in tray'}</span></div>
+      <div><b>{trayCount}</b><span class="lbl">{trayCount === 1 ? 'ticket today' : 'tickets today'}</span></div>
     </div>
 
     <div class="tomorrow">

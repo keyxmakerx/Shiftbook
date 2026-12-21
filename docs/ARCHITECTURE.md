@@ -253,7 +253,7 @@ as codes (see `session.rs` and `web/src/lib/messages.ts`). The UI passes the use
 - `App.svelte`: setup, recovery key, unlock, new password, then the app (`pages/`).
 - `pages/Shell.svelte`: the ribbon, the current view (sliding by view order), overlays, keyboard
   shortcuts (`lib/keys.ts`) and the copy guard (`lib/protection.svelte.ts`).
-- `views/`: `Canvas` (the Desk), `Day`, `Timesheet`, `Notes`, `Settings` with `customize/*`.
+- `views/`: `Canvas` (the Desk; `components/DeskPanel` is the day beside it), `Day` (phones only), `Timesheet`, `Notes`, `Settings` with `customize/*`.
 - `components/`: cards, panels, windows, the bottom bar and bell, the paper menu and the rest.
 - `lib/api/`: the only place that talks to the app (`DataApi`, `TauriApi`). `lib/*.svelte.ts`
   hold shared state filled from it; plain `lib/*.ts` files are small helpers, most with tests.

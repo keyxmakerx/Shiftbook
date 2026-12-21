@@ -2,6 +2,34 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## Round 23 — 21 Dec 2026 (fewer places: the feature audit)
+A feature audit listed what to keep, merge and cut. The owner's answer in chat was "let's build
+what you think is best", so these skipped the sign-off sheet. Built first:
+- **One box to log in.** Log work and Capture take tickets too, and the Tickets tray's own paste
+  box is gone (changes round 14's two boxes). A line with only tickets puts the time on the
+  ticket's line for the day, adding to it if it is there, instead of making a "Ticket work" entry
+  beside it. Several tickets share the time. Still entries: a line with words, a ticket already on
+  one of the day's entries, a ticket whose earlier work has a name of its own, and a line with no
+  time. The rule is `plan_quick_log` in core. Undo takes back exactly what was logged; before, Undo
+  in Capture could delete an entry that the time was only added to.
+- **Day is in the Desk's side panel** (changes round 9): hours against the day's target, Log work,
+  Where was I?, one list of the day's work and tickets, Needs you, and the notes behind Show. A
+  click in the ribbon opens that day in the panel, with the "Showing…" strip; going to another tab
+  and back returns to today. The number keys are now 1 Desk, 2 Timesheet, 3 Notes, 4 Wiki,
+  5 Organise. The phone app keeps Day.
+- **Needs you** shows repeating things that are late or due today, and expiries from 7 days
+  before (`on_desk_today`); earlier warnings stay in the bell. Then the first three tickets still
+  open from before, with the rest behind Show.
+- **Out of step before, now the same:** the Archive drawer and the full-screen Archive; the open
+  tickets on a project's board and on the Projects page. Find opens Settings → Phone and computer.
+  A custom field only offers places where it can be filled in. On a day with nothing logged the
+  wrap-up waits under Log work.
+
+Still to build from the audit: Follow up and Snooze as one, Inbox scraps as jots, one project
+page, and the cuts (hand-made piles, drawers except the Archive, a project's Board layout, the
+Timeline, the timer, the Planner). Whatever is in a pile or drawer goes back to the Desk or to the
+Archive, never away.
+
 ## Asked in chat — 3 Dec 2026 (a ticket's number can change; click a number to copy it)
 The owner asked for both directly in chat, so they skipped the sign-off sheet:
 - **Change ticket number…** (right-click a ticket's chip or Desk card → More, or the title bar

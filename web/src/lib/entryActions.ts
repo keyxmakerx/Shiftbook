@@ -40,7 +40,7 @@ export function canTime(entry: Entry): boolean {
 
 export async function addEntryTime(entry: Entry, minutes: number): Promise<void> {
   if (entry.isTray) {
-    toast('The Tickets entry adds up the Tickets tray. Change minutes there.');
+    toast("This adds up the day's tickets. Change the time on a ticket.");
     return;
   }
   // Time lands on the day being worked: today, or the entry's own day while that is the day you
@@ -273,7 +273,7 @@ export function entryMenu(entry: Entry, from: PanelFrom, also: readonly Entry[] 
   return {
     sections: [
       { head: entry.description || 'Untitled', items },
-      { items: [{ label: entry.isTray ? 'Delete (empties the tray)' : 'Delete', icon: 'trash', danger: true, act: () => void removeEntry(entry) }] },
+      { items: [{ label: entry.isTray ? 'Delete (takes its tickets off the day)' : 'Delete', icon: 'trash', danger: true, act: () => void removeEntry(entry) }] },
     ],
   };
 }

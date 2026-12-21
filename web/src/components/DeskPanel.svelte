@@ -2,7 +2,7 @@
   // The Desk's side panel: where the day is logged. Hours and Log work first (it must be on
   // screen when the app opens, 1100 by 760), then what the day holds, what needs you, and the
   // notes. It shows the day picked in the ribbon, today unless you pick another; the cards beside
-  // it are always today's. It took over from the Day view in round 22. It folds away to give the
+  // it are always today's. It took over from the Day view in round 23. It folds away to give the
   // cards the whole width.
   import { untrack } from 'svelte';
   import { deskPanel } from '../lib/deskPanel.svelte';

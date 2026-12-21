@@ -302,7 +302,7 @@
   </header>
   {#if win.mode !== 'rolled'}
     {#if isGone}
-      <p class="gone">This is no longer here. It may have been deleted or taken out of the tray.</p>
+      <p class="gone">This is no longer here. It may have been deleted or taken off its day.</p>
     {:else if isMop}
       <div class="mopbody"><MopRun id={win.id} ontitle={(t) => (title = t)} /></div>
       {#if win.mode !== 'full'}

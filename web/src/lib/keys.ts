@@ -9,7 +9,7 @@
 import { TEXT_SIZES } from './api/generated/constants';
 
 /** Desk is the Canvas (home), with the day in its side panel. Day is the phone's page for that:
- *  on a computer it went into the panel (round 22). */
+ *  on a computer it went into the panel (round 23). */
 export type View = 'desk' | 'day' | 'timesheet' | 'wiki' | 'notes' | 'repeating' | 'lists' | 'items' | 'projects' | 'settings';
 
 /** Tabs are where you work (round 18; Notes became a tab, asked in chat 6 Nov 2026). */

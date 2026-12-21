@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Needs you" (round 22): the things waiting that aren't on the day yet, in one card. Repeating
+  // "Needs you" (round 23): the things waiting that aren't on the day yet, in one card. Repeating
   // things that are late or due now come first (crates/core decides which: `on_desk_today`), then
   // the tickets still open from before: the first few, with the rest behind Show. Snoozed ones
   // wait under a fold.

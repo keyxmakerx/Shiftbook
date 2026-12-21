@@ -16,7 +16,7 @@
 
   let { onLock, onCapture }: { onLock: () => void; onCapture: () => void } = $props();
 
-  // Desk is the Canvas, where the day happens; its panel took Day in (round 22).
+  // Desk is the Canvas, where the day happens; its panel took Day in (round 23).
   // Round 18: tabs are only where you work; the places you go to look after your things sit
   // in the Organise menu after them, and Settings is the gear by Lock. The Timesheet hides at
   // home. Notes moved from the menu to a tab beside the Wiki (asked in chat, 6 Nov 2026). The

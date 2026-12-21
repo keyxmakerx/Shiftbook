@@ -1,5 +1,5 @@
-// What you can do to one ticket in the Tickets tray, shared by the tray on Day and the
-// Desk's side panel and by ticket cards on the Desk: tick it done or keep it open, give it
+// What you can do to one ticket 's line for a day, shared by the day's list and by
+// ticket cards on the Desk: tick it done or keep it open, give it
 // a project, carry it into today, take it out, plus the paper menu that offers all of them.
 import { api } from './api';
 import type { CarriedItem, TrayDay, TrayItem } from './api';
@@ -111,7 +111,7 @@ export async function logTicketTime(ticket: string, minutes: number): Promise<vo
 
 export async function removeTray(item: TrayItem): Promise<void> {
   await applyTray(await attempt(() => api.trayRemove(item.id)));
-  toast(`Took ${item.ticket} out of the tray`, 'Undo', () => {
+  toast(`Took ${item.ticket} off the day`, 'Undo', () => {
     void attempt(() => api.trayRestore(item.id)).then(applyTray);
   }, () => void attempt(() => api.trayRemove(item.id)).then(applyTray));
 }
@@ -198,7 +198,7 @@ export function trayMenu(item: TrayItem, notepad?: () => void): MenuSpec {
   return {
     sections: [
       { head: `${item.ticket} · ${fmtMinutes(item.minutes)}`, items },
-      { items: [{ label: 'Take out of the Tickets tray', icon: 'trash', danger: true, act: () => void removeTray(item) }] },
+      { items: [{ label: 'Take off this day', icon: 'trash', danger: true, act: () => void removeTray(item) }] },
     ],
   };
 }

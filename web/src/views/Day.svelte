@@ -12,7 +12,7 @@
 
 <div class="day">
   <WhereWasI />
-  <article class="paper log"><LogWork /></article>
+  <article class="paper log"><LogWork plain /></article>
   <DayList />
   <WrapUp />
   <NeedsYou />

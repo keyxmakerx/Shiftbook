@@ -7,7 +7,7 @@
 //!    roll-up entry) already has one of the pasted tickets, and no new words were
 //!    typed (or the words equal that entry's title, ignoring case), the time is
 //!    added to that entry and any other pasted tickets are added to it.
-//! 2. **Only tickets, no words** (round 22): each ticket is one line a day in the
+//! 2. **Only tickets, no words** (round 23): each ticket is one line a day in the
 //!    Tickets list. A line already there gets the time added; a new one starts with
 //!    it. Several tickets share the time evenly. Two exceptions stay entries: a
 //!    ticket that belongs to named earlier work carries that work on, and a line

@@ -293,7 +293,7 @@
     const number = run?.ticket ?? t;
     await refresh();
     toast(
-      added ? `MOP is on ${number} now, and ${number} is on today's Tickets tray.` : `MOP is on ${number} now.`,
+      added ? `MOP is on ${number} now, and ${number} is on today's list.` : `MOP is on ${number} now.`,
       'Go to the ticket',
       () => void goToTicket(number),
     );
