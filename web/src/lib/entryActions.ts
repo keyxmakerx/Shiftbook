@@ -1,4 +1,4 @@
-// What you can do to one entry, shared by its row on Day and its card on the Desk (the
+// What you can do to one entry, shared by its row in the day's list and its card on the Desk (the
 // Canvas): add time, move it to a project, recolour the project, delete, log it again, copy
 // its tickets and bring it up tomorrow, plus the paper menu that offers all of them.
 import { api } from './api';
@@ -7,14 +7,14 @@ import { followUpItem } from './bringUp';
 import { sameWork } from './sameWork';
 import type { MenuItem, MenuSpec } from './menu.svelte';
 import { newProjectChoice } from './newProject';
-import { openNotepad } from './panel.svelte';
+import { openNotepad, type PanelFrom } from './panel.svelte';
 import { pinMenuItem } from './pins.svelte';
 import { openWindow } from './windows.svelte';
 import { copyText } from './protection.svelte';
-import { app, attempt, flashEntry, projectById, putEntry, refresh, refreshProjects } from './store.svelte';
+import { app, attempt, flashEntry, onDayView, projectById, putEntry, refresh, refreshProjects } from './store.svelte';
 import { toast } from './toast.svelte';
 import { repeating } from './repeating.svelte';
-import { fmtMinutes } from './format';
+import { dayMonth, fmtMinutes, weekdayShort } from './format';
 import { startTimer, stopTimer, timer } from './timer.svelte';
 import { startRename } from './rename.svelte';
 import { askSplit } from './splitPrompt.svelte';
@@ -43,16 +43,17 @@ export async function addEntryTime(entry: Entry, minutes: number): Promise<void>
     toast('The Tickets entry adds up the Tickets tray. Change minutes there.');
     return;
   }
-  // Time lands on the day being worked (today, or the day open on Day), never quietly on an
-  // older day: rules in crates/core/src/quicklog.rs (plan_add_time).
-  const day = app.view === 'day' ? app.selected : app.today;
+  // Time lands on the day being worked: today, or the entry's own day while that is the day you
+  // have open (the strip under the ribbon says so). Never quietly on an older day: rules in
+  // crates/core/src/quicklog.rs (plan_add_time).
+  const day = onDayView() && entry.date === app.selected ? app.selected : app.today;
   const done = await attempt(() => api.addEntryTime(entry.id, day, minutes));
   if (!done) return;
   const updated = done.entry;
   if (updated.date === app.selected) putEntry(updated);
   flashEntry(updated.id);
   void refresh();
-  const where = updated.date === entry.date ? '' : updated.date === app.today ? ' today' : ` on ${updated.date}`;
+  const where = updated.date !== app.today ? ` on ${weekdayShort(updated.date)} ${dayMonth(updated.date)}` : entry.date === app.today ? '' : ' today';
   toast(`Added ${fmtMinutes(minutes)} to ${updated.description || 'the entry'}${where}`, 'Undo', () => {
     const undo: Promise<unknown> = done.created ? api.deleteEntry(updated.id) : api.addEntryMinutes(updated.id, -minutes);
     void attempt(() => undo).then(refresh);
@@ -206,13 +207,13 @@ async function copyTickets(entry: Entry) {
  * About a dozen rows (the daily-use review, 10 Nov): the days, projects and colours open in
  * place under their own row, and the rarer things are under More.
  */
-export function entryMenu(entry: Entry, also: readonly Entry[] = []): MenuSpec {
+export function entryMenu(entry: Entry, from: PanelFrom, also: readonly Entry[] = []): MenuSpec {
   const project = projectById(entry.projectId);
   const timing = timer.running && timer.target?.entryId === entry.id;
   const items: MenuItem[] = [
-    { label: 'Rename', icon: 'edit', hint: 'F2', act: () => startRename(entry.id) },
+    { label: 'Rename', icon: 'edit', hint: 'F2', act: () => startRename(entry.id, from) },
     { label: 'Open details', icon: 'open', hint: 'Enter', act: () => (app.drawer = entry.id) },
-    { label: entry.notes ? 'Open the notepad' : 'Write in the notepad', icon: 'edit', act: () => openNotepad(`entry:${entry.id}`) },
+    { label: entry.notes ? 'Open the notepad' : 'Write in the notepad', icon: 'edit', act: () => openNotepad(`entry:${entry.id}`, from) },
   ];
   if (timing) items.push({ label: 'Stop the timer', icon: 'clock', act: () => void stopTimer() });
   if (!entry.isTray) {

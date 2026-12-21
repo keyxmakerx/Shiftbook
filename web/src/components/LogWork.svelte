@@ -16,6 +16,9 @@
   import Icon from './Icon.svelte';
   import KnownTickets from './KnownTickets.svelte';
 
+  // `plain`: no box of its own, for the Desk's panel, which has one around it.
+  let { plain = false }: { plain?: boolean } = $props();
+
   const TIMES = $derived(timeButtons());
 
   let text = $state('');
@@ -280,14 +283,14 @@
   }
 </script>
 
-<div class="quick">
+<div class="quick" class:plain>
   <label class="lbl" for="log-work">
     {#if home && !workToo}
       {words().logWork} · type what you did and press Done; a time is optional
     {:else if home}
-      Log work · say what you did and press Done, or paste a ticket and pick a time
+      Log work · what you did, or a ticket
     {:else}
-      Log work · paste a ticket or say what you did, add a time or pick one
+      Log work · a ticket, or what you did
     {/if}
   </label>
   <div class="in">
@@ -320,7 +323,7 @@
       {/each}
     </span>
   </div>
-  <div class="recog" aria-live="polite">
+  <div class="recog" class:idle={!seen || !text.trim()} aria-live="polite">
     {#if seen && text.trim()}
       {#each seen.tickets as t (t)}
         <span class="chip" style:--c={projectColor(seen.projectId)}>{t}</span>
@@ -598,6 +601,17 @@
     border-radius: 10px;
     background: color-mix(in srgb, var(--accent) 6%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .quick.plain {
+    padding: 0 4px;
+    border: 0;
+    background: none;
+  }
+
+  /* Nothing typed: no empty line kept for what it was read as. */
+  .quick.plain .recog.idle {
+    display: none;
   }
 
   .in {

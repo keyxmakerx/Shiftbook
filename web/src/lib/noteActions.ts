@@ -1,11 +1,11 @@
 // Log a jot as an entry (round 14): its title says what was done, the rest becomes the
 // entry's notes, ticket numbers in it become its tickets (rules in crates/core/src/notes.rs,
-// jot_to_entry). It lands on today, or the day open on Day, and the jot moves to the archive.
+// jot_to_entry). It lands on today, or the day you have open, and the jot moves to the archive.
 import { api } from './api';
 import type { Note, NoteKind } from './api';
 import { fmtMinutes } from './format';
 import type { MenuChoice, MenuItem, MenuSection } from './menu.svelte';
-import { app, attempt, flashEntry, openWiki, refresh, timeButtons } from './store.svelte';
+import { app, attempt, flashEntry, onDayView, openWiki, refresh, timeButtons } from './store.svelte';
 import { toast } from './toast.svelte';
 
 /** Log `note` as an entry with `minutes`; `after` runs once it's done (and after Undo).
@@ -17,7 +17,7 @@ export async function logNote(
   after?: () => void,
   spot?: { x: number; y: number },
 ): Promise<void> {
-  const day = app.view === 'day' ? app.selected : app.today;
+  const day = onDayView() ? app.selected : app.today;
   const entry = await attempt(() => api.logNote(note.id, day, minutes));
   if (!entry) return;
   if (spot) await attempt(() => api.canvasMove('entry', entry.id, spot.x, spot.y));

@@ -78,7 +78,7 @@
 {#if prefs}
   <article class="paper cz-card">
     <h3>Daily target</h3>
-    <p class="sub">How many hours fill the ring on Day. Put 0 for days you don't work.</p>
+    <p class="sub">How many hours fill the bar above Log work. Put 0 for days you don't work.</p>
     <div class="days">
       {#each DAYS as name, i (name)}
         <label class="day">
@@ -134,7 +134,7 @@
   <article class="paper cz-card">
     <h3>End-of-day wrap-up</h3>
     <p class="sub">
-      At this time Day and the Desk show a short wrap-up: what you logged, anything missing a timesheet
+      At this time the Desk shows a short wrap-up: what you logged, anything missing a timesheet
       code, and a few lines for what's next tomorrow. Off unless you turn it on.
     </p>
     <div class="cz-row">

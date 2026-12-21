@@ -269,7 +269,7 @@
   }
 
   function cardMenu(): MenuSpec | null {
-    if (card.entry) return entryMenu(card.entry, card.work);
+    if (card.entry) return entryMenu(card.entry, 'card', card.work);
     if (card.tray) return trayMenu(card.tray.item, () => openNotepad(key, 'card'));
     if (card.note) {
       // About a dozen rows (the daily-use review, 10 Nov): times, days and kinds open in place,
@@ -380,7 +380,7 @@
     if (e.key === 'Enter') openCard();
     else if (e.key === 'F2' && card.entry) {
       e.preventDefault();
-      startRename(card.entry.id);
+      startRename(card.entry.id, 'card');
     } else if (e.key === ' ' && hasPanel) {
       e.preventDefault();
       clicked();
@@ -397,7 +397,7 @@
       {:else}Entry · {fmtMinutes(e.minutes)}{dayWord(e.date)}{/if}
       {@render todoCount(e.todos + card.work.reduce((n, w) => n + w.todos, 0))}
     </span>
-    {#if renaming.id === e.id}
+    {#if renaming.id === e.id && renaming.from === 'card'}
       <RenameBox entry={e} also={card.work} />
     {:else}
       <span class="named">
@@ -408,7 +408,7 @@
             class="pen"
             title="Rename (F2)"
             aria-label="Rename"
-            onclick={(ev) => { ev.stopPropagation(); startRename(e.id); }}
+            onclick={(ev) => { ev.stopPropagation(); startRename(e.id, 'card'); }}
           >✎</button>
         {/if}
       </span>

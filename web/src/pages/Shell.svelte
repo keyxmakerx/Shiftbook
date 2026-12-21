@@ -36,7 +36,6 @@
   import RenumberPrompt from '../components/RenumberPrompt.svelte';
   import Settings from '../views/Settings.svelte';
   import Canvas from '../views/Canvas.svelte';
-  import Day from '../views/Day.svelte';
   import Timesheet from '../views/Timesheet.svelte';
   import Notes from '../views/Notes.svelte';
   import Items from '../views/Items.svelte';
@@ -66,7 +65,7 @@
     return VIEWS.indexOf(v);
   }
 
-  /** The views slide in the direction you move (Desk → Day → … → Settings). */
+  /** The views slide in the direction you move (Desk → Timesheet → … → Settings). */
   function slide(_node: Element, { out }: { out: boolean }) {
     const k = scale();
     const dir = order(app.view) > order(app.previousView) ? 1 : -1;
@@ -178,8 +177,6 @@
         <section class="view" in:slide={{ out: false }} out:slide={{ out: true }} aria-label={app.view}>
           {#if app.view === 'desk'}
             <Canvas />
-          {:else if app.view === 'day'}
-            <Day />
           {:else if app.view === 'timesheet'}
             <Timesheet />
           {:else if app.view === 'notes'}

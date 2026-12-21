@@ -32,6 +32,8 @@
     ribbonWeekOf,
     selectDay,
     setView,
+    onDayView,
+    openDay,
     shownTabs,
     shownViews,
     words,
@@ -121,7 +123,7 @@
   function wrapUp() {
     reopenWrapup();
     app.wrapupNow = app.today;
-    if (app.view !== 'desk' && app.view !== 'day') setView('desk');
+    if (!onDayView()) setView('desk');
     void selectDay(app.today);
   }
 
@@ -388,8 +390,7 @@
     const date = app.today;
     const id = await bookDayOff(date);
     if (!id) return;
-    setView('day');
-    await selectDay(date);
+    await openDay(date);
     flashEntry(id);
   }
 
@@ -410,8 +411,10 @@
     } else if (hit.kind === 'change') {
       undoBack(hit.change.id);
     } else if (hit.kind === 'day') {
-      await selectDay(hit.date);
-      setView(hit.sheet ? 'timesheet' : 'day');
+      if (hit.sheet) {
+        await selectDay(hit.date);
+        setView('timesheet');
+      } else await openDay(hit.date);
     } else if (hit.kind === 'note') {
       if (inWiki(hit.note)) openWiki(hit.note.id);
       else openNote(hit.note.id);
@@ -422,8 +425,7 @@
     } else if (hit.kind === 'mopTicket') {
       openMop(hit.ticket);
     } else if (hit.kind === 'entry') {
-      setView('day');
-      await selectDay(hit.entry.date);
+      await openDay(hit.entry.date);
       flashEntry(hit.entry.id);
       app.drawer = hit.entry.id;
     } else {
@@ -471,7 +473,7 @@
     const { entry } = did;
     const row = loggedRow(did);
     close();
-    if (app.view !== 'desk' && app.view !== 'day') setView('desk');
+    if (!onDayView()) setView('desk');
     // Logging to another day leaves you on the day you were looking at (round 21): the toast
     // says where it went, and "Show it" goes there.
     await refresh();
@@ -488,8 +490,7 @@
         : {
             label: 'Show it',
             run: () => {
-              setView('day');
-              void selectDay(entry.date).then(() => flashEntry(row));
+              void openDay(entry.date).then(() => flashEntry(row));
             },
           },
     );

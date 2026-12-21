@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One entry on Day: hours, title, project, tickets and quick +time buttons.
+  // One entry in the day's list: hours, title, project, tickets and quick +time buttons.
   // Click slides out its notepad and options underneath (round 12); double-click or Enter
   // opens the details drawer; right-click opens its paper menu with everything.
   // On a phone (round 15): swipe right for +15 minutes, left for Timer and Delete.
@@ -10,7 +10,7 @@
   import { phone } from '../lib/phone.svelte';
   import { isSideways, slide, SWIPE_DONE_PX, SWIPE_MAX_PX, SWIPE_START_PX, swipeEnd } from '../lib/swipe';
   import { paperMenu } from '../lib/menu.svelte';
-  import { closePanel, panel, togglePanel } from '../lib/panel.svelte';
+  import { closePanel, panel, panelOpenAt, togglePanel } from '../lib/panel.svelte';
   import { app, attempt, projectById, projectColor, putEntry, refresh, words } from '../lib/store.svelte';
   import { hasWork } from '../lib/words';
   import { toast } from '../lib/toast.svelte';
@@ -38,10 +38,11 @@
   });
 
   const key = $derived(`entry:${entry.id}`);
-  const open = $derived(panel.open === key);
+  // 'row': on the Desk the same entry's card has this key too, and only one of them opens.
+  const open = $derived(panelOpenAt(key, 'row'));
   const firstLine = (text: string) => text.split('\n')[0];
   const addTime = (minutes: number) => addEntryTime(entry, minutes);
-  const menu = () => entryMenu(entry);
+  const menu = () => entryMenu(entry, 'row');
 
   // Swiping (phone only; not the Tickets tray entry, whose time comes from the tray).
   const swipes = $derived(phone.on && !entry.isTray);
@@ -155,7 +156,7 @@
       return;
     }
     if ((e.target as HTMLElement).closest('button, a')) return;
-    togglePanel(key);
+    togglePanel(key, false, 'row');
   }}
   ondblclick={() => {
     closePanel();
@@ -166,10 +167,10 @@
     if (e.key === 'Enter') app.drawer = entry.id;
     else if (e.key === 'F2') {
       e.preventDefault();
-      startRename(entry.id);
+      startRename(entry.id, 'row');
     } else if (e.key === ' ') {
       e.preventDefault();
-      togglePanel(key);
+      togglePanel(key, false, 'row');
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       // Up and down move between entries; the time buttons show on the focused one.
       e.preventDefault();
@@ -186,7 +187,7 @@
     <span class="h">{fmtMinutes(entry.minutes)}</span>
   {/if}
   <span class="t">
-    {#if renaming.id === entry.id}
+    {#if renaming.id === entry.id && renaming.from === 'row'}
       <RenameBox {entry} />
     {:else}
       <span class="name">
@@ -196,7 +197,7 @@
           class="pen"
           title="Rename (F2)"
           aria-label="Rename"
-          onclick={(e) => { e.stopPropagation(); startRename(entry.id); }}
+          onclick={(e) => { e.stopPropagation(); startRename(entry.id, 'row'); }}
         >✎</button>
       </span>
     {/if}
@@ -450,17 +451,63 @@
     }
   }
 
-  @media (max-width: 760px) {
+  /* In the Desk's panel, and on a phone: the tickets go under the title, and the time buttons
+     show over the right end of the row you are on, so nothing moves. */
+  @container (max-width: 560px) {
     .row {
-      grid-template-columns: 46px minmax(0, 1fr);
+      position: relative;
+      grid-template-columns: 58px minmax(0, 1fr);
+      gap: 2px 10px;
+      padding: 7px 6px 7px 0;
     }
-    .chips,
-    .plus {
+
+    .h {
+      font-size: 13.5px;
+      white-space: nowrap;
+    }
+
+    .chips {
       grid-column: 2;
       justify-content: flex-start;
+      max-width: none;
     }
+
+    .chips:empty {
+      display: none;
+    }
+
+    .under {
+      margin-left: 0;
+    }
+
     .plus {
+      position: absolute;
+      right: 4px;
+      top: 5px;
+      padding: 3px;
+      border-radius: 8px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      pointer-events: none;
+    }
+
+    .row:hover .plus,
+    .row:focus-within .plus,
+    .plus:has(.on) {
+      pointer-events: auto;
+    }
+  }
+
+  /* No pointer to rest on a row with: the buttons have their own line, always there. */
+  @media (hover: none) {
+    .plus {
+      position: static;
+      grid-column: 2;
+      padding: 0;
+      background: none;
+      box-shadow: none;
       opacity: 1;
+      pointer-events: auto;
     }
   }
 </style>

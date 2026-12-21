@@ -1,10 +1,9 @@
 <script module lang="ts">
   import { START, type CanvasView } from '../lib/canvasView';
 
-  // Where you left the view, the panel, the links switch and the toolbox, kept while the app
+  // Where you left the view, the links switch and the toolbox, kept while the app
   // is open.
   let lastView: CanvasView = START;
-  let panelOpen = true;
   // Link lines start hidden (the daily-use review, 10 Nov): a card's lines show while you point
   // at it, and View has "Show all link lines".
   let linksShown = false;
@@ -75,9 +74,10 @@
   import { newProjectChoice } from '../lib/newProject';
   import { applyTray } from '../lib/trayActions';
   import { openBoard } from '../lib/boards.svelte';
+  import { deskPanel } from '../lib/deskPanel.svelte';
   import { closePanel, openNotepad } from '../lib/panel.svelte';
   import { easeOut, scale as motion } from '../lib/motion';
-  import { app, attempt, projectById, projectColor, refresh, refreshProjects, ribbonWeekOf, savePref, selectDay, setView } from '../lib/store.svelte';
+  import { app, attempt, projectById, projectColor, refresh, refreshProjects, ribbonWeekOf, savePref, setView } from '../lib/store.svelte';
   import { responseButton } from '../lib/responses';
   import { toast } from '../lib/toast.svelte';
   import { pins } from '../lib/pins.svelte';
@@ -136,7 +136,6 @@
   let renaming = $state<string | null>(null);
   let loaded = $state(false);
   let view = $state<CanvasView>(lastView);
-  let panel = $state(panelOpen);
   let board: HTMLElement | undefined = $state();
   let menuAnchor: HTMLElement | undefined = $state();
   let anchorAt = $state({ x: 0, y: 0 });
@@ -154,9 +153,6 @@
     lastView = view;
   });
   $effect(() => {
-    panelOpen = panel;
-  });
-  $effect(() => {
     linksShown = showLinks;
   });
   $effect(() => {
@@ -167,7 +163,7 @@
 
   // N (or anything that asks for Log work) opens the panel if it was folded away.
   $effect(() => {
-    if (app.logFocus.serial > 0) untrack(() => (panel = true));
+    if (app.logFocus.serial > 0) deskPanel.open = true;
   });
 
   const week = $derived(ribbonWeekOf(app.today));
@@ -624,10 +620,9 @@
     return c.entry?.description || c.tray?.item.ticket || c.note?.title || c.inbox?.text || 'this card';
   }
 
-  // The Desk works on today; reload whenever the day's data changes anywhere (a notepad saved
+  // The cards are always today's (the panel may show another day); reload whenever the day's data changes anywhere (a notepad saved
   // in a window counts too, so its links show straight away rather than all at once later).
   onMount(() => {
-    if (app.selected !== app.today) void selectDay(app.today);
     // Cards nobody has moved fit the Desk's width, so they are laid out again when it changes
     // (the window resized, the side panel folded away), once the resizing has settled.
     let settle: ReturnType<typeof setTimeout> | null = null;
@@ -1475,7 +1470,7 @@
 
 <svelte:window onpaste={(e) => void pasteOnDesk(e)} />
 
-<div class="desk" class:closed={!panel} class:dragging>
+<div class="desk" class:closed={!deskPanel.open} class:dragging>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="board"
@@ -1874,7 +1869,7 @@
     <p class="hint">Drag cards · Shift + drag a card to line it up · Shift + drag paper to draw a box · double-click to jot · scroll to zoom · Shift + scroll to pan</p>
   </div>
 
-  <DeskPanel bind:open={panel} />
+  <DeskPanel />
 </div>
 
 <style>
@@ -1888,7 +1883,7 @@
     height: 100%;
     min-height: 420px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-columns: minmax(0, 1fr) 376px;
     gap: 12px;
   }
 

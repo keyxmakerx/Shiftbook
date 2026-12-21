@@ -1,10 +1,10 @@
 <script lang="ts">
-  // A strip under the ribbon whenever the Desk or Day shows a day that isn't today (round 21,
+  // A strip under the ribbon whenever the Desk's panel (or Day on a phone) shows a day that isn't today (round 21,
   // "Nothing should move or vanish on its own"): it says which day, with Back to today.
   import { dayDistance, longDay } from '../lib/format';
-  import { app, selectDay } from '../lib/store.svelte';
+  import { app, onDayView, selectDay } from '../lib/store.svelte';
 
-  const shown = $derived(app.ready && app.selected !== app.today && (app.view === 'desk' || app.view === 'day'));
+  const shown = $derived(app.ready && app.selected !== app.today && onDayView());
 </script>
 
 {#if shown}

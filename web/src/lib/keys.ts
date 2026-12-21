@@ -8,11 +8,12 @@
 
 import { TEXT_SIZES } from './api/generated/constants';
 
-/** Desk is the Canvas (home); Day is the structured view for starting and ending the day. */
+/** Desk is the Canvas (home), with the day in its side panel. Day is the phone's page for that:
+ *  on a computer it went into the panel (round 22). */
 export type View = 'desk' | 'day' | 'timesheet' | 'wiki' | 'notes' | 'repeating' | 'lists' | 'items' | 'projects' | 'settings';
 
 /** Tabs are where you work (round 18; Notes became a tab, asked in chat 6 Nov 2026). */
-export const TABS: readonly View[] = ['desk', 'day', 'timesheet', 'notes', 'wiki'];
+export const TABS: readonly View[] = ['desk', 'timesheet', 'notes', 'wiki'];
 /** The Organise menu: places you go to look after your things. */
 export const ORGANISE: readonly View[] = ['items', 'projects', 'repeating', 'lists'];
 
@@ -21,9 +22,11 @@ export function tabsFor(work: boolean): readonly View[] {
   return work ? TABS : TABS.filter((v) => v !== 'timesheet');
 }
 
-/** Every view there is in this mode: the tabs, the Organise menu, then Settings. */
-export function viewsFor(work: boolean): readonly View[] {
-  return [...tabsFor(work), ...ORGANISE, 'settings'];
+/** Every view there is in this mode: the tabs (and Day on a phone), the Organise menu, then
+ *  Settings. */
+export function viewsFor(work: boolean, phone = false): readonly View[] {
+  const [desk, ...rest] = tabsFor(work);
+  return [desk!, ...(phone ? (['day'] as const) : []), ...rest, ...ORGANISE, 'settings'];
 }
 
 export const VIEWS: readonly View[] = viewsFor(true);
@@ -125,7 +128,7 @@ export const SHORTCUT_LIST: readonly { keys: string; what: string }[] = [
   { keys: 'Ctrl Space  or  /', what: 'Log, note or find anything (type "help" for everything)' },
   { keys: 'N', what: 'Jump to Log work' },
   { keys: 'Enter', what: 'In Log work: log it, or go to the time buttons' },
-  { keys: '1  2  3  4', what: 'Desk, Day, Timesheet, Wiki' },
+  { keys: '1  2  3  4', what: 'Desk, Timesheet, Notes, Wiki' },
   { keys: '↑  ↓', what: 'Move between entries' },
   { keys: 'Enter', what: 'Open the entry you are on' },
   { keys: 'Menu or Shift F10', what: 'Options for what you are on' },
