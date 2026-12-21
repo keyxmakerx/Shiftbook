@@ -77,9 +77,24 @@ ciphertext: XChaCha20-Poly1305( DEK, nonce, gzip( JSON of every table, schema_ve
 - **Restore flow:** open and verify → preview counts → write a safety backup of the current data
   (`backups/before-restore-*.shiftbak`) → replace every table in one transaction (columns are
   checked against the current schema) → reload the UI.
+- **Restore when the data file is damaged or gone.** `unlock` never makes a data file: after the
+  right password (or recovery key) it answers `data_missing` or `data_damaged`, the app stays
+  locked, and `VaultSession` keeps the unlocked key only so the unlock screen can list, check and
+  restore backups. Everything else is still refused. The key is wiped by a restore, by leaving that
+  screen, after 15 minutes there, or by the next unlock. The restore fills a new file in
+  `restoring/`, and only once it is complete moves the old file aside
+  (`shiftbook-set-aside-*.db`, still encrypted, never deleted except by Delete all data) and puts
+  the new one in its place. The same happens in Settings → Backups when the safety backup of the
+  current data can't be made because the file is damaged.
+- **Before an upgrade** changes the data file, `backups/before-upgrade-*.shiftbak` is written (the
+  last 5 are kept). If it can't be written, nothing is changed (`upgrade_not_safe`). A data file
+  from a newer version is left alone (`data_too_new`).
+- **A failed automatic backup** shows first in the bell and in Settings → Backups, saying whether
+  the file is damaged or the backup couldn't be saved.
 - **Automatic backups** use the same format: `backups/auto-YYYYMMDD-HHMMSS.shiftbak` in the app
   data folder (files `0600`), made in the background at most once a day after unlock, keeping the
-  last 14. Safety copies are not pruned. **Delete all data keeps the backups folder**; those
+  last 14. Files dated in the future (a wrong clock) neither stop the next backup nor push out
+  the others. Copies made before a restore are not pruned. **Delete all data keeps the backups folder**; those
   backups still need the old password or recovery key.
 - **Dialogs run in Rust.** Backup now and Restore from a file use the dialog plugin from the
   commands; the WebView has no dialog or file-system permission and refers to a picked file only
@@ -247,7 +262,8 @@ neither feature. Upgrade as soon as sqlx accepts a newer `libsqlite3-sys`.
   mode): needs the typed word `DELETE`, checked in `shiftbook_core::wipe` (the page only uses it to
   enable the button). It needs no password, so it works for someone who lost both the password
   and the recovery key; anyone at the computer could delete the files by hand anyway. The command
-  closes the database, then deletes `shiftbook.db` and its side files, leftover vault temp files,
+  closes the database, then deletes `shiftbook.db` and its side files, data files set aside by a
+  restore, leftover vault temp files,
   `vault.json.prev` and last `vault.json` (so a failure part-way still leaves the unlock screen).
   Files are unlinked, not overwritten: SSDs make overwriting unreliable, and once the vault is
   gone the database key is gone, so recovered database blocks can't be read. An old copy of

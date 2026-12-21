@@ -169,31 +169,160 @@ fn encrypted_options(path: &Path, dek: &Dek) -> SqliteConnectOptions {
         .disable_statement_logging()
 }
 
+/// The schema version this build of Shiftbook brings a data file up to.
+pub fn latest_schema() -> i64 {
+    MIGRATIONS.last().map_or(0, |(version, _, _)| *version)
+}
+
 /// Open (or create) the encrypted database at `path` with `dek`, check the key
 /// works, then run migrations. A wrong key gives [`StorageError::CannotOpen`].
 pub async fn open_encrypted(path: &Path, dek: &Dek) -> Result<SqlitePool, StorageError> {
     if let Some(dir) = path.parent() {
         fsutil::create_private_dir(dir).map_err(StorageError::Io)?;
     }
+    let pool = connect(encrypted_options(path, dek)).await?;
+    fsutil::make_file_private(path).map_err(StorageError::Io)?;
+    migrate(&pool).await?;
+    Ok(pool)
+}
+
+/// Open a data file that should already be there, without changing it: a missing file is
+/// [`StorageError::Missing`] (never a new, empty one) and nothing is migrated. Follow with
+/// [`migrate`] once a backup is safe (see [`needs_upgrade`]).
+pub async fn open_existing(path: &Path, dek: &Dek) -> Result<SqlitePool, StorageError> {
+    // An empty file is what is left when something cut it off: SQLite would take it for new.
+    match std::fs::metadata(path) {
+        Ok(meta) if meta.len() > 0 => {}
+        Ok(_) => return Err(StorageError::CannotOpen),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(StorageError::Missing),
+        Err(e) => return Err(StorageError::Io(e)),
+    }
+    let pool = connect(encrypted_options(path, dek).create_if_missing(false)).await?;
+    fsutil::make_file_private(path).map_err(StorageError::Io)?;
+    Ok(pool)
+}
+
+/// Connect and read once: the first read of the file is where a wrong key shows up.
+async fn connect(options: SqliteConnectOptions) -> Result<SqlitePool, StorageError> {
     let pool = SqlitePoolOptions::new()
         .max_connections(MAX_CONNECTIONS)
-        .connect_with(encrypted_options(path, dek))
+        // Once a connection meets a damaged page, SQLCipher fails everything after it too.
+        // Drop it, so the parts that can still be read stay open.
+        .after_release(|conn, _| {
+            Box::pin(async move {
+                let ok = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM sqlite_master")
+                    .fetch_one(conn)
+                    .await;
+                Ok(ok.is_ok())
+            })
+        })
+        .connect_with(options)
         .await
-        .map_err(|_| StorageError::CannotOpen)?;
-    // The first read of the file is where a wrong key shows up.
-    if sqlx::query_scalar::<_, i64>("SELECT count(*) FROM sqlite_master")
-        .fetch_one(&pool)
-        .await
-        .is_err()
-    {
-        pool.close().await;
-        return Err(StorageError::CannotOpen);
-    }
-    fsutil::make_file_private(path).map_err(StorageError::Io)?;
-    migrator().run(&pool).await?;
+        .map_err(StorageError::from_open)?;
     #[cfg(test)]
     crate::test_rt::track(&pool);
+    if let Err(e) = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM sqlite_master")
+        .fetch_one(&pool)
+        .await
+    {
+        pool.close().await;
+        return Err(StorageError::from_open(e));
+    }
     Ok(pool)
+}
+
+/// The version the data file is at: 0 before its first migration.
+async fn schema_version(pool: &SqlitePool) -> Result<i64, StorageError> {
+    let started: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM sqlite_master WHERE name = '_sqlx_migrations'")
+            .fetch_one(pool)
+            .await?;
+    if started == 0 {
+        return Ok(0);
+    }
+    let version: Option<i64> = sqlx::query_scalar("SELECT MAX(version) FROM _sqlx_migrations")
+        .fetch_one(pool)
+        .await?;
+    Ok(version.unwrap_or(0))
+}
+
+/// True when [`migrate`] would change a data file that already holds something, so it should
+/// be backed up first. A file from a newer version is refused ([`StorageError::TooNew`]).
+pub async fn needs_upgrade(pool: &SqlitePool) -> Result<bool, StorageError> {
+    let at = schema_version(pool).await?;
+    if at > latest_schema() {
+        return Err(StorageError::TooNew);
+    }
+    Ok(at > 0 && at < latest_schema())
+}
+
+/// Bring the data file up to this version. Each step is all or nothing.
+pub async fn migrate(pool: &SqlitePool) -> Result<(), StorageError> {
+    Ok(migrator().run(pool).await?)
+}
+
+/// Make a new data file as an earlier version of the app left it, to test upgrades with.
+#[doc(hidden)]
+pub async fn create_at_schema(
+    path: &Path,
+    dek: &Dek,
+    version: i64,
+) -> Result<SqlitePool, StorageError> {
+    let pool = connect(encrypted_options(path, dek).create_if_missing(true)).await?;
+    migrator().run_to(version, &pool).await?;
+    Ok(pool)
+}
+
+/// Where a data file that can't be used is moved, next to the new one. Never deleted, except
+/// by Delete all data.
+pub const SET_ASIDE_PREFIX: &str = "shiftbook-set-aside-";
+
+/// The folder, inside the data folder, where a restore fills a new data file before it takes
+/// the old one's place.
+pub const RESTORING_FOLDER: &str = "restoring";
+
+/// Remove what a restore into a new file left in `dir`, if anything.
+pub fn clear_restoring(dir: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(dir.join(RESTORING_FOLDER)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// Move the data file (and its unfinished-save file) out of the way, keeping it. Nothing to
+/// move is fine. Returns where it went.
+pub fn set_aside(dir: &Path, at: time::OffsetDateTime) -> std::io::Result<Option<PathBuf>> {
+    let from = database_path(dir);
+    if !from.exists() {
+        // A leftover journal would be replayed into the next file of this name.
+        move_side_files(dir, None)?;
+        return Ok(None);
+    }
+    let stamp = at.unix_timestamp_nanos() / 1_000_000;
+    let to = dir.join(format!("{SET_ASIDE_PREFIX}{stamp}.db"));
+    move_side_files(dir, Some(&to))?;
+    std::fs::rename(&from, &to)?;
+    Ok(Some(to))
+}
+
+/// Move the journal files beside the data file next to `to`, or remove them.
+fn move_side_files(dir: &Path, to: Option<&Path>) -> std::io::Result<()> {
+    for suffix in crate::wipe::DATABASE_SIDE_SUFFIXES {
+        let from = dir.join(format!("{DATABASE_FILE_NAME}{suffix}"));
+        let moved = match to {
+            Some(to) => {
+                let mut name = to.as_os_str().to_owned();
+                name.push(suffix);
+                std::fs::rename(&from, name)
+            }
+            None => std::fs::remove_file(&from),
+        };
+        match moved {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 /// Unit-test helper: options for opening a file with no key at all.
@@ -387,6 +516,65 @@ mod tests {
             }
             pool.close().await;
         });
+    }
+
+    #[test]
+    fn an_existing_file_is_never_made_up() {
+        let dir = TestDir::new("db-existing");
+        let path = database_path(dir.path());
+        let dek = test_dek(5);
+        block_on(async {
+            assert!(matches!(
+                open_existing(&path, &dek).await,
+                Err(StorageError::Missing)
+            ));
+            assert!(!path.exists(), "looking for it doesn't create it");
+            std::fs::write(&path, b"").unwrap();
+            assert!(matches!(
+                open_existing(&path, &dek).await,
+                Err(StorageError::CannotOpen)
+            ));
+            std::fs::remove_file(&path).unwrap();
+
+            open_encrypted(&path, &dek).await.unwrap().close().await;
+            let pool = open_existing(&path, &dek).await.unwrap();
+            assert!(!needs_upgrade(&pool).await.unwrap());
+            sqlx::query("DELETE FROM _sqlx_migrations WHERE version = $1")
+                .bind(latest_schema())
+                .execute(&pool)
+                .await
+                .unwrap();
+            assert!(needs_upgrade(&pool).await.unwrap());
+            sqlx::query("UPDATE _sqlx_migrations SET version = 9999 WHERE version = 1")
+                .execute(&pool)
+                .await
+                .unwrap();
+            assert!(matches!(
+                needs_upgrade(&pool).await,
+                Err(StorageError::TooNew)
+            ));
+            pool.close().await;
+        });
+    }
+
+    #[test]
+    fn set_aside_keeps_the_file_and_its_journal() {
+        let dir = TestDir::new("db-aside");
+        let path = database_path(dir.path());
+        std::fs::write(&path, b"old").unwrap();
+        std::fs::write(dir.path().join("shiftbook.db-journal"), b"j").unwrap();
+        let to = set_aside(dir.path(), time::OffsetDateTime::now_utc())
+            .unwrap()
+            .unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"old");
+        let mut journal = to.into_os_string();
+        journal.push("-journal");
+        assert_eq!(std::fs::read(journal).unwrap(), b"j");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+        // Nothing there: nothing to do.
+        assert!(set_aside(dir.path(), time::OffsetDateTime::now_utc())
+            .unwrap()
+            .is_none());
     }
 
     #[cfg(unix)]

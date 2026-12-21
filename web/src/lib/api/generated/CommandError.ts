@@ -3,4 +3,4 @@
 /**
  * Errors as they cross IPC: short generic codes, never details.
  */
-export type CommandError = "invalid_input" | "not_found" | "duplicate" | "tray_managed" | "not_allowed" | "unlock_failed" | "weak_password" | "busy" | "already_set_up" | "not_set_up" | "locked" | "backup_invalid" | "backup_needs_secret" | "backup_too_new" | "fingerprint_failed" | "sync_not_paired" | "storage_error";
+export type CommandError = "invalid_input" | "not_found" | "duplicate" | "tray_managed" | "not_allowed" | "unlock_failed" | "weak_password" | "busy" | "already_set_up" | "not_set_up" | "locked" | "backup_invalid" | "backup_needs_secret" | "backup_too_new" | "fingerprint_failed" | "sync_not_paired" | "data_damaged" | "data_missing" | "data_too_new" | "upgrade_not_safe" | "storage_error";

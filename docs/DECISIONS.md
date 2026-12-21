@@ -2,6 +2,17 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## Backups and restore — 21 Dec 2026 (from the data safety audit)
+How the audit's backup part was built. Choices made while building:
+- **Never start empty.** Only setup and a restore make a data file. A missing or damaged one brings
+  up the backups on the unlock screen, after the right password.
+- **The damaged file is kept**, renamed next to the new one, so nothing is lost by restoring.
+- **No upgrade without a backup.** If the backup can't be saved, the update waits.
+- **`vault.json.prev` is now used by itself** when `vault.json` is missing or empty. Before, it was
+  for manual repair only. A file that was changed, rather than lost, is still refused.
+- **Failures are said:** a failed automatic backup is the first line in the
+  bell, on days off too.
+
 ## Round 22 — 18 Nov 2026 (waiting for an answer)
 One card, `r22-code-blocks` (`rounds/r22-code-blocks.json`): the owner's note on `r21-notepads`
 drawn as a plan. Pasted command output becomes a fixed-width block inside a notepad, labelled
