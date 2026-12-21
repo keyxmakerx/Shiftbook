@@ -6,6 +6,8 @@
   import { toIsoDate } from '../lib/dates';
   import { SLEEP_GAP_MS, TICK_MS } from '../lib/idle';
   import { errorMessage } from '../lib/messages';
+  import { ApiError } from '../lib/api/DataApi';
+  import RestoreBackup from '../components/RestoreBackup.svelte';
   import DeleteAllData from '../components/DeleteAllData.svelte';
   import { phone } from '../lib/phone.svelte';
   import PinBoxes from '../components/PinBoxes.svelte';
@@ -93,6 +95,33 @@
       .catch(() => undefined);
   });
 
+  // The password was right, but the data file is damaged or gone: offer the backups. The app
+  // keeps the key for this until `lock`, so leaving the screen, or 15 minutes, gives it up.
+  const RESCUE_MS = 15 * 60 * 1000;
+  let rescue = $state<'data_damaged' | 'data_missing' | null>(null);
+
+  function failed(e: unknown) {
+    if (e instanceof ApiError && (e.code === 'data_damaged' || e.code === 'data_missing')) {
+      rescue = e.code;
+    } else {
+      error = errorMessage(e);
+    }
+  }
+
+  async function leaveRescue() {
+    rescue = null;
+    await api.lock().catch(() => undefined);
+  }
+
+  $effect(() => {
+    if (!rescue) return;
+    const since = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - since >= RESCUE_MS) void leaveRescue();
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  });
+
   async function touch() {
     if (working) return;
     error = '';
@@ -101,7 +130,7 @@
       const outcome = await api.fingerprintUnlock();
       onUnlocked(outcome.mustSetPassword, false);
     } catch (e) {
-      error = errorMessage(e);
+      failed(e);
       fingerprint = await api
         .fingerprintStatus()
         .then((s) => s.ready)
@@ -135,7 +164,7 @@
       const outcome = await api.unlock(typed, kind);
       onUnlocked(outcome.mustSetPassword, false);
     } catch (e) {
-      error = errorMessage(e);
+      failed(e);
       input?.focus();
     } finally {
       working = false;
@@ -143,9 +172,27 @@
   }
 </script>
 
-<main class="narrow">
+<main class="narrow" class:wide={rescue && !startingOver}>
   {#if startingOver}
     <DeleteAllData locked onCancel={() => (startingOver = false)} />
+  {:else if rescue}
+    <h1>{rescue === 'data_missing' ? "Your data file isn't there" : 'Your data file is damaged'}</h1>
+    <p class="lead">
+      Your {kind === 'password' ? 'password' : 'recovery key'} is right, but
+      {rescue === 'data_missing'
+        ? 'the file with your work in it is missing from this computer.'
+        : "the file with your work in it can't be read."}
+      Restore a backup to carry on. Shiftbook hasn't changed anything.
+    </p>
+    <div class="rescue">
+      <RestoreBackup broken onRestored={() => onUnlocked(kind === 'recovery_key', false)} />
+    </div>
+    <div class="stack">
+      <button type="button" class="link" onclick={() => void leaveRescue()}>Back to the unlock screen</button>
+      <button type="button" class="link" onclick={() => (startingOver = true)}>
+        No backup to use? Delete everything and start again
+      </button>
+    </div>
   {:else if usePin}
     <h1>Locked while you were away</h1>
     <p class="lead">Enter your PIN · 3 tries, then your password.</p>
@@ -216,6 +263,17 @@
 </main>
 
 <style>
+  .wide {
+    max-width: 640px;
+  }
+
+  .rescue {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 14px;
+  }
+
   .finger {
     min-height: 48px;
   }

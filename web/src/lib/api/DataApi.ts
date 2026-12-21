@@ -34,7 +34,7 @@ export type IsoDate = string;
 /** A file in the backups folder: made automatically, or the copy made just before a restore. */
 export interface BackupFile {
   name: string;
-  kind: 'automatic' | 'before_restore';
+  kind: 'automatic' | 'before_restore' | 'before_upgrade';
   /** UTC, RFC 3339. */
   createdAt: string;
   bytes: number;
@@ -352,6 +352,7 @@ export interface BellItem {
     | { kind: 'due'; id: string; state: RecurringState; nextDue: IsoDate; warn: number }
     | { kind: 'change_window'; mop: string; ticket: string; on: IsoDate; at: number; status: MopStatus }
     | { kind: 'todos'; card: string; count: number; words: string }
+    | { kind: 'backup_failed'; damaged: boolean }
     | { kind: 'still_open'; tickets: string[] };
 }
 
@@ -421,6 +422,15 @@ export interface NoteVersion {
 
 /** Where a MOP on a ticket stands (round 18). */
 export type MopStatus = 'draft' | 'ready' | 'running' | 'done' | 'backed_out';
+
+/** A ticket that had other numbers before (round 22): the change was cancelled and raised
+ *  again, and its notepad and MOP went with it. */
+export interface OldNumbers {
+  /** Its number now. */
+  number: string;
+  /** The numbers it had before, oldest first. */
+  was: string[];
+}
 
 /** A MOP on its change ticket (round 18). */
 export interface MopRun {
@@ -1198,6 +1208,10 @@ export type ApiErrorCode =
   | 'backup_too_new'
   | 'fingerprint_failed'
   | 'sync_not_paired'
+  | 'data_damaged'
+  | 'data_missing'
+  | 'data_too_new'
+  | 'upgrade_not_safe'
   | 'unknown';
 
 const KNOWN_CODES: readonly ApiErrorCode[] = [
@@ -1218,6 +1232,10 @@ const KNOWN_CODES: readonly ApiErrorCode[] = [
   'backup_too_new',
   'fingerprint_failed',
   'sync_not_paired',
+  'data_damaged',
+  'data_missing',
+  'data_too_new',
+  'upgrade_not_safe',
 ];
 
 /** Every DataApi failure is one of these: a short code, never details or secrets. */
@@ -1282,7 +1300,11 @@ export interface DataApi {
    * with the file name, or null if cancelled. Tauri: `backup_now`.
    */
   backupNow(today: IsoDate): Promise<string | null>;
-  /** The automatic and safety backups, newest first. Tauri: `list_backups`. */
+  /**
+   * The automatic and safety backups, newest first. This and the three below also work on the
+   * unlock screen after `unlock` rejected with `data_damaged` or `data_missing`, until `lock`.
+   * Tauri: `list_backups`.
+   */
   listBackups(): Promise<BackupFile[]>;
   /**
    * Choose a backup file to restore (an open dialog). Resolves with its name, or null if
@@ -1296,7 +1318,8 @@ export interface DataApi {
    */
   checkBackup(source: string, secret?: string, kind?: SecretKind): Promise<BackupSummary>;
   /**
-   * Replace all data with the backup, after saving a safety copy of the current data.
+   * Replace all data with the backup, after saving a safety copy of the current data. A data
+   * file that is damaged or gone is replaced by a new one; the old file is kept.
    * Reload the page afterwards. Tauri: `restore_backup`.
    */
   restoreBackup(source: string, secret?: string, kind?: SecretKind): Promise<BackupSummary>;
@@ -1677,8 +1700,9 @@ export interface DataApi {
   // ----- MOPs on tickets (round 18) -----
   /** Templates for a ticket, recently used and its project's first. Tauri: `mop_templates`. */
   mopTemplates(ticket: string): Promise<MopTemplate[]>;
-  /** Make a MOP for a ticket from a template (with its blanks), a wiki page (copied) or blank. */
-  attachMop(ticket: string, templateId: string | null, pageId: string | null, values: [string, string][], title: string): Promise<Note>;
+  /** Make a MOP for a ticket from a template (with its blanks), a wiki page (copied) or blank.
+   *  A ticket not in Shiftbook yet is made and put on `today`'s tray. */
+  attachMop(ticket: string, templateId: string | null, pageId: string | null, values: [string, string][], title: string, today: IsoDate): Promise<Note>;
   /** MOPs on tickets, newest first; only `ticket`'s when given. Tauri: `mop_runs`. */
   mopRuns(ticket: string | null): Promise<MopRun[]>;
   /** One MOP's run, or null for a note that isn't on a ticket. Tauri: `mop_run`. */
@@ -1686,6 +1710,13 @@ export interface DataApi {
   /** Put a MOP written on its own on a ticket (made if new). A ticket on no day goes on
    *  `today`'s Tickets tray in the same step, and the answer is true. Tauri: `mop_link`. */
   mopLink(id: string, ticket: string, today: IsoDate): Promise<boolean>;
+  /** Give a ticket a new number, keeping its notepad, MOPs, time and days; whole mentions of
+   *  the old number in its MOPs change too. `remember` keeps the old number with it (false
+   *  to undo). Rejects with `duplicate` when the number is another ticket's. Returns the new
+   *  number as stored. Tauri: `ticket_renumber`. */
+  ticketRenumber(from: string, to: string, remember: boolean): Promise<string>;
+  /** Tickets that had other numbers before. Tauri: `ticket_old_numbers`. */
+  ticketOldNumbers(): Promise<OldNumbers[]>;
   mopSetStatus(id: string, status: MopStatus): Promise<void>;
   /** The change window's day and start (minutes after midnight), or nulls to clear it. */
   mopSetWindow(id: string, on: IsoDate | null, at: number | null): Promise<void>;

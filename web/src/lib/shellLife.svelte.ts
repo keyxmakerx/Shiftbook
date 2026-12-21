@@ -12,6 +12,7 @@ import { restoreTimer, timerActivity } from './timer.svelte';
 import { app, checkResume, loadAll, rollDay } from './store.svelte';
 import { loadWindows } from './windows.svelte';
 import { refreshMops } from './mops.svelte';
+import { refreshOldNumbers } from './ticketNumbers.svelte';
 
 /** Call from a component's `onMount`; returns the cleanup. */
 export function startShell(onProblem: (message: string) => void): () => void {
@@ -19,6 +20,7 @@ export function startShell(onProblem: (message: string) => void): () => void {
     .then(() => {
       loadWindows();
       void refreshMops();
+      void refreshOldNumbers();
       return Promise.all([checkResume('unlocked').then(openAway), restoreTimer(), refreshBell(), refreshPins()]);
     })
     .catch((e: unknown) => onProblem(errorMessage(e)));

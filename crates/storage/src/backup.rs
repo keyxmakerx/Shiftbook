@@ -46,6 +46,8 @@ pub const BACKUP_EXTENSION: &str = "shiftbak";
 pub const BACKUP_DIR_NAME: &str = "backups";
 /// How many automatic backups are kept (SPEC §2.10).
 pub const KEEP_AUTOMATIC: usize = 14;
+/// How many backups made before an upgrade are kept.
+pub const KEEP_BEFORE_UPGRADE: usize = 5;
 /// An automatic backup is made when the newest one is at least this old.
 pub const AUTOMATIC_EVERY: Duration = Duration::hours(24);
 
@@ -63,6 +65,7 @@ const MAX_PAYLOAD_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
 const AUTO_PREFIX: &str = "auto-";
 const BEFORE_RESTORE_PREFIX: &str = "before-restore-";
+const BEFORE_UPGRADE_PREFIX: &str = "before-upgrade-";
 const STAMP: &[time::format_description::BorrowedFormatItem<'static>] =
     format_description!("[year][month][day]-[hour][minute][second]");
 
@@ -537,6 +540,30 @@ pub enum BackupKind {
     Automatic,
     /// The copy of the data made just before a restore.
     BeforeRestore,
+    /// The copy made before a new version of Shiftbook changed the data file.
+    BeforeUpgrade,
+}
+
+impl BackupKind {
+    /// Every kind, for reading file names.
+    const ALL: [Self; 3] = [Self::Automatic, Self::BeforeRestore, Self::BeforeUpgrade];
+
+    fn prefix(self) -> &'static str {
+        match self {
+            Self::Automatic => AUTO_PREFIX,
+            Self::BeforeRestore => BEFORE_RESTORE_PREFIX,
+            Self::BeforeUpgrade => BEFORE_UPGRADE_PREFIX,
+        }
+    }
+
+    /// How many are kept; `None` keeps them all.
+    fn keep(self) -> Option<usize> {
+        match self {
+            Self::Automatic => Some(KEEP_AUTOMATIC),
+            Self::BeforeRestore => None,
+            Self::BeforeUpgrade => Some(KEEP_BEFORE_UPGRADE),
+        }
+    }
 }
 
 /// A file in the backups folder.
@@ -561,22 +588,15 @@ pub fn backups_dir(data_dir: &Path) -> PathBuf {
 
 fn parse_name(name: &str) -> Option<(BackupKind, OffsetDateTime)> {
     let stem = name.strip_suffix(&format!(".{BACKUP_EXTENSION}"))?;
-    let (kind, stamp) = match stem.strip_prefix(AUTO_PREFIX) {
-        Some(rest) => (BackupKind::Automatic, rest),
-        None => (
-            BackupKind::BeforeRestore,
-            stem.strip_prefix(BEFORE_RESTORE_PREFIX)?,
-        ),
-    };
+    let (kind, stamp) = BackupKind::ALL
+        .into_iter()
+        .find_map(|k| Some((k, stem.strip_prefix(k.prefix())?)))?;
     let at = PrimitiveDateTime::parse(stamp, STAMP).ok()?.assume_utc();
     Some((kind, at))
 }
 
 fn file_name(kind: BackupKind, at: OffsetDateTime) -> String {
-    let prefix = match kind {
-        BackupKind::Automatic => AUTO_PREFIX,
-        BackupKind::BeforeRestore => BEFORE_RESTORE_PREFIX,
-    };
+    let prefix = kind.prefix();
     let stamp = at.format(STAMP).unwrap_or_default();
     format!("{prefix}{stamp}.{BACKUP_EXTENSION}")
 }
@@ -625,17 +645,21 @@ pub fn backup_path(dir: &Path, name: &str) -> Option<PathBuf> {
     Some(dir.join(name))
 }
 
-/// True when an automatic backup is due: none yet, or the newest is a day old.
+/// True when an automatic backup is due: none yet, or the newest is a day old. One dated in
+/// the future (made while the computer's clock was wrong) doesn't count, or it would stop
+/// backups until that day.
 pub fn automatic_due(dir: &Path, now: OffsetDateTime) -> io::Result<bool> {
     let newest = list_backups(dir)?
         .into_iter()
         .filter(|f| f.kind == BackupKind::Automatic)
-        .find_map(|f| parse_name(&f.name).map(|(_, at)| at));
+        .filter_map(|f| parse_name(&f.name).map(|(_, at)| at))
+        .find(|at| *at <= now);
     Ok(newest.is_none_or(|at| now - at >= AUTOMATIC_EVERY))
 }
 
-/// Save backup bytes in the backups folder (private, written atomically) and,
-/// for automatic backups, delete all but the newest [`KEEP_AUTOMATIC`].
+/// Save backup bytes in the backups folder (private, written atomically) and delete all but
+/// the newest of that kind (see [`BackupKind`]). Ones dated after this one (made while the
+/// clock was wrong) are counted apart, so they never push out the real newest.
 pub fn save_in_folder(
     dir: &Path,
     kind: BackupKind,
@@ -645,11 +669,15 @@ pub fn save_in_folder(
     fsutil::create_private_dir(dir)?;
     let name = file_name(kind, at);
     fsutil::write_atomic(&dir.join(&name), bytes)?;
-    if kind == BackupKind::Automatic {
-        for old in list_backups(dir)?
+    if let Some(keep) = kind.keep() {
+        let (ahead, past): (Vec<_>, Vec<_>) = list_backups(dir)?
             .into_iter()
-            .filter(|f| f.kind == BackupKind::Automatic)
-            .skip(KEEP_AUTOMATIC)
+            .filter(|f| f.kind == kind)
+            .partition(|f| parse_name(&f.name).is_some_and(|(_, on)| on > at));
+        for old in past
+            .into_iter()
+            .skip(keep)
+            .chain(ahead.into_iter().skip(keep))
         {
             fs::remove_file(dir.join(old.name))?;
         }
@@ -1064,6 +1092,41 @@ mod tests {
         let newest = start + Duration::days(19);
         assert!(!automatic_due(&folder, newest + Duration::hours(23)).unwrap());
         assert!(automatic_due(&folder, newest + Duration::hours(24)).unwrap());
+    }
+
+    #[test]
+    fn a_wrong_clock_neither_stops_nor_pushes_out_backups() {
+        let dir = TestDir::new("bak-clock");
+        let folder = backups_dir(dir.path());
+        let now = datetime!(2026-10-20 08:00 UTC);
+        let save = |at| save_in_folder(&folder, BackupKind::Automatic, at, b"x").unwrap();
+        for day in 0..20 {
+            save(now + Duration::days(365 + day));
+        }
+        assert!(automatic_due(&folder, now).unwrap());
+        let name = save(now);
+        assert!(!automatic_due(&folder, now + Duration::hours(1)).unwrap());
+        assert!(folder.join(name).exists(), "the real newest is kept");
+    }
+
+    #[test]
+    fn the_last_five_upgrade_backups_are_kept() {
+        let dir = TestDir::new("bak-upgrade");
+        let folder = backups_dir(dir.path());
+        let start = datetime!(2026-10-01 08:00 UTC);
+        save_in_folder(&folder, BackupKind::Automatic, start, b"x").unwrap();
+        for day in 0..8 {
+            save_in_folder(
+                &folder,
+                BackupKind::BeforeUpgrade,
+                start + Duration::days(day),
+                b"x",
+            )
+            .unwrap();
+        }
+        let list = list_backups(&folder).unwrap();
+        assert_eq!(list[0].name, "before-upgrade-20261008-080000.shiftbak");
+        assert_eq!(list.len(), KEEP_BEFORE_UPGRADE + 1);
     }
 
     #[test]

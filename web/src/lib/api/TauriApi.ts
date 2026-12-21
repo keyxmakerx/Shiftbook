@@ -53,6 +53,7 @@ import type {
   ProjectGlance,
   WikiList,
   MopRun,
+  OldNumbers,
   MopStatus,
   MopTemplate,
   WikiPage,
@@ -653,8 +654,8 @@ export class TauriApi implements DataApi {
   }  mopTemplates(ticket: string): Promise<MopTemplate[]> {
     return call('mop_templates', { ticket });
   }
-  attachMop(ticket: string, templateId: string | null, pageId: string | null, values: [string, string][], title: string): Promise<Note> {
-    return call('attach_mop', { ticket, templateId, pageId, values, title });
+  attachMop(ticket: string, templateId: string | null, pageId: string | null, values: [string, string][], title: string, today: IsoDate): Promise<Note> {
+    return call('attach_mop', { ticket, templateId, pageId, values, title, today });
   }
   mopRuns(ticket: string | null): Promise<MopRun[]> {
     return call('mop_runs', { ticket });
@@ -664,6 +665,12 @@ export class TauriApi implements DataApi {
   }
   mopLink(id: string, ticket: string, today: IsoDate): Promise<boolean> {
     return call('mop_link', { id, ticket, today });
+  }
+  ticketRenumber(from: string, to: string, remember: boolean): Promise<string> {
+    return call('ticket_renumber', { from, to, remember });
+  }
+  ticketOldNumbers(): Promise<OldNumbers[]> {
+    return call('ticket_old_numbers');
   }
   mopSetStatus(id: string, status: MopStatus): Promise<void> {
     return call('mop_set_status', { id, status });

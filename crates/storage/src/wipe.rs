@@ -14,7 +14,7 @@ use crate::vault::{VAULT_FILE_NAME, VAULT_PREV_FILE_NAME};
 use crate::DATABASE_FILE_NAME;
 
 /// SQLite's side files next to the database.
-const DATABASE_SIDE_SUFFIXES: &[&str] = &["-journal", "-wal", "-shm"];
+pub(crate) const DATABASE_SIDE_SUFFIXES: &[&str] = &["-journal", "-wal", "-shm"];
 
 /// Remove a file; a file that is already gone is fine.
 fn remove_if_present(path: &Path) -> io::Result<()> {
@@ -37,6 +37,7 @@ fn is_leftover_temp(file_name: &str, name: &str) -> bool {
 /// The folder itself stays. Safe to call when some or all files are missing.
 /// The database must be closed first.
 pub fn delete_local_data(dir: &Path) -> io::Result<()> {
+    crate::db::clear_restoring(dir)?;
     remove_if_present(&dir.join(DATABASE_FILE_NAME))?;
     for suffix in DATABASE_SIDE_SUFFIXES {
         remove_if_present(&dir.join(format!("{DATABASE_FILE_NAME}{suffix}")))?;
@@ -49,6 +50,7 @@ pub fn delete_local_data(dir: &Path) -> io::Result<()> {
                 let Some(name) = name.to_str() else { continue };
                 if is_leftover_temp(name, VAULT_FILE_NAME)
                     || is_leftover_temp(name, VAULT_PREV_FILE_NAME)
+                    || name.starts_with(crate::db::SET_ASIDE_PREFIX)
                 {
                     remove_if_present(&entry.path())?;
                 }

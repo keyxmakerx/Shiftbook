@@ -2,7 +2,9 @@
 //! `shiftbook_core::meetings` and `shiftbook_core::bell`.
 
 use serde::{Deserialize, Serialize};
-use shiftbook_core::bell::{bell_items, timesheet_item, with_due, with_todos, BellItem, Notepad};
+use shiftbook_core::bell::{
+    bell_items, timesheet_item, with_backup_failed, with_due, with_todos, BellItem, Notepad,
+};
 use shiftbook_core::canvas::CardKind;
 use shiftbook_core::dates::parse_date;
 use shiftbook_core::ids::{MeetingSeriesId, OwnerId, ProjectId};
@@ -21,7 +23,7 @@ use time::OffsetDateTime;
 
 use crate::api::{date_arg, one_entry, EntryView};
 use crate::notes::{note_view, NoteView};
-use crate::session::{CommandError, VaultSession};
+use crate::session::{BackupProblem, CommandError, VaultSession};
 
 type Res<T> = Result<T, CommandError>;
 
@@ -237,7 +239,12 @@ pub async fn meeting_note(
 pub async fn bell(s: State<'_, VaultSession>, today: String, now: u32) -> Res<Vec<BellItem>> {
     let (store, owner) = s.data().await?;
     let today = parse_date(&today).map_err(|_| CommandError::InvalidInput)?;
-    bell_for(&store, owner, today, now).await
+    let items = bell_for(&store, owner, today, now).await?;
+    // Shown on a day off too, and not counted as something due on the phone.
+    Ok(match s.backup_problem().await? {
+        Some(problem) => with_backup_failed(items, problem == BackupProblem::DataDamaged),
+        None => items,
+    })
 }
 
 /// Everything in the bell at `now` on `today`, repeating things included (round 15; also

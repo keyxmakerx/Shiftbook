@@ -61,7 +61,9 @@ works the way it does is in `DECISIONS.md`.
   day you pick: it waits under **Snoozed (2)**, still counts as open, and comes back on its
   day, or sooner if you work on it or press Wake; give a ticket a project and its minutes count under
   that project instead); the entries list with +15m/+30m/+1h and ticket chips you click to copy
-  (click an entry for the same slide-out as on the Desk). Right-click an entry, then More:
+  (any ticket number copies on a click, even while protected; right-click → **Change ticket
+  number…** when a change is raised again under a new number, and the old one stays small
+  underneath as "was …", click to copy it). Click an entry for the same slide-out as on the Desk. Right-click an entry, then More:
   **Split in two…** shares its time between it and a new entry (name both, use − and + for the
   time; the first keeps the tickets and the notepad), and **Merge with** puts another entry
   from the same day into it (its time, notes and tickets come over). On the Desk, select two
@@ -188,7 +190,9 @@ works the way it does is in `DECISIONS.md`.
   such as `PROJ-` give matching tickets an ↗ that opens their link in your browser, and a
   “Copy link” option; leave `{ticket}` out of the link for a vendor's portal, the same page
   for all their tickets; web addresses typed in notes are never opened), Backups
-  (Back up now, the daily automatic backups, Restore from a backup or a file), Security (auto-lock, change password, and **Delete all
+  (Back up now, the daily automatic backups, Restore from a backup or a file; a backup is also saved
+  before each update, and the bell tells you if one couldn't be saved. If your data file is ever
+  damaged or missing, the unlock screen offers your backups after you enter your password), Security (auto-lock, change password, and **Delete all
   data** to start again; the unlock screen offers it too if the recovery key is lost). The version you have installed shows under the list of sections.
 - **Paper menus:** right-click an entry, ticket chip, ribbon day, tray ticket or project. The
   object lifts, a paper sheet pulls out from under it with every option, and icon buttons line
