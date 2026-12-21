@@ -2,6 +2,7 @@
   // The phone layout (round 15): today's hours on top, one view at a time, the views on a bar
   // along the bottom and a big + for capture. Same store and components as the computer
   // layout; the Desk canvas stays on the computer, so Desk is today as one list.
+  import RenumberPrompt from '../components/RenumberPrompt.svelte';
   import { onMount } from 'svelte';
   import { bell } from '../lib/bell.svelte';
   import { dayDistance, dayOfMonth, fmtMinutes, longDay, weekdayShort } from '../lib/format';
@@ -220,6 +221,7 @@
 <Drawer />
 <PaperMenu />
 <ShareSheet />
+<RenumberPrompt />
 <Toast />
 <AskText />
 

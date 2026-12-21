@@ -423,6 +423,15 @@ export interface NoteVersion {
 /** Where a MOP on a ticket stands (round 18). */
 export type MopStatus = 'draft' | 'ready' | 'running' | 'done' | 'backed_out';
 
+/** A ticket that had other numbers before (round 22): the change was cancelled and raised
+ *  again, and its notepad and MOP went with it. */
+export interface OldNumbers {
+  /** Its number now. */
+  number: string;
+  /** The numbers it had before, oldest first. */
+  was: string[];
+}
+
 /** A MOP on its change ticket (round 18). */
 export interface MopRun {
   mopId: string;
@@ -1691,8 +1700,9 @@ export interface DataApi {
   // ----- MOPs on tickets (round 18) -----
   /** Templates for a ticket, recently used and its project's first. Tauri: `mop_templates`. */
   mopTemplates(ticket: string): Promise<MopTemplate[]>;
-  /** Make a MOP for a ticket from a template (with its blanks), a wiki page (copied) or blank. */
-  attachMop(ticket: string, templateId: string | null, pageId: string | null, values: [string, string][], title: string): Promise<Note>;
+  /** Make a MOP for a ticket from a template (with its blanks), a wiki page (copied) or blank.
+   *  A ticket not in Shiftbook yet is made and put on `today`'s tray. */
+  attachMop(ticket: string, templateId: string | null, pageId: string | null, values: [string, string][], title: string, today: IsoDate): Promise<Note>;
   /** MOPs on tickets, newest first; only `ticket`'s when given. Tauri: `mop_runs`. */
   mopRuns(ticket: string | null): Promise<MopRun[]>;
   /** One MOP's run, or null for a note that isn't on a ticket. Tauri: `mop_run`. */
@@ -1700,6 +1710,13 @@ export interface DataApi {
   /** Put a MOP written on its own on a ticket (made if new). A ticket on no day goes on
    *  `today`'s Tickets tray in the same step, and the answer is true. Tauri: `mop_link`. */
   mopLink(id: string, ticket: string, today: IsoDate): Promise<boolean>;
+  /** Give a ticket a new number, keeping its notepad, MOPs, time and days; whole mentions of
+   *  the old number in its MOPs change too. `remember` keeps the old number with it (false
+   *  to undo). Rejects with `duplicate` when the number is another ticket's. Returns the new
+   *  number as stored. Tauri: `ticket_renumber`. */
+  ticketRenumber(from: string, to: string, remember: boolean): Promise<string>;
+  /** Tickets that had other numbers before. Tauri: `ticket_old_numbers`. */
+  ticketOldNumbers(): Promise<OldNumbers[]>;
   mopSetStatus(id: string, status: MopStatus): Promise<void>;
   /** The change window's day and start (minutes after midnight), or nulls to clear it. */
   mopSetWindow(id: string, on: IsoDate | null, at: number | null): Promise<void>;

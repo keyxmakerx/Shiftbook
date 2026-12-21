@@ -172,6 +172,72 @@ pub fn shown_project(
         .map(|(_, project)| project)
 }
 
+/// Most earlier numbers a ticket remembers; the oldest are let go first.
+pub const MAX_OLD_NUMBERS: usize = 10;
+
+/// A ticket's earlier numbers from their stored form: one per line, oldest first.
+pub fn parse_old_numbers(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// The stored form of a ticket's earlier numbers.
+pub fn join_old_numbers(numbers: &[String]) -> String {
+    numbers.join("\n")
+}
+
+/// A ticket's earlier numbers after it goes from `leaving` to `to` (round 22: a change was
+/// cancelled and raised again under a new number, and the notepad and MOP go with it).
+/// `to` is never one of its own earlier numbers. With `remember`, `leaving` joins the end
+/// (once, ignoring case); without, as when a rename is undone, it is only let go of `to`.
+/// A change of letter case only remembers nothing.
+pub fn old_numbers_after(old: &[String], leaving: &str, to: &str, remember: bool) -> Vec<String> {
+    let mut out: Vec<String> = old
+        .iter()
+        .filter(|n| !n.eq_ignore_ascii_case(to))
+        .cloned()
+        .collect();
+    if remember && !leaving.eq_ignore_ascii_case(to) {
+        out.retain(|n| !n.eq_ignore_ascii_case(leaving));
+        out.push(leaving.to_string());
+    }
+    let extra = out.len().saturating_sub(MAX_OLD_NUMBERS);
+    out.drain(..extra);
+    out
+}
+
+/// `text` with every whole `old` ticket number (ignoring case) changed to `new`: for the
+/// title and steps of a ticket's MOP when the ticket's number changes. A number inside a
+/// longer word or number (`CHG12` in `CHG123`) is left alone.
+pub fn swap_number(text: &str, old: &str, new: &str) -> String {
+    if old.is_empty() {
+        return text.to_string();
+    }
+    let word = |c: char| c.is_alphanumeric() || c == '_';
+    let lower = text.to_lowercase();
+    let find = old.to_lowercase();
+    // Lower-casing can change byte lengths outside ASCII; then match nothing rather than
+    // cut a character in two.
+    if lower.len() != text.len() || find.len() != old.len() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(i) = lower[at..].find(&find).map(|i| i + at) {
+        let end = i + find.len();
+        let before = text[..i].chars().next_back().is_some_and(word);
+        let after = text[end..].chars().next().is_some_and(word);
+        out.push_str(&text[at..i]);
+        out.push_str(if before || after { &text[i..end] } else { new });
+        at = end;
+    }
+    out.push_str(&text[at..]);
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -328,5 +394,52 @@ mod tests {
         assert_eq!(done_from(&[(a, false), (b, true)]), Some(true));
         assert_eq!(done_from(&[(a, true), (b, false)]), Some(false));
         assert_eq!(done_from(&[(b, true), (b, false), (a, true)]), Some(false));
+    }
+
+    #[test]
+    fn a_new_number_remembers_the_old_one() {
+        let none: Vec<String> = vec![];
+        let once = old_numbers_after(&none, "CHG0148775", "CHG0149001", true);
+        assert_eq!(once, ["CHG0148775"]);
+        // Again: both kept, oldest first.
+        let twice = old_numbers_after(&once, "CHG0149001", "CHG0149002", true);
+        assert_eq!(twice, ["CHG0148775", "CHG0149001"]);
+        // Back to an earlier number: it isn't its own earlier number.
+        let back = old_numbers_after(&twice, "CHG0149002", "chg0148775", true);
+        assert_eq!(back, ["CHG0149001", "CHG0149002"]);
+        // Undo lets go of the number it goes back to, and remembers nothing.
+        assert!(old_numbers_after(&once, "CHG0149001", "CHG0148775", false).is_empty());
+        // Letter case only: nothing to remember.
+        assert!(old_numbers_after(&none, "chg1", "CHG1", true).is_empty());
+        // Only the newest few are kept.
+        let mut many = none.clone();
+        for i in 0..MAX_OLD_NUMBERS + 3 {
+            many = old_numbers_after(&many, &format!("N{i}"), &format!("N{}", i + 1), true);
+        }
+        assert_eq!(many.len(), MAX_OLD_NUMBERS);
+        assert_eq!(many.last().map(String::as_str), Some("N12"));
+        let stored = join_old_numbers(&once);
+        assert_eq!(parse_old_numbers(&stored), once);
+        assert!(parse_old_numbers("").is_empty());
+    }
+
+    #[test]
+    fn the_number_changes_in_a_mop() {
+        assert_eq!(
+            swap_number(
+                "MOP-Renewal-chg0148775\n# CHG0148775 at site",
+                "CHG0148775",
+                "CHG0149001"
+            ),
+            "MOP-Renewal-CHG0149001\n# CHG0149001 at site"
+        );
+        // Part of a longer number or word: left alone.
+        assert_eq!(
+            swap_number("CHG01487750 xCHG0148775", "CHG0148775", "N"),
+            "CHG01487750 xCHG0148775"
+        );
+        assert_eq!(swap_number("nothing here", "CHG1", "CHG2"), "nothing here");
+        assert_eq!(swap_number("é CHG1 é", "CHG1", "CHG2"), "é CHG2 é");
+        assert_eq!(swap_number("a", "", "b"), "a");
     }
 }

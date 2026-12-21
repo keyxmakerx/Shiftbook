@@ -25,6 +25,7 @@
   import { goToTicket } from '../lib/ticketFind';
   import { toast } from '../lib/toast.svelte';
   import Icon from './Icon.svelte';
+  import TicketNumber from './TicketNumber.svelte';
   import WikiLinks from './WikiLinks.svelte';
   import { saveAsTemplate } from '../lib/noteActions';
   import WikiText from './WikiText.svelte';
@@ -306,7 +307,7 @@
 </script>
 
 {#snippet ticketLink(number: string)}
-  <button type="button" class="linkish tk" title="Show {number} on the Tickets page" onclick={() => void goToTicket(number)}>{number}</button>
+  <b class="tk"><TicketNumber {number} inline /></b><button type="button" class="linkish go" title="Show {number} on the Tickets page" aria-label="Show {number} on the Tickets page" onclick={() => void goToTicket(number)}><Icon name="ticket" size={12} /></button>
 {/snippet}
 
 {#if note}
@@ -660,9 +661,14 @@
     text-decoration: underline dashed;
   }
 
-  .linkish.tk {
+  .tk {
     font-weight: 700;
-    font-family: var(--mono);
+  }
+
+  .linkish.go {
+    margin-left: 4px;
+    text-decoration: none;
+    vertical-align: -1px;
   }
 
   .body {

@@ -129,6 +129,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "days off",
         include_str!("../migrations/0024_days_off.sql"),
     ),
+    (
+        25,
+        "a ticket's earlier numbers",
+        include_str!("../migrations/0025_old_ticket_numbers.sql"),
+    ),
 ];
 
 fn migrator() -> Migrator {
