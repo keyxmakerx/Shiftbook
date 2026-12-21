@@ -55,6 +55,14 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
+On Linux, CI also uses the built app with real key presses, on throwaway data (needs
+`webkit2gtk-driver` and `xvfb`):
+
+```bash
+cargo build -p shiftbook-desktop --features tauri/custom-protocol   # after npm run build
+xvfb-run -a node apps/desktop/smoke/smoke.mjs target/debug/shiftbook-desktop
+```
+
 The Tauri crate embeds `web/dist` at compile time, so run `npm run build` once before
 `cargo clippy`/`cargo test` on a fresh checkout. `npm run dev` alone serves the UI in a browser
 at http://localhost:5173, but data calls only work inside the desktop app.

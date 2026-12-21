@@ -40,3 +40,6 @@ Thumbs.db
 
 # --- Claude Code local worktrees ---
 .claude/worktrees/
+
+# Pictures the real-app test leaves when a step fails
+apps/desktop/smoke/failures/
