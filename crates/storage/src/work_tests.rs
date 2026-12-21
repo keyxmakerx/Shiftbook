@@ -686,23 +686,23 @@ fn log_work_reuses_or_creates() {
             .quick_log(me, DAY, &cap("CHG0012345"), Minutes(30), None)
             .await
             .unwrap();
-        assert_eq!(a.entry.description, "Switch upgrade");
-        assert_eq!(a.entry.target, EntryTarget::Project(p.id));
-        assert_eq!(a.entry.date, DAY);
+        assert_eq!(a.entry.entry.description, "Switch upgrade");
+        assert_eq!(a.entry.entry.target, EntryTarget::Project(p.id));
+        assert_eq!(a.entry.entry.date, DAY);
         let b = s
             .quick_log(me, DAY, &cap("chg0012345 INC0045678"), Minutes(15), None)
             .await
             .unwrap();
-        assert_eq!(b.entry.id, a.entry.id, "same ticket, same day");
-        assert_eq!(b.entry.minutes, Minutes(45));
-        assert_eq!(numbers(&b), ["CHG0012345", "INC0045678"]);
+        assert_eq!(b.entry.entry.id, a.entry.entry.id, "same ticket, same day");
+        assert_eq!(b.entry.entry.minutes, Minutes(45));
+        assert_eq!(numbers(&b.entry), ["CHG0012345", "INC0045678"]);
 
         let c = s
             .quick_log(me, DAY, &cap("printer on 2nd floor"), Minutes(60), None)
             .await
             .unwrap();
-        assert_ne!(c.entry.id, a.entry.id);
-        assert_eq!(c.entry.target, EntryTarget::None);
+        assert_ne!(c.entry.entry.id, a.entry.entry.id);
+        assert_eq!(c.entry.entry.target, EntryTarget::None);
         assert!(matches!(
             s.quick_log(me, DAY, &cap("  "), Minutes(15), None).await,
             Err(StorageError::Invalid(CoreError::NothingToLog))
@@ -728,12 +728,66 @@ fn log_work_reuses_or_creates() {
             .quick_log(me, next, &cap("Switch upgrade"), Minutes(15), Some(false))
             .await
             .unwrap();
-        assert_eq!(new.entry.target, EntryTarget::None);
+        assert_eq!(new.entry.entry.target, EntryTarget::None);
         let joined = s
             .quick_log(me, next, &cap("Switch upgrade"), Minutes(15), Some(true))
             .await
             .unwrap();
-        assert_eq!(joined.entry.target, EntryTarget::Project(p.id));
+        assert_eq!(joined.entry.entry.target, EntryTarget::Project(p.id));
+    });
+}
+
+#[test]
+fn tickets_alone_become_one_line_a_day() {
+    let dir = TestDir::new("quicklog-lines");
+    block_on(async {
+        let (s, me, _other) = setup(&dir).await;
+        let p = s.create_project(me, "Network", None).await.unwrap();
+        let list = [CaptureProject {
+            id: EntryTarget::Project(p.id),
+            name: "Network",
+        }];
+        let cap = |t: &str| parse_capture(t, DAY, WeekStart::default(), &list);
+        let log = async |t: &str, m: u32| {
+            s.quick_log(me, DAY, &cap(t), Minutes(m), None)
+                .await
+                .unwrap()
+        };
+
+        let a = log("INC0045678", 30).await;
+        assert!(a.entry.is_tray);
+        assert_eq!(a.entry.entry.minutes, Minutes(30));
+        assert_eq!((a.lines[0].before, a.lines[0].minutes), (None, Minutes(30)));
+        // Again the same day: the same line, not a second record.
+        let b = log("inc0045678", 15).await;
+        assert_eq!(b.lines[0].id, a.lines[0].id);
+        assert_eq!(b.lines[0].before, Some(Minutes(30)));
+        assert_eq!(b.lines[0].minutes, Minutes(45));
+        // With a project, and sharing the time.
+        let c = log("INC0045679 INC0045680 #network", 45).await;
+        assert_eq!(c.entry.entry.target, EntryTarget::Project(p.id));
+        assert_eq!(c.entry.entry.minutes, Minutes(45));
+        let day = s.tray_day(me, DAY).await.unwrap();
+        let got: Vec<(&str, u32, bool)> = day
+            .items
+            .iter()
+            .map(|i| (i.ticket_number.as_str(), i.minutes.0, i.done))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("INC0045678", 45, false),
+                ("INC0045679", 23, false),
+                ("INC0045680", 22, false)
+            ]
+        );
+        assert_eq!(day.minutes, Minutes(90));
+        // Words as well make an entry of its own, as before.
+        let d = log("INC0045678 follow-up call", 15).await;
+        assert!(d.lines.is_empty() && !d.entry.is_tray);
+        // Now the ticket is on that entry today, so its time goes there.
+        let e = log("INC0045678", 15).await;
+        assert_eq!(e.entry.entry.id, d.entry.entry.id);
     });
 }
 

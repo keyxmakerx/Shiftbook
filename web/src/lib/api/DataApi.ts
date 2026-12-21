@@ -194,6 +194,8 @@ export interface Recurring {
   /** "tomorrow", "3 days late", … */
   dueWords: string | null;
   state: RecurringState;
+  /** It belongs in the Desk's panel today: late, due today, or an expiry within a week. */
+  onDesk: boolean;
   lastDone: IsoDate | null;
   warnDays: number;
   /** False for routine things that only collect time. */
@@ -293,6 +295,25 @@ export type SeriesInput = Omit<MeetingSeries, 'id'>;
 
 /** Where today's meeting stands. Mirrors `shiftbook_core::meetings::MeetingToday`. */
 export type MeetingToday = { state: 'later' } | { state: 'soon'; minutes: number } | { state: 'started'; minutes: number };
+
+/** What Log work did. */
+export interface Logged {
+  /** The entry made or added to; when the time went on ticket lines, the one that counts them. */
+  entry: Entry;
+  /** True when the entry was made by this; false when the time was added to it. */
+  made: boolean;
+  /** The ticket lines the time went on (a line of tickets with no words). */
+  lines: LoggedLine[];
+}
+
+/** A ticket line that got time. */
+export interface LoggedLine {
+  id: string;
+  ticket: string;
+  /** Minutes before; null when the line is new. */
+  before: number | null;
+  minutes: number;
+}
 
 /** Earlier work with the same title, for Log work's "Add to …?". */
 export interface SameWork {
@@ -1401,7 +1422,7 @@ export interface DataApi {
   /** Write an entry ticket's notepad (blank clears it). Tauri: `ticket_set_note`. */
   ticketSetNote(id: string, note: string): Promise<Entry>;
   /** Log work: tickets or words plus a time button, on `date`. */
-  quickLog(date: IsoDate, text: string, minutes: number, addTo?: boolean | null): Promise<Entry>;
+  quickLog(date: IsoDate, text: string, minutes: number, addTo?: boolean | null): Promise<Logged>;
   /**
    * "Add to …?" (round 15): earlier work whose title the line's words are, when Log work
    * should ask before logging; null otherwise. Tauri: `same_work`.
@@ -1418,7 +1439,7 @@ export interface DataApi {
   /** Several lines pasted into Log work, read one by one (round 21). Tauri: `capture_lines_of`. */
   captureLines(text: string, today: IsoDate): Promise<CaptureLines>;
   /** Log a capture line; it must contain hours. */
-  captureLog(text: string, today: IsoDate): Promise<Entry>;
+  captureLog(text: string, today: IsoDate): Promise<Logged>;
 
   // ----- Tickets tray -----
   trayDay(date: IsoDate): Promise<TrayDay>;

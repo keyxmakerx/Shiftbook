@@ -10,6 +10,7 @@
   import { api } from '../lib/api';
   import type { Capture, Entry, InboxItem, MeetingSeries, MopRun, Note, TrayItem } from '../lib/api';
   import { openBoard } from '../lib/boards.svelte';
+  import { loggedRow, redoLogged, undoLogged } from '../lib/logged';
   import { toIsoDate } from '../lib/dates';
   import { edge } from '../lib/edge';
   import { KIND_LABEL, matchingLine } from '../lib/notes';
@@ -95,6 +96,7 @@
     { id: 'fields', label: 'Fields', words: 'custom' },
     { id: 'responses', label: 'Responses', words: 'canned replies' },
     { id: 'meetings', label: 'Meetings', words: 'series bell' },
+    { id: 'sync', label: 'Phone and computer', words: 'sync mobile android pair keep the same' },
     { id: 'backups', label: 'Backups', words: 'restore import export' },
     { id: 'security', label: 'Security', words: 'password recovery key lock pin' },
   ];
@@ -435,8 +437,9 @@
   /** Phone: capture opened from "Start the timer": log the line with no time and time it. */
   async function startOn(line: string) {
     const parsed = seen ?? (await api.parseCapture(line, app.today).catch(() => null));
-    const entry = await attempt(() => api.captureLog(parsed?.minutes == null ? `${line} 0m` : line, app.today));
-    if (!entry) return;
+    const did = await attempt(() => api.captureLog(parsed?.minutes == null ? `${line} 0m` : line, app.today));
+    if (!did) return;
+    const { entry } = did;
     close();
     setView('desk');
     await refresh();
@@ -462,30 +465,31 @@
       await toInbox(line);
       return;
     }
-    const entry = await attempt(() => api.captureLog(line, app.today));
-    if (!entry) return;
+    const minutes = parsed.minutes;
+    const did = await attempt(() => api.captureLog(line, app.today));
+    if (!did) return;
+    const { entry } = did;
+    const row = loggedRow(did);
     close();
     if (app.view !== 'desk' && app.view !== 'day') setView('desk');
     // Logging to another day leaves you on the day you were looking at (round 21): the toast
     // says where it went, and "Show it" goes there.
     await refresh();
     const here = entry.date === app.selected;
-    if (here) flashEntry(entry.id);
+    if (here) flashEntry(row);
     const when = entry.date === app.today ? 'today' : `on ${weekdayShort(entry.date)} ${dayOfMonth(entry.date)}`;
     toast(
-      `Logged ${fmtMinutes(parsed.minutes)} ${when}`,
+      `Logged ${fmtMinutes(minutes)} ${when}`,
       'Undo',
-      () => {
-        void attempt(() => api.deleteEntry(entry.id)).then(refresh);
-      },
-      () => void attempt(() => api.restoreEntry(entry.id)).then(refresh),
+      () => void attempt(() => undoLogged(did, minutes)).then(refresh),
+      () => void attempt(() => redoLogged(did, minutes)).then(refresh),
       here
         ? null
         : {
             label: 'Show it',
             run: () => {
               setView('day');
-              void selectDay(entry.date).then(() => flashEntry(entry.id));
+              void selectDay(entry.date).then(() => flashEntry(row));
             },
           },
     );

@@ -21,6 +21,9 @@
   const wrapping = $derived(
     app.selected === app.today && wrapupDue() && (app.entries.length > 0 || (app.tray?.items.length ?? 0) > 0),
   );
+  // On a day with nothing logged (a first evening, say) the wrap-up waits under Log work, unless
+  // it was asked for.
+  const wrapFirst = $derived(wrapping || app.wrapupNow === app.today);
   let unfolded = $state(false);
   let restEl: HTMLElement | undefined = $state();
   $effect(() => {
@@ -55,7 +58,7 @@
            Due soon and Where was I? above it pushed it below the fold. -->
       <!-- At wrap-up time the wrap-up goes on top and the rest folds away, until Done for
            the day or Not today (round 21: it used to turn up below the fold). -->
-      <WrapUp />
+      {#if wrapFirst}<WrapUp />{/if}
       {#if wrapping}
         <button type="button" class="folded" aria-expanded={unfolded} onclick={() => (unfolded = !unfolded)}>
           <span>{unfolded ? 'Log work and Tickets' : 'Log work and Tickets are folded while you wrap up'}</span>
@@ -67,6 +70,7 @@
         <DueSoonCard />
         <WhereWasI />
         <TrayCard />
+        {#if !wrapFirst}<WrapUp />{/if}
       </div>
     </div>
   {/if}

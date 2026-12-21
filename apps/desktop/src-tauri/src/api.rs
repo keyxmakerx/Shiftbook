@@ -13,7 +13,7 @@ use shiftbook_core::fields::{build_link, AppliesTo, FieldKind};
 use shiftbook_core::hours::format_hours;
 use shiftbook_core::ids::{
     CustomFieldId, NextUpItemId, OwnerId, ProjectId, RecurringTaskId, TicketId, TimeEntryId,
-    TimesheetCodeId,
+    TimesheetCodeId, TrayItemId,
 };
 use shiftbook_core::minutes::Minutes;
 use shiftbook_core::model::{
@@ -37,7 +37,8 @@ use shiftbook_core::week::{week_of, WeekStart};
 use shiftbook_storage::extras::{CodeInput, FieldInput};
 use shiftbook_storage::repo::ListOptionRepository;
 use shiftbook_storage::work::{
-    CarriedTicket, EntryInput, EntryRecord, ProjectInput, SplitHome, SplitSecond, TrayDay,
+    CarriedTicket, EntryInput, EntryRecord, ProjectInput, QuickLogged, SplitHome, SplitSecond,
+    TrayDay,
 };
 use shiftbook_storage::SqliteStore;
 use tauri::State;
@@ -749,6 +750,46 @@ pub async fn ticket_set_note(
     one_entry(&store, owner, rec).await
 }
 
+/// What Log work did: the entry made or added to, or the ticket lines the time went on (then
+/// `entry` is the roll-up entry that counts them).
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct LoggedView {
+    entry: EntryView,
+    /// True when the entry was made by this.
+    made: bool,
+    lines: Vec<LoggedLineView>,
+}
+
+/// A ticket line that got time, with its minutes before (null: the line is new), for Undo.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct LoggedLineView {
+    id: TrayItemId,
+    ticket: String,
+    before: Option<u32>,
+    minutes: u32,
+}
+
+async fn logged(store: &SqliteStore, owner: OwnerId, did: QuickLogged) -> Res<LoggedView> {
+    Ok(LoggedView {
+        made: did.made,
+        entry: one_entry(store, owner, did.entry).await?,
+        lines: did
+            .lines
+            .into_iter()
+            .map(|l| LoggedLineView {
+                id: l.id,
+                ticket: l.ticket,
+                before: l.before.map(|m| m.0),
+                minutes: l.minutes.0,
+            })
+            .collect(),
+    })
+}
+
 /// Maps to `DataApi.quickLog()`: Log work on `date` with the time button's minutes.
 #[tauri::command]
 pub async fn quick_log(
@@ -757,7 +798,7 @@ pub async fn quick_log(
     text: String,
     minutes: u32,
     add_to: Option<bool>,
-) -> Res<EntryView> {
+) -> Res<LoggedView> {
     let (store, owner) = s.data().await?;
     let date = date_arg(&date)?;
     let projects = store.list_projects(owner).await?;
@@ -769,10 +810,10 @@ pub async fn quick_log(
         &projects,
         &repeating,
     );
-    let rec = store
+    let did = store
         .quick_log(owner, date, &capture, Minutes(minutes), add_to)
         .await?;
-    one_entry(&store, owner, rec).await
+    logged(&store, owner, did).await
 }
 
 /// Earlier work Log work asks about ("Add to …?", round 15).
@@ -999,17 +1040,17 @@ pub async fn capture_log(
     s: State<'_, VaultSession>,
     text: String,
     today: String,
-) -> Res<EntryView> {
+) -> Res<LoggedView> {
     let (store, owner) = s.data().await?;
     let projects = store.list_projects(owner).await?;
     let repeating = store.recurring_all(owner).await?;
     let start = week_start(&store, owner).await?;
     let capture = capture_with(&text, date_arg(&today)?, start, &projects, &repeating);
     let minutes = capture.minutes.ok_or(CommandError::InvalidInput)?;
-    let rec = store
+    let did = store
         .quick_log(owner, capture.date, &capture, minutes, None)
         .await?;
-    one_entry(&store, owner, rec).await
+    logged(&store, owner, did).await
 }
 
 // ---------- tray ----------

@@ -13,8 +13,8 @@ use shiftbook_core::ids::{
 use shiftbook_core::model::{Frequency, ListName};
 use shiftbook_core::prefs::Prefs;
 use shiftbook_core::recurring::{
-    attention_order, due_words, last_done_for_next, past_times, summarize_recurring, Interval,
-    RecurringState,
+    attention_order, due_words, last_done_for_next, on_desk_today, past_times, summarize_recurring,
+    Interval, RecurringState,
 };
 use shiftbook_core::task::list_progress;
 use shiftbook_storage::lists::ListRecord;
@@ -59,6 +59,8 @@ pub struct RecurringView {
     /// "tomorrow", "3 days late", …
     due_words: Option<String>,
     state: RecurringState,
+    /// Shows in the Desk's panel today (see `shiftbook_core::recurring::on_desk_today`).
+    on_desk: bool,
     last_done: Option<String>,
     warn_days: u32,
     alerts: bool,
@@ -111,6 +113,7 @@ async fn summaries(store: &SqliteStore, owner: OwnerId, today: Date) -> Res<Vec<
                 days_left: sum.days_left,
                 due_words: sum.days_left.map(due_words),
                 state: sum.state,
+                on_desk: on_desk_today(sum.state, sum.days_left, t.expiration_date.is_some()),
                 last_done: sum.last_done.map(format_date),
                 warn_days: sum.warn_days,
                 alerts: t.alerts_enabled,

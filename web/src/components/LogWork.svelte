@@ -3,10 +3,11 @@
   // reuses today's entry for a ticket it already has (see crates/core/src/quicklog.rs).
   import { tick, untrack } from 'svelte';
   import { api } from '../lib/api';
-  import type { Capture, SameWork } from '../lib/api';
+  import type { Capture, Logged, SameWork } from '../lib/api';
   import type { Entry } from '../lib/api';
   import { addDays, fmtMinutes, weekdayLong } from '../lib/format';
   import { fillTimes, isManyLines, manyRows, missingTimes, oneLine, totalMinutes, type ManyRow } from '../lib/manyLines';
+  import { loggedRow, loggedWords, redoLogged, undoLogged } from '../lib/logged';
   import { repeatCandidates } from '../lib/repeat';
   import { app, attempt, flashEntry, projectById, projectColor, refresh, timeButtons, words } from '../lib/store.svelte';
   import { hasHome, hasWork } from '../lib/words';
@@ -157,30 +158,25 @@
     const m = many;
     if (!m) return;
     working = true;
-    const before = new Set(app.entries.map((e) => e.id));
-    const done: { id: string; existed: boolean; minutes: number }[] = [];
+    const done: { did: Logged; minutes: number }[] = [];
     for (const row of m.rows) {
       const minutes = row.minutes ?? 0;
-      const entry = await attempt(() => api.quickLog(app.selected, row.text, minutes, null));
-      if (!entry) break;
-      done.push({ id: entry.id, existed: before.has(entry.id), minutes });
-      before.add(entry.id);
+      const did = await attempt(() => api.quickLog(app.selected, row.text, minutes, null));
+      if (!did) break;
+      done.push({ did, minutes });
     }
     working = false;
     const left = m.rows.slice(done.length);
     many = left.length ? { ...m, rows: left } : null;
     if (done.length === 0) return;
     await refresh();
-    flashEntry(done[done.length - 1]!.id);
+    flashEntry(loggedRow(done[done.length - 1]!.did));
     if (!many) input?.focus();
     const total = done.reduce((sum, d) => sum + d.minutes, 0);
-    toast(`Logged ${done.length} ${done.length === 1 ? 'entry' : 'entries'}${total ? ` · ${fmtMinutes(total)}` : ''}`, 'Undo', () => {
+    toast(`Logged ${done.length} ${done.length === 1 ? 'line' : 'lines'}${total ? ` · ${fmtMinutes(total)}` : ''}`, 'Undo', () => {
       void attempt(async () => {
         // Newest first, so time added to an entry made here comes off before the entry goes.
-        for (const d of [...done].reverse()) {
-          if (!d.existed) await api.deleteEntry(d.id);
-          else if (d.minutes) await api.addEntryMinutes(d.id, -d.minutes);
-        }
+        for (const d of [...done].reverse()) await undoLogged(d.did, d.minutes);
         return true;
       }).then(refresh);
     });
@@ -257,15 +253,15 @@
       }
     }
     ask = null;
-    const before = new Map(app.entries.map((e) => [e.id, e.minutes]));
-    const entry = await attempt(() => api.quickLog(app.selected, line, minutes, addTo ?? null));
+    const did = await attempt(() => api.quickLog(app.selected, line, minutes, addTo ?? null));
     working = false;
-    if (!entry) return;
-    const existed = before.has(entry.id);
+    if (!did) return;
+    const { entry } = did;
     // A new entry from a scrap on the Desk shows where the scrap was.
-    if (spot && !existed) {
+    const fresh = did.lines[0];
+    if (spot && (fresh ? fresh.before === null : did.made)) {
       const at = spot;
-      await attempt(() => api.canvasMove('entry', entry.id, at.x, at.y));
+      await attempt(() => (fresh ? api.canvasMove('tray', fresh.id, at.x, at.y) : api.canvasMove('entry', entry.id, at.x, at.y)));
     }
     spot = null;
     text = '';
@@ -273,21 +269,13 @@
     const after = afterLog;
     afterLog = null;
     await refresh();
-    flashEntry(entry.id);
+    flashEntry(loggedRow(did));
     after?.();
     toast(
-      minutes === 0
-        ? existed
-          ? `${entry.description} is already down for today`
-          : `Done: ${entry.description}`
-        : existed
-        ? `Added ${fmtMinutes(minutes)} to ${entry.description}`
-        : `Logged ${fmtMinutes(minutes)}${entry.tickets.length ? ' on ' + entry.tickets.map((t) => t.number).join(', ') : ''}`,
+      loggedWords(did, minutes),
       'Undo',
-      () => {
-        const undo: Promise<unknown> = existed ? api.addEntryMinutes(entry.id, -minutes) : api.deleteEntry(entry.id);
-        void attempt(() => undo).then(refresh);
-      },
+      () => void attempt(() => undoLogged(did, minutes)).then(refresh),
+      () => void attempt(() => redoLogged(did, minutes)).then(refresh),
     );
   }
 </script>
@@ -374,7 +362,7 @@
       }}
     >
       <div class="mhead">
-        <b>{m.rows.length} {m.rows.length === 1 ? 'entry' : 'entries'} from {m.rows.length} {m.rows.length === 1 ? 'line' : 'lines'}</b>
+        <b>{m.rows.length} {m.rows.length === 1 ? 'line' : 'lines'} to log</b>
         <small>
           {[
             totalMinutes(m.rows) ? `${fmtMinutes(totalMinutes(m.rows))} in all` : '',

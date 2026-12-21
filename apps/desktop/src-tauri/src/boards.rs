@@ -305,10 +305,13 @@ pub async fn board(s: State<'_, VaultSession>, today: String, key: String) -> Re
                 .filter(|r| matches!(r.entry.target, EntryTarget::Project(p) if *p.as_uuid() == id))
                 .map(|r| r.entry.minutes.0)
                 .sum();
-            let open = all
-                .records
+            // The same count as the project's card on the Projects page: every ticket of the
+            // project that isn't done, on the tray or on an entry, however old.
+            let open = store
+                .item_summaries(owner, None)
+                .await?
                 .iter()
-                .filter(|(p, on)| p.kind == CardKind::Tray && p.open && on.contains(&board))
+                .filter(|i| !i.done && i.project.is_some_and(|p| *p.as_uuid() == id))
                 .count();
             let archived = all
                 .projects

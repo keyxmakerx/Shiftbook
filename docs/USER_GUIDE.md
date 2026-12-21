@@ -175,8 +175,14 @@ works the way it does is in `DECISIONS.md`.
   Home turns the hours targets off, hides the Timesheet, uses everyday words and gives Log work a
   **✓ Done** button that saves a line with no time.
 - **Repeating:** bills, bins, renewals and birthdays. Each one repeats or expires on a date;
-  **Done** marks it for today (with Undo), and overdue or due-soon things show on the Desk and in
-  the bell. After a break, the bell opens on **While you were away**.
+  **Done** marks it for today (with Undo). What is late or due today shows on the Desk (an
+  expiry from a week before), and earlier warnings wait in the bell. After a break, the bell opens on **While you were away**.
+- **Phone and computer (Settings):** keep the Android app and this computer the same without
+  going online. **Make a sync file** saves one locked file with everything on this device; move
+  it to the other one any way you like (a cable, a folder you already sync, an email to
+  yourself) and press **Open a sync file** there. You see what is in it before anything
+  changes, a safety backup is made first, and where both sides changed the same thing the newer
+  edit wins. Find opens it too: press Ctrl+Space and type "phone".
 - **Projects (under Organise):** a card for each project with its hours and open tickets. Anywhere
   you pick a project there is also **+ New project…**: type a name and it is made and chosen.
   **Edit** (or a right-click) renames it, changes its colour or archives it. A ticket with no
@@ -186,7 +192,7 @@ works the way it does is in `DECISIONS.md`.
 - **Settings:** Look (theme, motion, accent, text size, project colours), Your day (targets,
   wrap-up, timer), Projects (add, rename, colour,
   default timesheet code, archive), Timesheet (your codes, category → code, comment format,
-  grouping), Responses (saved messages for tickets), Fields (custom fields: text, number, choice, link — link fields with a ticket prefix
+  grouping), Responses (saved messages for tickets), Fields (custom fields for entries: text, number, choice, link — link fields for tickets with a ticket prefix
   such as `PROJ-` give matching tickets an ↗ that opens their link in your browser, and a
   “Copy link” option; leave `{ticket}` out of the link for a vendor's portal, the same page
   for all their tickets; web addresses typed in notes are never opened), Backups

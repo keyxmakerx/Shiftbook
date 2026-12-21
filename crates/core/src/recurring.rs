@@ -275,6 +275,21 @@ pub fn last_done_for_next(next: Date, interval: Interval) -> Date {
     best
 }
 
+/// An expiry shows on the Desk this many days ahead: renewing usually takes a few days.
+pub const EXPIRY_ON_DESK_DAYS: i64 = 7;
+
+/// True for the few things that belong on the Desk today: late, due today, an expiry date to
+/// move, or something about to expire. Everything else inside its warning window waits in the
+/// bell, so a month's notice doesn't sit beside today's work for a month.
+pub fn on_desk_today(state: RecurringState, days_left: Option<i64>, expires: bool) -> bool {
+    let ahead = if expires { EXPIRY_ON_DESK_DAYS } else { 0 };
+    match state {
+        RecurringState::Overdue | RecurringState::Renewed => true,
+        RecurringState::DueSoon => days_left.is_some_and(|d| d <= ahead),
+        _ => false,
+    }
+}
+
 /// The day a thing starts to need attention: its warning window opens `warn` days before
 /// it is due.
 pub fn alert_from(next_due: Date, warn: u32) -> Date {
@@ -555,6 +570,18 @@ mod tests {
             away,
             date!(2026 - 10 - 24)
         ));
+    }
+
+    #[test]
+    fn the_desk_gets_only_what_is_due_now() {
+        assert!(on_desk_today(Overdue, Some(-2), false));
+        assert!(on_desk_today(Renewed, Some(200), true));
+        assert!(on_desk_today(DueSoon, Some(0), false));
+        assert!(!on_desk_today(DueSoon, Some(1), false), "the bell has it");
+        assert!(on_desk_today(DueSoon, Some(7), true));
+        assert!(!on_desk_today(DueSoon, Some(8), true));
+        assert!(!on_desk_today(Ok, Some(0), false));
+        assert!(!on_desk_today(NeedsDate, None, true));
     }
 
     #[test]

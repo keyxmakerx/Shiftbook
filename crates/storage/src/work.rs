@@ -139,6 +139,30 @@ pub struct ProjectInput {
     pub archived: bool,
 }
 
+/// What Log work did (see [`SqliteStore::quick_log`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuickLogged {
+    /// The entry made or added to; for ticket lines, the roll-up entry that counts them.
+    pub entry: EntryRecord,
+    /// True when `entry` was made by this (not for a roll-up).
+    pub made: bool,
+    /// The ticket lines the time went on, when it went there.
+    pub lines: Vec<LoggedLine>,
+}
+
+/// A ticket line Log work put time on, with what Undo needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoggedLine {
+    /// The line.
+    pub id: TrayItemId,
+    /// Its ticket.
+    pub ticket: String,
+    /// Its minutes before, or `None` when the line is new.
+    pub before: Option<Minutes>,
+    /// Its minutes now.
+    pub minutes: Minutes,
+}
+
 /// One day's tray and its roll-up.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrayDay {
@@ -1018,6 +1042,82 @@ pub(crate) async fn insert_tray_row(
         return Ok(());
     }
     set_item_done(conn, owner, item.id, done, date).await
+}
+
+async fn set_line_minutes(
+    conn: &mut SqliteConnection,
+    owner: OwnerId,
+    id: TrayItemId,
+    minutes: Minutes,
+) -> Result<()> {
+    sqlx::query(
+        "UPDATE ticket_tray SET minutes = $1, updated_at = $2 WHERE id = $3 AND owner_id = $4",
+    )
+    .bind(i64::from(minutes.get()))
+    .bind(now_text())
+    .bind(id.to_string())
+    .bind(owner.to_string())
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// The roll-up entry that counts a tray ticket (made by [`sync_tray`]).
+async fn rollup_of(
+    conn: &mut SqliteConnection,
+    owner: OwnerId,
+    date: Date,
+    id: TrayItemId,
+) -> Result<TimeEntryId> {
+    let home = tray_items(conn, owner, date)
+        .await?
+        .into_iter()
+        .find(|i| i.id == id)
+        .map(|i| tray_home(i.project_id, i.recurring_id))
+        .ok_or(StorageError::NotFound)?;
+    tray_entries(conn, owner, date)
+        .await?
+        .into_iter()
+        .find(|(h, _)| *h == home)
+        .map(|(_, entry)| entry)
+        .ok_or(StorageError::NotFound)
+}
+
+/// Add minutes to a ticket's line on a day, making the line when it isn't there yet. A home
+/// moves the line there; without one it stays where the ticket belongs.
+async fn log_on_line(
+    conn: &mut SqliteConnection,
+    owner: OwnerId,
+    date: Date,
+    ticket: &str,
+    minutes: Minutes,
+    home: EntryTarget,
+) -> Result<LoggedLine> {
+    let find = |items: Vec<TrayItem>| {
+        items
+            .into_iter()
+            .find(|i| i.ticket_number.trim().eq_ignore_ascii_case(ticket))
+    };
+    let had = find(tray_items(conn, owner, date).await?);
+    let line = match &had {
+        Some(line) => line.clone(),
+        None => {
+            insert_tray_row(conn, owner, date, ticket).await?;
+            find(tray_items(conn, owner, date).await?).ok_or(StorageError::NotFound)?
+        }
+    };
+    let before = had.map(|l| l.minutes);
+    let total = validate_tray_minutes(before.map_or(0, |m| m.0) + minutes.0)?;
+    set_line_minutes(conn, owner, line.id, total).await?;
+    if home != EntryTarget::None && Some(home) != tray_home(line.project_id, line.recurring_id) {
+        tray_set_home(conn, owner, line.id, Some(home)).await?;
+    }
+    Ok(LoggedLine {
+        id: line.id,
+        ticket: line.ticket_number,
+        before,
+        minutes: total,
+    })
 }
 
 /// Move a tray ticket to a home; its item remembers it for the ticket's next days (days
@@ -1985,7 +2085,8 @@ impl SqliteStore {
 
     /// Log work: add `minutes` on `date` following `shiftbook_core::quicklog`.
     /// The capture's own hours and day are ignored (the button and the selected
-    /// day decide). Returns the entry that was created or added to.
+    /// day decide). Returns the entry that was created or added to, and the ticket lines
+    /// that got the time when that's where it went.
     pub async fn quick_log(
         &self,
         owner: OwnerId,
@@ -1993,7 +2094,7 @@ impl SqliteStore {
         capture: &Capture,
         minutes: Minutes,
         add_to: Option<bool>,
-    ) -> Result<EntryRecord> {
+    ) -> Result<QuickLogged> {
         // "Add to …?" (round 15): a line naming nowhere follows the same work, when it was
         // logged on the day or the answer was "Add to it".
         let same_target = if capture.target() == EntryTarget::None {
@@ -2026,7 +2127,21 @@ impl SqliteStore {
                 }
             }
         }
-        let id = match plan_quick_log(capture, minutes, &day, past.as_ref())? {
+        let tray: Vec<(String, Minutes)> = tray_items(&mut tx, owner, date)
+            .await?
+            .into_iter()
+            .map(|i| (i.ticket_number, i.minutes))
+            .collect();
+        let mut lines = Vec::new();
+        let mut made = false;
+        let id = match plan_quick_log(capture, minutes, &day, &tray, past.as_ref())? {
+            QuickLogPlan::Tray { lines: add, home } => {
+                for (ticket, minutes) in add {
+                    lines.push(log_on_line(&mut tx, owner, date, &ticket, minutes, home).await?);
+                }
+                sync_tray(&mut tx, owner, date).await?;
+                rollup_of(&mut tx, owner, date, lines[0].id).await?
+            }
             QuickLogPlan::AddTo {
                 entry,
                 minutes,
@@ -2065,12 +2180,13 @@ impl SqliteStore {
                     next_step: None,
                     timesheet_code_id: None,
                 };
+                made = true;
                 create_entry_in(&mut tx, owner, &input, &tickets.join("\n")).await?
             }
         };
-        let rec = entry_record(&mut tx, owner, id).await?;
+        let entry = entry_record(&mut tx, owner, id).await?;
         tx.commit().await?;
-        Ok(rec)
+        Ok(QuickLogged { entry, made, lines })
     }
 
     // ---------- the Done tickets tray ----------
@@ -2146,15 +2262,7 @@ impl SqliteStore {
         let minutes = validate_tray_minutes(minutes)?;
         let mut tx = self.write_tx().await?;
         let date = tray_item_date(&mut tx, owner, id, true).await?;
-        sqlx::query(
-            "UPDATE ticket_tray SET minutes = $1, updated_at = $2 WHERE id = $3 AND owner_id = $4",
-        )
-        .bind(i64::from(minutes.get()))
-        .bind(now_text())
-        .bind(id.to_string())
-        .bind(owner.to_string())
-        .execute(&mut *tx)
-        .await?;
+        set_line_minutes(&mut tx, owner, id, minutes).await?;
         sync_tray(&mut tx, owner, date).await?;
         let day = tray_day_in(&mut tx, owner, date).await?;
         tx.commit().await?;

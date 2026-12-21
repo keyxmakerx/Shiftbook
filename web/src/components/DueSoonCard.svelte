@@ -1,13 +1,14 @@
 <script lang="ts">
-  // Due soon on the Desk (round 15): repeating things that are overdue, due soon or need a new
-  // expiry date, each with Done (or New date…) and Open. Things that expire get Start renewal,
+  // Due today on the Desk (round 15; only what's due now since round 22, earlier warnings are in
+  // the bell): repeating things that are late, due today or need a new expiry date, each with Done (or New date…) and Open. Things that expire get Start renewal,
   // which opens Log work filed under the thing, and Renewed…. Hidden when nothing needs doing.
-  import { markDone, needsAttention, openRepeating, refreshRepeating, repeating, startWork } from '../lib/repeating.svelte';
+  import { markDone, openRepeating, refreshRepeating, repeating, startWork } from '../lib/repeating.svelte';
   import { app, setView } from '../lib/store.svelte';
   import Icon from './Icon.svelte';
 
-  const due = $derived(needsAttention(repeating.items).slice(0, 5));
-  const more = $derived(needsAttention(repeating.items).length - due.length);
+  const now = $derived(repeating.items.filter((r) => r.onDesk));
+  const due = $derived(now.slice(0, 5));
+  const more = $derived(now.length - due.length);
 
   // On the Desk's first showing, and again when a new day makes new things due.
   $effect(() => {
@@ -17,8 +18,8 @@
 </script>
 
 {#if due.length > 0}
-  <section class="paper due" aria-label="Due soon">
-    <h3><Icon name="repeat" size={16} /> Due soon</h3>
+  <section class="paper due" aria-label="Due today">
+    <h3><Icon name="repeat" size={16} /> Due today</h3>
     <ul>
       {#each due as r (r.id)}
         <li class:late={r.state === 'overdue'}>

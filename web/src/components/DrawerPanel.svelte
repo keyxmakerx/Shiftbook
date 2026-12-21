@@ -64,6 +64,8 @@
 
   async function back(c: CanvasCard) {
     const at = putBack();
+    // An archived note comes out of the archive first.
+    if (c.note?.archived && !(await attempt(() => api.setNoteArchived(c.note!.id, false).then(() => true)))) return;
     if (await attempt(() => api.canvasUnfile({ kind: c.kind, id: c.id }, at.x, at.y).then(() => true))) onchanged();
   }
 

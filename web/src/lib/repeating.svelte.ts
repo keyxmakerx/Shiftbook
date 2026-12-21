@@ -28,11 +28,6 @@ export async function refreshRepeating(): Promise<void> {
   if (items) repeating.items = items;
 }
 
-/** The things that need doing: overdue, due soon, or an expiry date to move. */
-export function needsAttention(items: Recurring[]): Recurring[] {
-  return items.filter((r) => r.state === 'overdue' || r.state === 'due_soon' || r.state === 'renewed');
-}
-
 async function afterChange(): Promise<void> {
   await Promise.all([refreshRepeating(), refresh(), refreshBell()]);
 }

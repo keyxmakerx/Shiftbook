@@ -80,6 +80,7 @@ import type { ResumeView as GenResumeCard } from './generated/ResumeView';
 import type { ResumeTrigger as GenResumeTrigger } from './generated/ResumeTrigger';
 import type { RibbonDay as GenRibbonDay } from './generated/RibbonDay';
 import type { RibbonWeek as GenRibbonWeek } from './generated/RibbonWeek';
+import type { LoggedView as GenLogged } from './generated/LoggedView';
 import type { SameWorkView as GenSameWork } from './generated/SameWorkView';
 import type { ResponseView as GenSavedResponse } from './generated/ResponseView';
 import type { FilledResponseView as GenFilledResponse } from './generated/FilledResponseView';
@@ -190,6 +191,7 @@ export type Checks = [
   Assert<Same<Ui.ResumeTrigger, GenResumeTrigger>>,
   Assert<Same<Ui.RibbonDay, GenRibbonDay>>,
   Assert<Same<Ui.RibbonWeek, GenRibbonWeek>>,
+  Assert<Same<Ui.Logged, GenLogged>>,
   Assert<Same<Ui.SameWork, GenSameWork>>,
   Assert<Same<Ui.SavedResponse, GenSavedResponse>>,
   Assert<Same<Ui.FilledResponse, GenFilledResponse>>,

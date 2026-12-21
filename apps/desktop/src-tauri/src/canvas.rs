@@ -14,7 +14,9 @@ use uuid::Uuid;
 use crate::api::{date_arg, links_for};
 use crate::session::{CommandError, VaultSession};
 
-use shiftbook_app::desk::{card_ref, desk, drawers, CardRefView, CardView, DeskView};
+use shiftbook_app::desk::{
+    archived_notes, card_ref, desk, drawers, CardRefView, CardView, DeskView,
+};
 
 type Res<T> = Result<T, CommandError>;
 
@@ -238,16 +240,12 @@ pub async fn canvas_drawer(s: State<'_, VaultSession>, drawer: String) -> Res<Ve
         .into_iter()
         .map(|s| ((s.kind, s.record_id), s))
         .collect();
-    let (_, mut filed) = drawers(
-        &store,
-        owner,
-        &spots,
-        &fields,
-        OffsetDateTime::now_utc(),
-        after,
-    )
-    .await?;
+    let now = OffsetDateTime::now_utc();
+    let (_, mut filed) = drawers(&store, owner, &spots, &fields, now, after).await?;
     let mut cards = filed.remove(&key).unwrap_or_default();
+    if key == Drawer::Archive.key() {
+        cards.extend(archived_notes(&store, owner, &spots, now, after).await?);
+    }
     cards.sort_by_key(|p| std::cmp::Reverse(p.created));
     Ok(cards.into_iter().map(|p| p.card).collect())
 }
@@ -510,6 +508,16 @@ mod tests {
             assert!(desk.stacks.iter().any(|s| s.done && s.count == 1));
             assert!(desk.cards.iter().any(|c| c.kind == CardKind::Note));
             assert_eq!(desk.cards.len(), 3, "work, the done ticket, the jot");
+
+            // An archived note leaves the Desk and is counted in the Archive drawer.
+            let jot = store.list_notes(me, false).await.unwrap()[0].id;
+            store.set_note_archived(me, jot, true).await.unwrap();
+            let (desk, _) = super::desk(&store, me, today, None).await.unwrap();
+            assert_eq!(desk.cards.len(), 2);
+            assert_eq!(desk.drawers[0].count, 1);
+            let now = OffsetDateTime::now_utc();
+            let waiting = archived_notes(&store, me, &HashMap::new(), now, 0).await;
+            assert_eq!(waiting.unwrap().len(), 1);
         });
     }
 }
