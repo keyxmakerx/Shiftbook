@@ -3,4 +3,4 @@
 /**
  * What a file in the backups folder is.
  */
-export type BackupKind = "automatic" | "before_restore";
+export type BackupKind = "automatic" | "before_restore" | "before_upgrade";

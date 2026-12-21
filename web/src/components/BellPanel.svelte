@@ -151,6 +151,12 @@
     close();
   }
 
+  function backups() {
+    app.settingsSection = 'backups';
+    setView('settings');
+    close();
+  }
+
   function detail(i: BellItem): string {
     switch (i.about.kind) {
       case 'timesheet': {
@@ -177,6 +183,10 @@
         return `MOP · ${STATUS_WORD[i.about.status]}`;
       case 'todos':
         return `${i.about.count === 1 ? 'To-do' : `${i.about.count} to-dos`} open · ${i.about.words}`;
+      case 'backup_failed':
+        return i.about.damaged
+          ? 'Go back to a backup from before it was damaged. Backups are kept in separate files.'
+          : 'Your work is saved, but there is no new backup of it. The disk may be full.';
       case 'still_open':
         return i.about.tickets.join(' · ');
     }
@@ -220,7 +230,7 @@
             <li class="item {i.about.kind}" class:soon={i.when === 'now'} class:late={i.about.kind === 'due' && i.about.state === 'overdue'} style:--i={n}>
               <span class="ico" aria-hidden="true">
                 <Icon
-                  name={i.about.kind === 'timesheet' ? 'sheet' : i.about.kind === 'meeting' || i.about.kind === 'meeting_done' ? 'meeting' : i.about.kind === 'follow_up' ? 'sun' : i.about.kind === 'due' ? 'repeat' : i.about.kind === 'change_window' ? 'book' : i.about.kind === 'todos' ? 'check' : 'clock'}
+                  name={i.about.kind === 'timesheet' ? 'sheet' : i.about.kind === 'meeting' || i.about.kind === 'meeting_done' ? 'meeting' : i.about.kind === 'follow_up' ? 'sun' : i.about.kind === 'due' ? 'repeat' : i.about.kind === 'change_window' ? 'book' : i.about.kind === 'todos' ? 'check' : i.about.kind === 'backup_failed' ? 'archive' : 'clock'}
                   size={16}
                 />
               </span>
@@ -267,6 +277,8 @@
                 {:else if i.about.kind === 'todos'}
                   {@const card = i.about.card}
                   <button type="button" class="btn primary" onclick={() => todosOpen(card)}>Open</button>
+                {:else if i.about.kind === 'backup_failed'}
+                  <button type="button" class="btn primary" onclick={backups}>Open Backups</button>
                 {:else}
                   <button type="button" class="btn" onclick={showDay}>Show</button>
                 {/if}
@@ -368,6 +380,10 @@
 
   .item.meeting {
     border-left-color: var(--warn);
+  }
+
+  .item.backup_failed {
+    border-left-color: var(--bad);
   }
 
   .item.due {

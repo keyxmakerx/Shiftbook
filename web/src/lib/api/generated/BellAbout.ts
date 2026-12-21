@@ -112,7 +112,11 @@ count: number,
 /**
  * The first one, and how many more ("Update the port map, and 2 more").
  */
-words: string, } | { "kind": "still_open", 
+words: string, } | { "kind": "backup_failed", 
+/**
+ * Because part of the data file can't be read, so a restore is needed.
+ */
+damaged: boolean, } | { "kind": "still_open", 
 /**
  * Their numbers, oldest first.
  */

@@ -524,14 +524,40 @@ impl VaultDir {
         self.dir.join(VAULT_PREV_FILE_NAME)
     }
 
-    /// True once setup has written `vault.json`.
+    /// True once setup has written `vault.json` (or its safety copy is still there).
     pub fn exists(&self) -> bool {
-        self.vault_path().is_file()
+        self.vault_path().is_file() || self.prev_path().is_file()
     }
 
+    /// True when `vault.json` is gone, or holds nothing (empty or only zero bytes), as a power
+    /// cut or a disk fault leaves it. One with anything else in it was changed, and is refused.
+    fn vault_lost(&self) -> bool {
+        match fs::read(self.vault_path()) {
+            Ok(bytes) => bytes.iter().all(|b| *b == 0),
+            Err(e) => e.kind() == io::ErrorKind::NotFound,
+        }
+    }
+
+    /// Read `vault.json`. If it is lost, use the safety copy `vault.json.prev`, which
+    /// [`Self::save`] keeps equal to it, and put it back in place.
     fn load(&self) -> Result<VaultData, VaultError> {
-        let path = self.vault_path();
-        let meta = match fs::metadata(&path) {
+        match self.load_from(&self.vault_path()) {
+            Err(e) if self.vault_lost() => {
+                let Ok(data) = self.load_from(&self.prev_path()) else {
+                    return Err(e);
+                };
+                // Not being able to write it back doesn't stop the unlock.
+                if let Ok(json) = data.to_json() {
+                    let _ = fsutil::write_atomic(&self.vault_path(), &json);
+                }
+                Ok(data)
+            }
+            other => other,
+        }
+    }
+
+    fn load_from(&self, path: &Path) -> Result<VaultData, VaultError> {
+        let meta = match fs::metadata(path) {
             Ok(m) => m,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(VaultError::NotSetUp),
             Err(e) => return Err(e.into()),
@@ -539,7 +565,7 @@ impl VaultDir {
         if meta.len() > MAX_VAULT_FILE_BYTES {
             return Err(VaultError::UnlockFailed);
         }
-        let bytes = fs::read(&path)?;
+        let bytes = fs::read(path)?;
         VaultData::parse(&bytes, self.policy)
     }
 
@@ -568,7 +594,7 @@ impl VaultDir {
     /// wraps. Returns the unlocked vault and the recovery key to show once.
     pub fn create(&self, password: &SecretString) -> Result<(Vault, RecoveryKey), VaultError> {
         validate_new_password(password.expose_secret()).map_err(VaultError::WeakPassword)?;
-        if self.vault_path().exists() {
+        if self.exists() {
             return Err(VaultError::AlreadySetUp);
         }
         let params = self.policy.choose()?;
@@ -766,6 +792,26 @@ mod tests {
         let again = v.unlock_with_password(&secret(PW)).unwrap();
         assert_eq!(again.dek().expose(), vault.dek().expose());
         assert_ne!(vault.dek().expose(), &[0u8; 32]);
+    }
+
+    #[test]
+    fn a_lost_or_emptied_vault_comes_back_from_its_safety_copy() {
+        let (_d, v, vault, _key) = setup("prev");
+        let good = fs::read(v.vault_path()).unwrap();
+        for left in [None, Some(&b""[..]), Some(&[0; 64][..])] {
+            match left {
+                Some(bytes) => fs::write(v.vault_path(), bytes).unwrap(),
+                None => fs::remove_file(v.vault_path()).unwrap(),
+            }
+            assert!(v.exists(), "never asked to set up again");
+            assert!(matches!(
+                v.create(&secret(PW)),
+                Err(VaultError::AlreadySetUp)
+            ));
+            let again = v.unlock_with_password(&secret(PW)).unwrap();
+            assert_eq!(again.dek().expose(), vault.dek().expose());
+            assert_eq!(fs::read(v.vault_path()).unwrap(), good, "put back");
+        }
     }
 
     #[test]

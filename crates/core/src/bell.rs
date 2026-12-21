@@ -112,6 +112,11 @@ pub enum BellAbout {
         /// The first one, and how many more ("Update the port map, and 2 more").
         words: String,
     },
+    /// The last automatic backup didn't work.
+    BackupFailed {
+        /// Because part of the data file can't be read, so a restore is needed.
+        damaged: bool,
+    },
     /// Tickets worked on but not finished.
     StillOpen {
         /// Their numbers, oldest first.
@@ -162,6 +167,25 @@ pub fn with_todos(mut items: Vec<BellItem>, cards: &[Notepad]) -> Vec<BellItem> 
         .position(|i| matches!(i.about, BellAbout::StillOpen { .. }))
         .unwrap_or(items.len());
     items.splice(at..at, todo_items(cards));
+    items
+}
+
+/// Put the line about a failed automatic backup first: nothing else in the bell matters as
+/// much as losing data.
+pub fn with_backup_failed(mut items: Vec<BellItem>, damaged: bool) -> Vec<BellItem> {
+    let title = if damaged {
+        "Part of your data file is damaged"
+    } else {
+        "Your automatic backup didn't save"
+    };
+    items.insert(
+        0,
+        BellItem {
+            when: BellWhen::Now,
+            title: title.to_owned(),
+            about: BellAbout::BackupFailed { damaged },
+        },
+    );
     items
 }
 
@@ -364,6 +388,7 @@ pub fn while_away(items: &[BellItem], last_open: Option<Date>, today: Date) -> V
             }
             BellAbout::FollowUp { on, .. } => new_day(on),
             BellAbout::Meeting { .. }
+            | BellAbout::BackupFailed { .. }
             | BellAbout::ChangeWindow { .. }
             | BellAbout::StillOpen { .. }
             | BellAbout::Todos { .. }
@@ -531,6 +556,22 @@ mod tests {
 
     fn thing(name: &str, state: RecurringState, next: Date, warn: u32) -> DueThing {
         (name.into(), format!("id-{name}"), state, next, warn)
+    }
+
+    #[test]
+    fn a_failed_backup_comes_first() {
+        let cards = [(
+            "note:1".to_owned(),
+            "Core swap".to_owned(),
+            "[ ] a".to_owned(),
+        )];
+        for damaged in [true, false] {
+            let items = with_backup_failed(todo_items(&cards), damaged);
+            assert_eq!(items.len(), 2);
+            assert_eq!(items[0].when, BellWhen::Now);
+            assert_eq!(items[0].about, BellAbout::BackupFailed { damaged });
+            assert_eq!(items[0].title.contains("damaged"), damaged);
+        }
     }
 
     #[test]

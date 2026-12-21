@@ -161,8 +161,10 @@ Interpretations made where the spec is silent:
   the same `UnlockFailed`.
 - **Saving the vault:** the current file is copied to `vault.json.prev`, the new file replaces
   `vault.json` atomically and is read back, then `.prev` is updated to match, so `.prev` is a
-  safety copy of the current vault and never keeps an old password working. There is no automatic
-  fallback to `.prev`; it is for manual repair.
+  safety copy of the current vault and never keeps an old password working. When
+  `vault.json` is missing or holds nothing (empty or only zero bytes, as a power cut can leave it),
+  `.prev` is used and copied back. A `vault.json` with anything else in it is never replaced: it
+  was changed, and is refused.
 - **Database:** sqlx 0.9 with `libsqlite3-sys` 0.37 built as SQLCipher 4 (vendored OpenSSL).
   Every connection runs `PRAGMA key = "x'…'"` (the raw DEK) first, then
   `cipher_compatibility = 4`, `foreign_keys = ON`, `cipher_memory_security = ON`; journal mode
@@ -187,7 +189,7 @@ vault_setup(password) ────────▶  VaultDir::create (blocking th
                                  open_encrypted + initialize_local_owner ─▶ shiftbook.db
           ◀── recovery key (once)
 vault_confirm_recovery_saved ─▶  settings.security.recovery_key_saved_at
-unlock(secret, kind) ─────────▶  unlock_with_password / _recovery_key ─────▶ open_encrypted
+unlock(secret, kind) ─────────▶  unlock_with_password / _recovery_key ─────▶ open_existing
           ◀── ok | "unlock_failed" (after 5 failures: wait 1 s, 2 s … 60 s)
 lock ─────────────────────────▶  close pool, drop Vault (key wiped) ── WebView reloads
 change_password(cur, new) ────▶  VaultDir::change_password (re-wrap only)

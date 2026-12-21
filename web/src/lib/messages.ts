@@ -23,6 +23,12 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   fingerprint_failed: "Fingerprint didn't unlock it. Use your password.",
   sync_not_paired:
     "This sync file is from a Shiftbook that was set up separately. Restore a backup from the other device first (Settings → Backups), then swap sync files.",
+  data_damaged: 'Your password is right, but your data file is damaged. Restore a backup to carry on.',
+  data_missing: "Your password is right, but your data file isn't there. Restore a backup to carry on.",
+  data_too_new:
+    'Your data was last opened by a newer version of Shiftbook. Install that version again, then unlock.',
+  upgrade_not_safe:
+    "Shiftbook couldn't save a backup before updating your data, so nothing was changed. Free up some disk space and try again.",
   unknown: 'Something went wrong. Please try again.',
 };
 
