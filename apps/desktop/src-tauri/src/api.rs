@@ -887,6 +887,43 @@ pub async fn item_set_done(
         .await?)
 }
 
+/// A ticket that had other numbers before (round 22).
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
+pub struct OldNumbersView {
+    /// Its number now.
+    number: String,
+    /// The numbers it had before, oldest first.
+    was: Vec<String>,
+}
+
+/// Maps to `DataApi.ticketRenumber()`: give a ticket a new number, keeping its notepad,
+/// MOPs, time and days. `remember` keeps the old number with it (false to undo). Returns
+/// the new number as stored.
+#[tauri::command]
+pub async fn ticket_renumber(
+    s: State<'_, VaultSession>,
+    from: String,
+    to: String,
+    remember: bool,
+) -> Res<String> {
+    let (store, owner) = s.data().await?;
+    Ok(store.renumber_ticket(owner, &from, &to, remember).await?)
+}
+
+/// Maps to `DataApi.ticketOldNumbers()`: tickets that had other numbers before.
+#[tauri::command]
+pub async fn ticket_old_numbers(s: State<'_, VaultSession>) -> Res<Vec<OldNumbersView>> {
+    let (store, owner) = s.data().await?;
+    Ok(store
+        .ticket_old_numbers(owner)
+        .await?
+        .into_iter()
+        .map(|(number, was)| OldNumbersView { number, was })
+        .collect())
+}
+
 /// Maps to `DataApi.parseCapture()`: what a capture line means, for the live chips.
 #[tauri::command]
 pub async fn parse_capture_line(
@@ -1706,6 +1743,8 @@ pub async fn search(
         .tray_between(owner, add_days(today, -SEARCH_DAYS), today)
         .await?;
     tray.sort_by_key(|t| std::cmp::Reverse(t.date));
+    // A ticket that changed number is found by its old numbers too.
+    let renamed = store.ticket_old_numbers(owner).await?;
     let tickets = rank(
         &query,
         tray.into_iter().map(|t| {
@@ -1713,8 +1752,12 @@ pub async fn search(
                 .project_id
                 .and_then(|id| projects.iter().find(|p| p.id == id))
                 .map_or("", |p| p.name.as_str());
+            let was = renamed
+                .iter()
+                .find(|(n, _)| n.eq_ignore_ascii_case(&t.ticket_number))
+                .map_or(String::new(), |(_, old)| old.join(" "));
             let text = format!(
-                "{} {} {project}",
+                "{} {} {project} {was}",
                 t.ticket_number,
                 t.note.as_deref().unwrap_or("")
             );

@@ -5,6 +5,7 @@
   import type { TicketLink } from '../lib/api';
   import { paperMenu, type MenuItem, type MenuSpec } from '../lib/menu.svelte';
   import { copyText } from '../lib/protection.svelte';
+  import { changeTicketNumber, copyNumber, wasOf } from '../lib/ticketNumbers.svelte';
   import { focusLog } from '../lib/store.svelte';
   import { openLinkItems, openLinks } from '../lib/ticketLinks';
   import { toast } from '../lib/toast.svelte';
@@ -26,6 +27,10 @@
     showRemove?: boolean;
   } = $props();
 
+  // The number it had before, when it changed (round 22): small after the chip, to copy.
+  const was = $derived(wasOf(number));
+  const lastWas = $derived(was[was.length - 1]);
+
   async function copy(text: string, what: string) {
     toast((await copyText(text)) ? `Copied ${what}` : "Couldn't copy here.");
   }
@@ -39,7 +44,13 @@
         icon: 'link' as const,
         act: () => void copy(l.url, `the ${l.fieldName} link`),
       })),
+      ...[...was].reverse().map((n) => ({
+        label: `Copy old number ${n}`,
+        icon: 'copy' as const,
+        act: () => void copy(n, `the old number, ${n}`),
+      })),
       { label: 'Log more time on it', icon: 'clock', act: () => focusLog(number) },
+      { label: 'Change ticket number…', icon: 'edit', act: () => void changeTicketNumber(number) },
     ];
     const sections = [{ head: number, items }];
     if (onRemove) {
@@ -76,7 +87,15 @@
   use:paperMenu={menu}
 >
   {number}
-</button>
+</button>{#if lastWas}<button
+    type="button"
+    class="was mono"
+    title="{number} was {was.join(', then ')} before. Click to copy {lastWas}"
+    onclick={(e) => {
+      e.stopPropagation();
+      void copyNumber(lastWas, `the old number, ${lastWas}`);
+    }}>was {lastWas}</button
+  >{/if}
 {/snippet}
 
 {#snippet go()}
@@ -92,6 +111,27 @@
 {/snippet}
 
 <style>
+  .was {
+    all: unset;
+    cursor: copy;
+    margin-left: 4px;
+    font-size: 10.5px;
+    color: var(--mut);
+    opacity: 0.8;
+    white-space: nowrap;
+    flex: none;
+  }
+
+  .was:hover {
+    opacity: 1;
+    text-decoration: underline dotted;
+  }
+
+  .was:focus-visible {
+    outline: 2px solid var(--accent);
+    border-radius: 4px;
+  }
+
   .pair {
     display: inline-flex;
     align-items: center;
