@@ -34,7 +34,7 @@ export type IsoDate = string;
 /** A file in the backups folder: made automatically, or the copy made just before a restore. */
 export interface BackupFile {
   name: string;
-  kind: 'automatic' | 'before_restore';
+  kind: 'automatic' | 'before_restore' | 'before_upgrade';
   /** UTC, RFC 3339. */
   createdAt: string;
   bytes: number;
@@ -352,6 +352,7 @@ export interface BellItem {
     | { kind: 'due'; id: string; state: RecurringState; nextDue: IsoDate; warn: number }
     | { kind: 'change_window'; mop: string; ticket: string; on: IsoDate; at: number; status: MopStatus }
     | { kind: 'todos'; card: string; count: number; words: string }
+    | { kind: 'backup_failed'; damaged: boolean }
     | { kind: 'still_open'; tickets: string[] };
 }
 
@@ -1207,6 +1208,10 @@ export type ApiErrorCode =
   | 'backup_too_new'
   | 'fingerprint_failed'
   | 'sync_not_paired'
+  | 'data_damaged'
+  | 'data_missing'
+  | 'data_too_new'
+  | 'upgrade_not_safe'
   | 'unknown';
 
 const KNOWN_CODES: readonly ApiErrorCode[] = [
@@ -1227,6 +1232,10 @@ const KNOWN_CODES: readonly ApiErrorCode[] = [
   'backup_too_new',
   'fingerprint_failed',
   'sync_not_paired',
+  'data_damaged',
+  'data_missing',
+  'data_too_new',
+  'upgrade_not_safe',
 ];
 
 /** Every DataApi failure is one of these: a short code, never details or secrets. */
@@ -1291,7 +1300,11 @@ export interface DataApi {
    * with the file name, or null if cancelled. Tauri: `backup_now`.
    */
   backupNow(today: IsoDate): Promise<string | null>;
-  /** The automatic and safety backups, newest first. Tauri: `list_backups`. */
+  /**
+   * The automatic and safety backups, newest first. This and the three below also work on the
+   * unlock screen after `unlock` rejected with `data_damaged` or `data_missing`, until `lock`.
+   * Tauri: `list_backups`.
+   */
   listBackups(): Promise<BackupFile[]>;
   /**
    * Choose a backup file to restore (an open dialog). Resolves with its name, or null if
@@ -1305,7 +1318,8 @@ export interface DataApi {
    */
   checkBackup(source: string, secret?: string, kind?: SecretKind): Promise<BackupSummary>;
   /**
-   * Replace all data with the backup, after saving a safety copy of the current data.
+   * Replace all data with the backup, after saving a safety copy of the current data. A data
+   * file that is damaged or gone is replaced by a new one; the old file is kept.
    * Reload the page afterwards. Tauri: `restore_backup`.
    */
   restoreBackup(source: string, secret?: string, kind?: SecretKind): Promise<BackupSummary>;

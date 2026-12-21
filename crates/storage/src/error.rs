@@ -12,6 +12,12 @@ pub enum StorageError {
     /// Wrong key, or the file is not a Shiftbook database.
     #[error("The data file couldn't be opened.")]
     CannotOpen,
+    /// The data file isn't where it should be.
+    #[error("The data file is missing.")]
+    Missing,
+    /// A newer version of Shiftbook has already changed the data file.
+    #[error("The data file was changed by a newer version of Shiftbook.")]
+    TooNew,
     /// A database operation failed.
     #[error("The data file couldn't be read or saved.")]
     Database(#[source] sqlx::Error),
@@ -39,6 +45,47 @@ pub enum StorageError {
     /// A stored value couldn't be read back.
     #[error("Some saved data couldn't be read ({0}).")]
     Corrupt(&'static str),
+}
+
+/// SQLite's result codes for a damaged file and for a file that isn't a database (which is
+/// also what a wrong key or a damaged first page looks like through SQLCipher).
+const SQLITE_CORRUPT: i32 = 11;
+const SQLITE_NOTADB: i32 = 26;
+
+/// True when the error says the data file itself is damaged (or the key is wrong), rather than
+/// busy, full or not allowed.
+fn file_unreadable(e: &sqlx::Error) -> bool {
+    let sqlx::Error::Database(e) = e else {
+        return false;
+    };
+    // Extended codes keep the plain code in the low byte.
+    e.code()
+        .and_then(|c| c.parse::<i32>().ok())
+        .is_some_and(|c| matches!(c & 0xff, SQLITE_CORRUPT | SQLITE_NOTADB))
+}
+
+impl StorageError {
+    /// True when the data file is damaged, so only a backup can bring the data back.
+    pub fn is_damage(&self) -> bool {
+        match self {
+            StorageError::CannotOpen | StorageError::Corrupt(_) => true,
+            StorageError::Database(e) => file_unreadable(e),
+            StorageError::Migrate(
+                sqlx::migrate::MigrateError::Execute(e)
+                | sqlx::migrate::MigrateError::ExecuteMigration(e, _),
+            ) => file_unreadable(e),
+            _ => false,
+        }
+    }
+
+    /// An error from opening the file: damage (or a wrong key) is [`StorageError::CannotOpen`].
+    pub(crate) fn from_open(e: sqlx::Error) -> Self {
+        if file_unreadable(&e) {
+            StorageError::CannotOpen
+        } else {
+            StorageError::Database(e)
+        }
+    }
 }
 
 impl From<sqlx::Error> for StorageError {

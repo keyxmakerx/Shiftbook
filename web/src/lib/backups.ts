@@ -1,9 +1,15 @@
 // Plain words for the Backups screen. The backups themselves are made and checked by the app.
 import type { BackupFile, BackupSummary } from './api/DataApi';
 
-/** "Automatic backup" or "Saved before a restore or a swap". */
+const LABELS: Record<BackupFile['kind'], string> = {
+  automatic: 'Automatic backup',
+  before_restore: 'Saved before a restore or a swap',
+  before_upgrade: 'Saved before an update',
+};
+
+/** "Automatic backup", "Saved before a restore or a swap" or "Saved before an update". */
 export function backupLabel(kind: BackupFile['kind']): string {
-  return kind === 'automatic' ? 'Automatic backup' : 'Saved before a restore or a swap';
+  return LABELS[kind];
 }
 
 /** A file size people can read: "820 KB", "3.4 MB". */

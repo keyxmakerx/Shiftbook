@@ -190,7 +190,9 @@ works the way it does is in `DECISIONS.md`.
   such as `PROJ-` give matching tickets an ↗ that opens their link in your browser, and a
   “Copy link” option; leave `{ticket}` out of the link for a vendor's portal, the same page
   for all their tickets; web addresses typed in notes are never opened), Backups
-  (Back up now, the daily automatic backups, Restore from a backup or a file), Security (auto-lock, change password, and **Delete all
+  (Back up now, the daily automatic backups, Restore from a backup or a file; a backup is also saved
+  before each update, and the bell tells you if one couldn't be saved. If your data file is ever
+  damaged or missing, the unlock screen offers your backups after you enter your password), Security (auto-lock, change password, and **Delete all
   data** to start again; the unlock screen offers it too if the recovery key is lost). The version you have installed shows under the list of sections.
 - **Paper menus:** right-click an entry, ticket chip, ribbon day, tray ticket or project. The
   object lifts, a paper sheet pulls out from under it with every option, and icon buttons line
