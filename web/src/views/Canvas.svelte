@@ -18,8 +18,8 @@
 <script lang="ts">
   import { todoBoxes } from '../lib/todos';
   // The Desk: the Canvas where the day happens (round 9). Your entries, Done tickets, notes
-  // and Inbox scraps as cards you arrange; only where they sit is new. The panel holds what
-  // Day has for logging: today's hours, "Where was I?", Log work, Done tickets and the wrap-up.
+  // and Inbox scraps as cards you arrange; only where they sit is new. The
+  // panel beside them, where the day is logged, is DeskPanel.
   // Step 2 adds project areas (drop a card in to give it the project), links between cards
   // (automatic and drawn) and the timeline. Step 3 (round 12) adds the toolbox: the hand
   // pans, Select rubber-bands cards that then move together, Box (or Shift + drag on empty paper)
@@ -70,14 +70,14 @@
   } from '../lib/canvasView';
   import { canMerge, input as entryInput, mergeEntries, moveEntryTo } from '../lib/entryActions';
   import { sameWork } from '../lib/sameWork';
-  import { dayMonth, fmtMinutes, fromIso, weekdayShort } from '../lib/format';
+  import { dayMonth, weekdayShort } from '../lib/format';
   import { menuOpen, openMenu, type MenuItem, type MenuSpec } from '../lib/menu.svelte';
   import { newProjectChoice } from '../lib/newProject';
   import { applyTray } from '../lib/trayActions';
   import { openBoard } from '../lib/boards.svelte';
   import { closePanel, openNotepad } from '../lib/panel.svelte';
   import { easeOut, scale as motion } from '../lib/motion';
-  import { app, attempt, projectById, projectColor, refresh, refreshProjects, ribbonDay, ribbonWeekOf, savePref, selectDay, setView } from '../lib/store.svelte';
+  import { app, attempt, projectById, projectColor, refresh, refreshProjects, ribbonWeekOf, savePref, selectDay, setView } from '../lib/store.svelte';
   import { responseButton } from '../lib/responses';
   import { toast } from '../lib/toast.svelte';
   import { pins } from '../lib/pins.svelte';
@@ -87,18 +87,12 @@
   import PastePrompt from '../components/PastePrompt.svelte';
   import Cabinet from '../components/Cabinet.svelte';
   import CanvasPile from '../components/CanvasPile.svelte';
+  import DeskPanel from '../components/DeskPanel.svelte';
   import DrawerPanel from '../components/DrawerPanel.svelte';
   import CanvasAreaBox from '../components/CanvasArea.svelte';
   import CanvasCard from '../components/CanvasCard.svelte';
-  import DueSoonCard from '../components/DueSoonCard.svelte';
-  import { hasHome } from '../lib/words';
   import { dragButton, DRAG_SLOP_PX } from '../lib/rightDrag';
   import Icon from '../components/Icon.svelte';
-  import LogWork from '../components/LogWork.svelte';
-  import TrayCard from '../components/TrayCard.svelte';
-  import WhereWasI from '../components/WhereWasI.svelte';
-  import WrapUp from '../components/WrapUp.svelte';
-  import { wrapupDue } from '../lib/wrapupState.svelte';
 
   let cards = $state<Card[]>([]);
   let areas = $state<CanvasArea[]>([]);
@@ -143,20 +137,6 @@
   let loaded = $state(false);
   let view = $state<CanvasView>(lastView);
   let panel = $state(panelOpen);
-  // The wrap-up on top (round 21): the rest of the panel folds while it waits, unless you are
-  // typing in it at that moment (nothing folds away under your fingers) or you show it again.
-  // An empty day folds nothing: Log work has to be there to have something to wrap up.
-  const wrapping = $derived(
-    app.selected === app.today && wrapupDue() && (app.entries.length > 0 || (app.tray?.items.length ?? 0) > 0),
-  );
-  let unfolded = $state(false);
-  let restEl: HTMLElement | undefined = $state();
-  $effect(() => {
-    const on = wrapping;
-    untrack(() => {
-      unfolded = on && !!restEl?.contains(document.activeElement);
-    });
-  });
   let board: HTMLElement | undefined = $state();
   let menuAnchor: HTMLElement | undefined = $state();
   let anchorAt = $state({ x: 0, y: 0 });
@@ -190,12 +170,7 @@
     if (app.logFocus.serial > 0) untrack(() => (panel = true));
   });
 
-  const today = $derived(ribbonDay(app.today));
   const week = $derived(ribbonWeekOf(app.today));
-  // Home with no hours to aim for (round 15): count what got done today instead.
-  const countDone = $derived(hasHome(app.prefs?.useMode) && !app.prefs?.dayTargets[(fromIso(app.selected).getDay() + 6) % 7]);
-  const doneToday = $derived(app.entries.filter((e) => !e.isTray).length);
-
   /** How wide the Desk is showing. Cards nobody has moved are laid out to fit it (the rule is
    *  core's `row_cards`), so a new card starts where it can be seen. */
   function deskWidth(): number | null {
@@ -1899,40 +1874,7 @@
     <p class="hint">Drag cards · Shift + drag a card to line it up · Shift + drag paper to draw a box · double-click to jot · scroll to zoom · Shift + scroll to pan</p>
   </div>
 
-  <aside class="panel" aria-label="Today">
-    <button type="button" class="toggle" aria-expanded={panel} onclick={() => (panel = !panel)} title={panel ? 'Hide the panel' : 'Show the panel'}>
-      <Icon name={panel ? 'right' : 'left'} size={14} />
-    </button>
-    {#if panel}
-      <div class="stack">
-        <div class="paper hours">
-          {#if countDone}
-            <div><span class="big mono">{doneToday}</span><span class="lbl">{doneToday === 1 ? 'thing' : 'things'} done {app.selected === app.today ? 'today' : weekdayShort(app.selected)}</span></div>
-          {:else}
-            <div><span class="big mono">{fmtMinutes(today?.minutes ?? 0)}</span><span class="lbl">today</span></div>
-            <div><span class="big mono">{fmtMinutes(week?.minutes ?? 0)}</span><span class="lbl">this week</span></div>
-          {/if}
-        </div>
-        <!-- Log work comes first: it must be on screen when the app opens (1100 by 760), and
-             Due soon and Where was I? above it pushed it below the fold. -->
-        <!-- At wrap-up time the wrap-up goes on top and the rest folds away, until Done for
-             the day or Not today (round 21: it used to turn up below the fold). -->
-        <WrapUp />
-        {#if wrapping}
-          <button type="button" class="folded" aria-expanded={unfolded} onclick={() => (unfolded = !unfolded)}>
-            <span>{unfolded ? 'Log work and Tickets' : 'Log work and Tickets are folded while you wrap up'}</span>
-            <b>{unfolded ? 'Fold away' : 'Show them'}</b>
-          </button>
-        {/if}
-        <div class="rest" bind:this={restEl} hidden={wrapping && !unfolded}>
-          <LogWork />
-          <DueSoonCard />
-          <WhereWasI />
-          <TrayCard />
-        </div>
-      </div>
-    {/if}
-  </aside>
+  <DeskPanel bind:open={panel} />
 </div>
 
 <style>
@@ -2562,94 +2504,6 @@
     font-size: 11.5px;
     color: var(--mut);
     pointer-events: none;
-  }
-
-  .panel {
-    position: relative;
-    min-height: 0;
-    overflow: auto;
-  }
-
-  .toggle {
-    position: absolute;
-    left: 0;
-    top: 0;
-    z-index: 2;
-    width: 26px;
-    height: 26px;
-    border: 1px solid var(--rule);
-    border-radius: 7px;
-    background: var(--paper);
-    color: var(--ink-2);
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-  }
-
-  .stack {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding-left: 34px;
-  }
-
-  .rest {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .rest[hidden] {
-    display: none;
-  }
-
-  .folded {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 14px;
-    border: 1px dashed var(--rule);
-    border-radius: 10px;
-    background: none;
-    color: var(--mut);
-    font: inherit;
-    font-size: 13px;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .folded b {
-    color: var(--ink);
-    white-space: nowrap;
-  }
-
-  .folded:hover,
-  .folded:focus-visible {
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-  }
-
-  .hours {
-    display: flex;
-    gap: 22px;
-    padding: 12px 16px;
-  }
-
-  .hours > div {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .hours .big {
-    font-size: 22px;
-    font-weight: 700;
-  }
-
-  .hours .lbl {
-    font-size: 11px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--mut);
   }
 
   @media (max-width: 900px) {
