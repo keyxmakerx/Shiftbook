@@ -95,7 +95,7 @@
   <article class="paper cz-card">
     <h3>Mouse</h3>
     <p class="sub">
-      Hold the right button and move to drag cards, piles and areas, slide the Desk, or move a
+      Hold the right button and move to drag cards and boxes, slide the Desk, or move a
       window. A right-click without moving still opens the menu. Off unless you turn it on.
     </p>
     <label class="check-row">

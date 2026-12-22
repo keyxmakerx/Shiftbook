@@ -505,6 +505,7 @@ pub async fn restore_backup(store: &SqliteStore, backup: &OpenedBackup) -> Resul
                 .await?;
         }
     }
+    crate::archive::put_back_old_layout(&mut tx).await?;
     tx.commit().await?;
     Ok(())
 }
@@ -990,6 +991,38 @@ mod tests {
                 s.store.list_projects(owner).await.unwrap()[0].name,
                 "Garden shed"
             );
+        });
+    }
+
+    /// An older backup can still hold hand-made piles and drawers, and a restore doesn't run
+    /// migrations: what was in them has to come back all the same.
+    #[test]
+    fn piles_and_drawers_in_an_older_backup_are_put_back() {
+        block_on(async {
+            let s = setup("bak-old-layout").await;
+            set_marker(&s.store, "x").await;
+            let owner = s.store.initialize_local_owner("Me").await.unwrap().id;
+            let project = s.store.create_project(owner, "Shed", None).await.unwrap();
+            let entry = uuid::Uuid::now_v7();
+            s.store
+                .move_card(owner, shiftbook_core::canvas::CardKind::Entry, entry, 5, 5)
+                .await
+                .unwrap();
+            sqlx::query("UPDATE canvas_cards SET drawer = 'project:' || $1")
+                .bind(project.id.to_string())
+                .execute(s.store.pool())
+                .await
+                .unwrap();
+            let created = OffsetDateTime::now_utc();
+            let bytes = create_backup(&s.store, &s.vault_dir, s.vault.dek(), "0.1", created)
+                .await
+                .unwrap();
+            let schema = current_schema_version(&s.store).await.unwrap();
+            let key = BackupKey::Current(s.vault.dek());
+            let opened = open_backup(&bytes, key, &s.vault_dir, schema).unwrap();
+            restore_backup(&s.store, &opened).await.unwrap();
+            let spots = s.store.canvas_spots(owner).await.unwrap();
+            assert_eq!((spots.len(), spots[0].archived), (1, true));
         });
     }
 

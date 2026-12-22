@@ -14,17 +14,13 @@ export type CardView = { kind: CardKind, id: string, x: number, y: number, z: nu
  */
 placed: boolean, 
 /**
- * Its spot when the Desk is laid out as a timeline.
- */
-timelineX: number, timelineY: number, 
-/**
  * The box it sits in ("project:<id>" or "label:<id>"), if any.
  */
 inBox: string | null, 
 /**
- * The pile it's in, if any (it shows at the pile's spot).
+ * It's in the "Done today" pile (it shows at the pile's spot).
  */
-stack: string | null, entry: EntryView | null, tray: TrayCardView | null, note: NoteView | null, inbox: InboxView | null, 
+donePile: boolean, entry: EntryView | null, tray: TrayCardView | null, note: NoteView | null, inbox: InboxView | null, 
 /**
  * For an entry: the same work on other days, folded into this card (round 14), newest
  * first. This card shows the newest.

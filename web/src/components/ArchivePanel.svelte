@@ -1,11 +1,9 @@
 <script lang="ts">
-  // What's in a drawer: everything filed there, newest first. Drop a card or a pile on the
-  // open panel to file it here too (round 14), as on the drawer's name in the cabinet. Drag
-  // its title bar to move it out of the way. Put back brings a card onto
-  // the Desk where you're looking; Open opens it. A folder can be renamed or removed.
+  // What's in the Archive, newest first. Drop a card or the Done today pile on the open panel to
+  // put it away too, as on the Archive button. Drag its title bar to move it out of the way. Put
+  // back brings a card onto the Desk where you're looking; Open opens it.
   import { api } from '../lib/api';
-  import type { CanvasCard, CanvasDrawer } from '../lib/api';
-  import { focusNow } from '../lib/focus';
+  import type { CanvasCard } from '../lib/api';
   import { fmtMinutes } from '../lib/format';
   import { KIND_LABEL } from '../lib/notes';
   import { untrack } from 'svelte';
@@ -16,17 +14,16 @@
   import Icon from './Icon.svelte';
 
   let {
-    drawer,
+    count,
     putBack,
     onclose,
     onchanged,
-    onrename,
-    onremove,
     dropping = false,
     shift = $bindable({ x: 0, y: 0 }),
   }: {
-    drawer: CanvasDrawer;
-    /** Something is being dragged over it (dropping files it here). */
+    /** How many things are in it. */
+    count: number;
+    /** Something is being dragged over it (dropping puts it away). */
     dropping?: boolean;
     /** How far it was dragged from its usual spot, in pixels. */
     shift?: { x: number; y: number };
@@ -35,22 +32,16 @@
     onclose: () => void;
     /** Something moved in or out; the Desk reloads. */
     onchanged: () => void;
-    onrename: (name: string) => void;
-    onremove: () => void;
   } = $props();
 
   let cards = $state<CanvasCard[] | null>(null);
-  let renaming = $state(false);
-  let draft = $state('');
-  const folder = $derived(drawer.key.startsWith('folder:'));
-
   async function load() {
-    cards = (await attempt(() => api.canvasDrawer(drawer.key))) ?? [];
+    cards = (await attempt(() => api.canvasArchived())) ?? [];
   }
 
-  // Loads on opening, and again when the drawer's count or anything else changes.
+  // Loads on opening, and again when the count or anything else changes.
   $effect(() => {
-    void drawer.count;
+    void count;
     void app.changed;
     untrack(() => void load());
   });
@@ -66,7 +57,7 @@
     const at = putBack();
     // An archived note comes out of the archive first.
     if (c.note?.archived && !(await attempt(() => api.setNoteArchived(c.note!.id, false).then(() => true)))) return;
-    if (await attempt(() => api.canvasUnfile({ kind: c.kind, id: c.id }, at.x, at.y).then(() => true))) onchanged();
+    if (await attempt(() => api.canvasUnarchive({ kind: c.kind, id: c.id }, at).then(() => true))) onchanged();
   }
 
   function open(c: CanvasCard) {
@@ -75,9 +66,9 @@
     else if (c.tray) openWindow('tray', c.tray.item.id);
   }
 
-  /** Drag the title bar to move the panel (buttons and the rename box keep their clicks). */
+  /** Drag the title bar to move the panel (buttons keep their clicks). */
   function moveStart(e: PointerEvent) {
-    if (!dragButton(e) || (e.target as HTMLElement).closest('button, input')) return;
+    if (!dragButton(e) || (e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
     const target = e.currentTarget as HTMLElement;
     const start = { x: e.clientX - shift.x, y: e.clientY - shift.y };
@@ -101,7 +92,7 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key === 'Escape' && !renaming) {
+    if (e.key === 'Escape') {
       e.stopPropagation();
       onclose();
     }
@@ -112,62 +103,23 @@
 <section
   class="panel paper"
   class:dropping
-  data-drawer={drawer.key}
-  style:--c={drawer.color ?? 'var(--mut)'}
+  data-archive
   style:transform="translate({shift.x}px, {shift.y}px)"
-  aria-label="{drawer.name} drawer"
+  aria-label="Archive"
   onpointerdown={(e) => e.stopPropagation()}
 >
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header title="Drag to move" onpointerdown={moveStart}>
-    {#if renaming}
-      <input
-        class="text-in"
-        bind:value={draft}
-        use:focusNow
-        maxlength="60"
-        aria-label="Folder name"
-        onblur={() => {
-          renaming = false;
-          if (draft.trim() && draft.trim() !== drawer.name) onrename(draft.trim());
-        }}
-        onkeydown={(e) => {
-          if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
-          else if (e.key === 'Escape') {
-            e.stopPropagation();
-            renaming = false;
-          }
-        }}
-      />
-    {:else}
-      <h3>{drawer.name}</h3>
-    {/if}
-    {#if folder && !renaming}
-      <button
-        type="button"
-        class="ib"
-        title="Rename the folder"
-        aria-label="Rename the folder"
-        onclick={() => {
-          draft = drawer.name;
-          renaming = true;
-        }}><Icon name="edit" size={14} /></button
-      >
-      <button type="button" class="ib" title="Remove the folder (its cards go back on the Desk)" aria-label="Remove the folder" onclick={onremove}>
-        <Icon name="trash" size={14} />
-      </button>
-    {/if}
-    {#if !renaming}
-      <button type="button" class="ib" title="Open full screen" aria-label="Open {drawer.name} full screen" onclick={() => openBoard(drawer.key)}>
-        <Icon name="expand" size={14} />
-      </button>
-    {/if}
+    <h3>Archive</h3>
+    <button type="button" class="ib" title="Open full screen" aria-label="Open the Archive full screen" onclick={() => openBoard('archive')}>
+      <Icon name="expand" size={14} />
+    </button>
     <button type="button" class="ib" aria-label="Close" onclick={onclose}><Icon name="x" size={14} /></button>
   </header>
   {#if cards === null}
     <p class="empty">Opening…</p>
   {:else if cards.length === 0}
-    <p class="empty">Nothing filed here yet. Drag a card or a pile here (or onto the drawer's name) to file it.</p>
+    <p class="empty">Nothing here yet. Drag a card here (or onto the Archive button) to put it away.</p>
   {:else}
     <ul>
       {#each cards as c (c.kind + c.id)}
@@ -180,7 +132,7 @@
       {/each}
     </ul>
   {/if}
-  <p class="foot">Filed things still show in Find and count on the timesheet.</p>
+  <p class="foot">Archived things still show in Find and count on the timesheet.</p>
 </section>
 
 <style>
@@ -192,17 +144,13 @@
     gap: 8px;
     padding: 12px;
     border-radius: 12px;
-    border-top: 4px solid var(--c);
+    border-top: 4px solid var(--mut);
     box-shadow: var(--lift);
     overflow: auto;
     animation: slide calc(0.25s * var(--m)) var(--spring);
     /* Dragging over it mustn't select its text. */
     user-select: none;
     transition: box-shadow 0.15s;
-  }
-
-  .panel input {
-    user-select: text;
   }
 
   .panel.dropping {
@@ -234,10 +182,6 @@
     flex: 1;
     margin: 0;
     font: 700 16px var(--display);
-  }
-
-  header .text-in {
-    flex: 1;
   }
 
   .ib {

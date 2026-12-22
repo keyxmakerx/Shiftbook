@@ -92,8 +92,8 @@
 | `fields` | Custom field kinds, option lists, value checks, ticket prefixes and link building |
 | `prefs` | Preferences with defaults; project colour palette |
 | `notes` | Note kinds, tags, titles, auto-archive, turning a jot into an entry |
-| `canvas` | The Desk: which cards show, auto-placing, areas and boxes, links, timeline, piles, the same work folded into one card |
-| `boards` | Boards you step into from the Desk (projects, meeting series, Daily notes, folders, Archive) |
+| `canvas` | The Desk: which cards show, auto-placing, areas and boxes, links, the Done today pile, the same work folded into one card |
+| `boards` | Boards you step into from the Desk (projects, meeting series, Daily notes, Archive) |
 | `nextup`, `resume` | The wrap-up's next-up list and Bring up; when "Where was I?" shows and what it offers |
 | `bell`, `meetings`, `pins` | What the bell lists; repeating meetings and their reminders; pins on the bottom bar |
 | `windows`, `timer` | Pop-out windows; rounding measured time, and time an old timer still held (the timer went in round 24) |
@@ -149,7 +149,7 @@ Interpretations made where the spec is silent:
 | `work` | Projects, time entries, tickets, the Tickets tray and its roll-up, Log work |
 | `extras` | Timesheet codes and category defaults, crib sheet tick-offs, custom fields and values, Inbox, preferences, saved responses, next up |
 | `notes` | Notes, the archive and auto-archive |
-| `canvas`, `piles`, `boards` | Where each card sits on the Desk, areas, boxes and links; piles and drawers; spots on each board |
+| `canvas`, `archive`, `boards` | Where each card sits on the Desk, areas, boxes and links; cards put away; spots on each board |
 | `meetings`, `pins` | Meeting series; pins |
 | `fsutil`, `hex`, `error` | Private folders/files and atomic replace; hex helpers; `StorageError` |
 
@@ -219,9 +219,10 @@ what it adds and why.
 | `0006_canvas`, `0007_canvas_areas_links` | Card spots on the Desk; project areas and links |
 | `0008_tickets_open_and_bring_up` | Still-open tray tickets, Bring up |
 | `0009_meeting_series` | Repeating meetings |
-| `0010_canvas_boxes`, `0011_stacks_drawers`, `0012_board_spots` | Folding and labelled boxes; piles and drawers; spots on boards |
+| `0010_canvas_boxes`, `0011_stacks_drawers`, `0012_board_spots` | Folding and labelled boxes; piles and drawers (until 0027); spots on boards |
 | `0013_pins` | Pins |
 | `0014_ticket_done` | Done / still open on tickets that belong to entries |
+| `0027_piles_and_drawers_go` | Puts what was in piles and drawers back on the Desk or in the Archive. Restoring or bringing in an older file runs it again (`archive.rs`), because those copy rows without running migrations |
 
 **Why `ticket_tray` is its own table:** the `tickets` table requires a time entry, and SQLite
 can't drop a `NOT NULL` without a table rebuild (not portable). Tray tickets exist before any
@@ -244,7 +245,7 @@ plugin is `dialog`, called from Rust (the WebView gets no dialog permission).
 | `protect.rs` | Screenshot protection and the timed allow |
 | `api.rs` | Preferences, projects, entries and tickets, Log work, capture and Find, the tray, ribbon, crib sheet, timesheet codes, custom fields, Inbox, responses, next up, Where was I? |
 | `notes.rs` | Notes |
-| `canvas.rs`, `boards.rs` | The Desk (cards, areas, boxes, links, piles, drawers, Tidy) and boards; the Desk itself is built by `shiftbook_app::desk` |
+| `canvas.rs`, `boards.rs` | The Desk (cards, areas, boxes, links, the Archive) and boards; the Desk itself is built by `shiftbook_app::desk` |
 | `meetings.rs`, `pins.rs` | Meeting series and the bell; pins |
 
 Each command's doc comment names the `DataApi` method it serves. Errors reach the WebView only
@@ -257,8 +258,8 @@ as codes (see `session.rs` and `web/src/lib/messages.ts`). The UI passes the use
   shortcuts (`lib/keys.ts`) and the copy guard (`lib/protection.svelte.ts`).
 - `views/`: `Canvas` (the Desk; `components/DeskPanel` is the day beside it), `Day` (phones only), `Timesheet`, `Notes`, `Settings` with `customize/*`.
 - `lib/desk/`: the Desk itself. `desk.svelte.ts` holds what it is showing (one `Desk` object the
-  parts share); the files beside it each do one job to it: `cards`, `boxes`, `piles`, `drawers`,
-  `links`, `view` (pan and zoom), `timeline`, `jots`, `menus`. `views/Canvas` puts the pieces on
+  parts share); the files beside it each do one job to it: `cards`, `boxes`, `donePile`,
+  `archive`, `links`, `view` (pan and zoom), `jots`, `menus`. `views/Canvas` puts the pieces on
   the board and the `components/Desk…` parts (toolbox, selection bar, view bar) draw the rest.
 - `components/`: cards, panels, windows, the bottom bar and bell, the paper menu and the rest.
 - `lib/api/`: the only place that talks to the app (`DataApi`, `TauriApi`). `lib/*.svelte.ts`

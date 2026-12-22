@@ -1,5 +1,5 @@
 //! The Desk (the Canvas) as the screen shows it: which records are cards, where each sits,
-//! piles, boxes, links and the timeline, put together from `shiftbook-storage` and the
+//! the Done today pile, boxes and links, put together from `shiftbook-storage` and the
 //! rules in `shiftbook_core::canvas`. Shared by the desktop app and the Phase 2 server.
 
 use std::collections::{HashMap, HashSet};
@@ -7,15 +7,14 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use shiftbook_core::canvas::{
     area_at, auto_links, auto_place, box_status, is_recent, moved_card_stays, row_cards,
-    stays_in_just_today, ticket_home, timeline, tray_place, work_groups, Area, BoxStatus, CardKind,
-    Drawer, LinkReason, LinkText, MemberState, TrayPlace, ORIGIN,
+    stays_in_just_today, ticket_home, tray_place, work_groups, Area, BoxStatus, CardKind,
+    LinkReason, LinkText, MemberState, TrayPlace, ORIGIN,
 };
 use shiftbook_core::dates::format_date;
 use shiftbook_core::ids::{InboxItemId, NoteId, OwnerId, ProjectId, TimeEntryId, TrayItemId};
-use shiftbook_core::model::{CustomField, InboxItem, Note, Project, TrayItem};
+use shiftbook_core::model::{CustomField, InboxItem, Note, TrayItem};
 use shiftbook_core::notes::shows_on_desk;
 use shiftbook_storage::canvas::{pair, CanvasSpot, CardRef};
-use shiftbook_storage::piles::CanvasFolder;
 use shiftbook_storage::work::EntryRecord;
 use shiftbook_storage::{SqliteStore, StorageError};
 use time::{Date, Duration, OffsetDateTime};
@@ -49,13 +48,10 @@ pub struct CardView {
     pub z: i64,
     /// The owner moved it (false: placed automatically this time).
     pub placed: bool,
-    /// Its spot when the Desk is laid out as a timeline.
-    pub timeline_x: i32,
-    pub timeline_y: i32,
     /// The box it sits in ("project:<id>" or "label:<id>"), if any.
     pub in_box: Option<String>,
-    /// The pile it's in, if any (it shows at the pile's spot).
-    pub stack: Option<String>,
+    /// It's in the "Done today" pile (it shows at the pile's spot).
+    pub done_pile: bool,
     pub entry: Option<EntryView>,
     pub tray: Option<TrayCardView>,
     pub note: Option<NoteView>,
@@ -105,35 +101,14 @@ pub struct LabelView {
     pub status: BoxStatus,
 }
 
-/// A pile of cards.
+/// The "Done today" pile Shiftbook keeps: tickets ticked done today, gathered in one place. It
+/// can be moved (saved as the `desk.done_pile` preference) and fanned out.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
-pub struct StackView {
-    pub id: String,
-    pub name: Option<String>,
+pub struct DonePileView {
     pub x: i32,
     pub y: i32,
-    pub count: usize,
-    /// The "Done today" pile Shiftbook keeps (id `done`): it can be moved and fanned out,
-    /// not renamed, taken apart or filed.
-    pub done: bool,
-}
-
-/// The id of the "Done today" pile.
-pub const DONE_PILE: &str = "done";
-
-/// A drawer in the cabinet: a project's or a folder.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-#[serde(rename_all = "camelCase")]
-pub struct DrawerView {
-    /// `project:<id>` or `folder:<id>`.
-    pub key: String,
-    pub name: String,
-    /// The project's colour (folders have none).
-    pub color: Option<String>,
-    /// Cards filed in it.
     pub count: usize,
 }
 
@@ -157,15 +132,6 @@ pub struct LinkView {
     pub drawn: bool,
 }
 
-/// A day on the timeline and where its column starts.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-#[serde(rename_all = "camelCase")]
-pub struct AxisDay {
-    pub date: String,
-    pub x: i32,
-}
-
 /// Everything on the Desk.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
@@ -175,30 +141,30 @@ pub struct DeskView {
     pub cards: Vec<CardView>,
     pub areas: Vec<AreaView>,
     pub labels: Vec<LabelView>,
-    pub stacks: Vec<StackView>,
-    pub drawers: Vec<DrawerView>,
+    /// The "Done today" pile, when a ticket is in it.
+    pub done_pile: Option<DonePileView>,
+    /// Cards and notes in the Archive.
+    pub archived: usize,
     pub links: Vec<LinkView>,
-    /// The timeline's days, oldest first.
-    pub axis: Vec<AxisDay>,
 }
 
 /// A record that can be a card, before it gets a spot.
 pub struct Pending {
     pub kind: CardKind,
     pub id: Uuid,
-    /// The timeline's order within a day.
+    /// The order within a day.
     pub created: OffsetDateTime,
     /// When this card first showed: `created`, or for the same work folded into one card the
     /// oldest of it. Cards nobody moved take spots in this order, so a new one goes after the
     /// rest instead of pushing them along.
     pub first: OffsetDateTime,
-    /// Its day on the timeline.
+    /// The day it belongs to.
     pub date: Date,
     /// What it says, for links.
     pub link: LinkText,
     /// A ticket still open.
     pub open: bool,
-    /// Its project, for Tidy into stacks.
+    /// Its project, if any.
     pub project: Option<Uuid>,
     /// For entries: the title and minutes, to fold the same work into one card.
     pub title: String,
@@ -217,10 +183,8 @@ pub fn blank(kind: CardKind, id: Uuid) -> CardView {
         y: 0,
         z: 0,
         placed: false,
-        timeline_x: 0,
-        timeline_y: 0,
         in_box: None,
-        stack: None,
+        done_pile: false,
         entry: None,
         tray: None,
         note: None,
@@ -392,131 +356,46 @@ pub async fn card_for(
     })
 }
 
-/// The drawers that exist: one per project (archived ones only while they hold cards, so
-/// nothing filed gets lost) and each live folder.
-struct Drawers {
-    projects: Vec<Project>,
-    folders: Vec<CanvasFolder>,
-}
-
-impl Drawers {
-    async fn load(store: &SqliteStore, owner: OwnerId) -> Result<Self> {
-        Ok(Self {
-            projects: store.list_projects(owner).await?,
-            folders: store.canvas_folders(owner).await?,
-        })
-    }
-
-    fn exists(&self, drawer: Drawer) -> bool {
-        match drawer {
-            Drawer::Project(id) => self.projects.iter().any(|p| *p.id.as_uuid() == id),
-            Drawer::Folder(id) => self.folders.iter().any(|f| f.id == id),
-            Drawer::Archive => true,
-        }
-    }
-
-    /// The cabinet, given how many cards the drawer with each key holds.
-    fn views(self, count: impl Fn(&str) -> usize) -> Vec<DrawerView> {
-        // The Archive (round 15) is always first: put-away cards wait there.
-        let archive = Drawer::Archive.key();
-        let mut views: Vec<DrawerView> = vec![DrawerView {
-            count: count(&archive),
-            key: archive,
-            name: "Archive".into(),
-            color: None,
-        }];
-        views.extend(
-            self.projects
-                .into_iter()
-                .map(|p| (Drawer::Project(*p.id.as_uuid()).key(), p))
-                .filter(|(key, p)| !p.archived || count(key) > 0)
-                .map(|(key, p)| DrawerView {
-                    count: count(&key),
-                    key,
-                    name: p.name,
-                    color: p.color,
-                }),
-        );
-        views.extend(self.folders.into_iter().map(|f| {
-            let key = Drawer::Folder(f.id).key();
-            DrawerView {
-                count: count(&key),
-                key,
-                name: f.name,
-                color: None,
-            }
-        }));
-        views
-    }
-}
-
-/// The drawers with the cards filed in each, for opening one.
-pub async fn drawers(
-    store: &SqliteStore,
-    owner: OwnerId,
-    spots: &HashMap<(CardKind, Uuid), CanvasSpot>,
-    fields: &[CustomField],
-    now: OffsetDateTime,
-    after: u32,
-) -> Result<(Vec<DrawerView>, HashMap<String, Vec<Pending>>)> {
-    let all = Drawers::load(store, owner).await?;
-    let mut filed: HashMap<String, Vec<Pending>> = HashMap::new();
-    for spot in spots.values() {
-        let Some(drawer) = spot.drawer.filter(|d| all.exists(*d)) else {
-            continue;
-        };
-        if let Some(p) =
-            card_for(store, owner, spot.kind, spot.record_id, fields, now, after).await?
-        {
-            filed.entry(drawer.key()).or_default().push(p);
-        }
-    }
-    let views = all.views(|key| filed.get(key).map_or(0, Vec::len));
-    Ok((views, filed))
-}
-
-/// Archived notes that weren't filed in the Archive as cards: they wait there too, so the
-/// drawer and the Archive's full screen hold the same things.
+/// Archived notes that weren't put away as cards: they wait in the Archive too, so its drawer
+/// and its full screen hold the same things.
 fn only_archived(note: &Note, spots: &HashMap<(CardKind, Uuid), CanvasSpot>) -> bool {
     note.archived_at.is_some()
         && spots
             .get(&(CardKind::Note, *note.id.as_uuid()))
-            .is_none_or(|s| s.drawer != Some(Drawer::Archive))
+            .is_none_or(|s| !s.archived)
 }
 
-/// Cards for the archived notes the Archive drawer shows beside the cards filed in it.
-pub async fn archived_notes(
-    store: &SqliteStore,
-    owner: OwnerId,
-    spots: &HashMap<(CardKind, Uuid), CanvasSpot>,
-    now: OffsetDateTime,
-    after: u32,
-) -> Result<Vec<Pending>> {
-    let notes = store.list_notes(owner, true).await?;
-    Ok(notes
-        .into_iter()
-        .filter(|n| only_archived(n, spots))
-        .map(|n| note_card(n, now, after))
-        .collect())
-}
-
-/// The drawers with only how many cards each holds, and which cards those are. The Desk needs
-/// no more, and the Archive only ever grows, so its cards aren't loaded each time.
-async fn drawer_counts(
-    store: &SqliteStore,
-    owner: OwnerId,
-) -> Result<(Vec<DrawerView>, HashSet<(CardKind, Uuid)>)> {
-    let all = Drawers::load(store, owner).await?;
-    let mut ids = HashSet::new();
-    let mut counts: HashMap<String, usize> = HashMap::new();
-    for (kind, id, drawer) in store.filed_cards(owner).await? {
-        if all.exists(drawer) {
-            ids.insert((kind, id));
-            *counts.entry(drawer.key()).or_default() += 1;
-        }
+/// Everything in the Archive as cards, newest first: the cards put away and the archived notes.
+pub async fn archive(store: &SqliteStore, owner: OwnerId) -> Result<Vec<CardView>> {
+    let fields = links_for(store, owner).await?;
+    let after = store.prefs(owner).await?.notes_auto_archive_days;
+    let now = OffsetDateTime::now_utc();
+    let spots = spots(store, owner).await?;
+    let mut found = Vec::new();
+    for spot in spots.values().filter(|s| s.archived) {
+        found.extend(card_for(store, owner, spot.kind, spot.record_id, &fields, now, after).await?);
     }
-    let views = all.views(|key| counts.get(key).copied().unwrap_or(0));
-    Ok((views, ids))
+    let notes = store.list_notes(owner, true).await?;
+    found.extend(
+        notes
+            .into_iter()
+            .filter(|n| only_archived(n, &spots))
+            .map(|n| note_card(n, now, after)),
+    );
+    found.sort_by_key(|p| std::cmp::Reverse(p.created));
+    Ok(found.into_iter().map(|p| p.card).collect())
+}
+
+/// Every card's saved spot, by what it shows.
+async fn spots(
+    store: &SqliteStore,
+    owner: OwnerId,
+) -> Result<HashMap<(CardKind, Uuid), CanvasSpot>> {
+    let all = store.canvas_spots(owner).await?;
+    Ok(all
+        .into_iter()
+        .map(|s| ((s.kind, s.record_id), s))
+        .collect())
 }
 
 /// Fold the same work on several days into one card (see `shiftbook_core::canvas::work_groups`):
@@ -605,7 +484,7 @@ pub fn card_ref(kind: CardKind, id: Uuid) -> CardRefView {
     }
 }
 
-/// Everything on the Desk, with each card's project (for Tidy into stacks). `view_w` is how
+/// Everything on the Desk. `view_w` is how
 /// wide the Desk is showing (canvas units at 100%), when the caller knows: cards nobody has
 /// moved are laid out in rows that fit it.
 pub async fn desk(
@@ -613,21 +492,18 @@ pub async fn desk(
     owner: OwnerId,
     today: Date,
     view_w: Option<i32>,
-) -> Result<(DeskView, Vec<Option<Uuid>>)> {
+) -> Result<DeskView> {
     let fields = links_for(store, owner).await?;
     let prefs = store.prefs(owner).await?;
     let from = today - Duration::days(i64::from(prefs.desk_days.max(1)) - 1);
     let after = prefs.notes_auto_archive_days;
     let now = OffsetDateTime::now_utc();
-    let spots: HashMap<(CardKind, Uuid), CanvasSpot> = store
-        .canvas_spots(owner)
-        .await?
-        .into_iter()
-        .map(|s| ((s.kind, s.record_id), s))
-        .collect();
+    let spots = spots(store, owner).await?;
 
-    // Filed cards are in their drawers, not on the Desk.
-    let (mut drawer_views, filed_ids) = drawer_counts(store, owner).await?;
+    // Cards put away are in the Archive, not on the Desk. Only which ones is needed here: the
+    // Archive only ever grows, so its cards aren't loaded each time.
+    let put_away: HashSet<CardRef> = store.archived_cards(owner).await?.into_iter().collect();
+    let mut archived = put_away.len();
 
     let mut all: Vec<Pending> = Vec::new();
     for rec in store.list_entries(owner, from, today).await? {
@@ -649,7 +525,7 @@ pub async fn desk(
     for note in store.list_notes(owner, true).await? {
         if note.archived_at.is_some() {
             if only_archived(&note, &spots) {
-                drawer_views[0].count += 1; // the Archive is always first
+                archived += 1;
             }
             continue;
         }
@@ -661,7 +537,7 @@ pub async fn desk(
     for scrap in store.list_inbox(owner).await? {
         all.push(inbox_card(scrap));
     }
-    all.retain(|p| !filed_ids.contains(&(p.kind, p.id)));
+    all.retain(|p| !put_away.contains(&(p.kind, p.id)));
 
     // Tickets: open ones stay loose, today's done ones gather in the Done today pile, and done
     // ones from before today leave the Desk (they're on the Done tickets board and in Find).
@@ -714,7 +590,7 @@ pub async fn desk(
             continue;
         }
         if shown.contains(&(spot.kind, spot.record_id))
-            || filed_ids.contains(&(spot.kind, spot.record_id))
+            || put_away.contains(&(spot.kind, spot.record_id))
         {
             continue;
         }
@@ -746,33 +622,6 @@ pub async fn desk(
     // The same work on several days shows as one card, and tray tickets it has fold in.
     let all = fold_same_work(all, &spots);
 
-    // Piles: a card in a live pile shows at the pile's spot. A pile with fewer than two of
-    // its cards on the Desk shows as loose cards.
-    let piles: HashMap<Uuid, shiftbook_storage::piles::CanvasStack> = store
-        .canvas_stacks(owner)
-        .await?
-        .into_iter()
-        .map(|st| (st.id, st))
-        .collect();
-    let mut pile_size: HashMap<Uuid, usize> = HashMap::new();
-    for p in &all {
-        if let Some(st) = spots
-            .get(&(p.kind, p.spot_of.unwrap_or(p.id)))
-            .and_then(|sp| sp.stack)
-        {
-            if piles.contains_key(&st) {
-                *pile_size.entry(st).or_default() += 1;
-            }
-        }
-    }
-    let pile_of = |kind: CardKind, id: Uuid| {
-        spots
-            .get(&(kind, id))
-            .and_then(|sp| sp.stack)
-            .filter(|st| pile_size.get(st).copied().unwrap_or(0) >= 2)
-            .and_then(|st| piles.get(&st))
-    };
-
     // Moved cards keep their spots; the rest are placed around them in the order they first
     // showed, so a new card takes the next free spot instead of pushing the others along.
     let mut placed = Vec::new();
@@ -783,11 +632,6 @@ pub async fn desk(
             p.card.y = spot.y;
             p.card.z = spot.z;
             p.card.placed = true;
-            if let Some(pile) = pile_of(p.kind, p.id) {
-                p.card.x = pile.x;
-                p.card.y = pile.y;
-                p.card.stack = Some(pile.id.to_string());
-            }
             placed.push(p);
         } else {
             loose.push(p);
@@ -823,11 +667,11 @@ pub async fn desk(
     for (i, mut p) in done_today.into_iter().enumerate() {
         (p.card.x, p.card.y) = done_spot;
         p.card.z = top_z + 1 + i as i64;
-        p.card.stack = Some(DONE_PILE.to_string());
+        p.card.done_pile = true;
         placed.push(p);
     }
 
-    // The timeline: by day, and within a day in the order things were made.
+    // Oldest first: by day, and within a day in the order things were made.
     let mut order: Vec<usize> = (0..placed.len()).collect();
     order.sort_by(|&a, &b| {
         (placed[a].date, placed[a].created, placed[a].id).cmp(&(
@@ -836,15 +680,9 @@ pub async fn desk(
             placed[b].id,
         ))
     });
-    let dates: Vec<Date> = order.iter().map(|&i| placed[i].date).collect();
-    let (line, days) = timeline(&dates);
-    for (&i, (x, y)) in order.iter().zip(line) {
-        placed[i].card.timeline_x = x;
-        placed[i].card.timeline_y = y;
-    }
 
     // Links: automatic ones the owner didn't hide, plus the ones they drew. A pair the owner
-    // drew isn't drawn twice. Cards go in oldest first (the timeline's order), so lines don't
+    // drew isn't drawn twice. Cards go in oldest first (`order`), so lines don't
     // jump about when a card is raised or moved.
     let changed = store.canvas_links(owner).await?;
     let owned: HashSet<(CardRef, CardRef)> = changed.iter().map(|l| (l.a, l.b)).collect();
@@ -957,45 +795,18 @@ pub async fn desk(
             status: box_status(&members[first_label + i]),
         })
         .collect();
-    let projects: Vec<Option<Uuid>> = placed.iter().map(|p| p.project).collect();
-    let mut stacks: Vec<StackView> = piles
-        .values()
-        .filter(|st| pile_size.get(&st.id).copied().unwrap_or(0) >= 2)
-        .map(|st| StackView {
-            id: st.id.to_string(),
-            name: st.name.clone(),
-            x: st.x,
-            y: st.y,
-            count: pile_size[&st.id],
-            done: false,
-        })
-        .collect();
-    if done_count > 0 {
-        stacks.push(StackView {
-            id: DONE_PILE.to_string(),
-            name: Some("Done today".to_string()),
-            x: done_spot.0,
-            y: done_spot.1,
-            count: done_count,
-            done: true,
-        });
-    }
-    let view = DeskView {
+    Ok(DeskView {
         cards: placed.into_iter().map(|p| p.card).collect(),
         areas,
         labels,
-        stacks,
-        drawers: drawer_views,
+        done_pile: (done_count > 0).then_some(DonePileView {
+            x: done_spot.0,
+            y: done_spot.1,
+            count: done_count,
+        }),
+        archived,
         links,
-        axis: days
-            .into_iter()
-            .map(|(d, x)| AxisDay {
-                date: format_date(d),
-                x,
-            })
-            .collect(),
-    };
-    Ok((view, projects))
+    })
 }
 
 #[cfg(test)]

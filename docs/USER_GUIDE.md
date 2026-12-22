@@ -1,7 +1,7 @@
 # Using Shiftbook
 
 A tour of everything the alpha does, one area at a time. Words that have a special meaning in
-Shiftbook (entry, jot, pile, drawer, board…) are explained in `GLOSSARY.md`. Why each thing
+Shiftbook (entry, jot, box, board…) are explained in `GLOSSARY.md`. Why each thing
 works the way it does is in `DECISIONS.md`.
 
 - **Lock and protect:** a master password (and a recovery key) encrypts everything; Lock now,
@@ -22,14 +22,13 @@ works the way it does is in `DECISIONS.md`.
   you can move; full screen is a button on it); double-click empty paper to jot. Enter keeps
   the jot, and so does Esc when it has words in it (with Undo); Esc on an empty one closes it.
   Right-click anything for its paper menu: about a dozen rows, where a row with ▾ (Follow up,
-  Project, Time, File in a drawer, More…) opens its choices in place. The bottom bar has zoom,
-  Fit and **View** (Timeline, Show all link lines, Boards, Tidy into stacks, Clear old cards…).
+  Project, Time, More…) opens its choices in place. The bottom bar has zoom,
+  Fit and **View** (Show all link lines, Boards, Clear old cards…).
   The side panel is your day (below). **Project areas**
   (right-click empty paper) give cards dropped into them that project; **links** join cards
   that share a ticket, or two or more specific words no other card uses (everyday words such
   as "because" or "really" never count), and you can draw your own (a card's lines show while
-  you point at it; View → Show all link lines shows them all); **Timeline** lays the Desk out
-  by day and Back to my layout puts it back. The **toolbox** on the left has Move,
+  you point at it; View → Show all link lines shows them all). The **toolbox** on the left has Move,
   Select (drag around cards to move them together) and Box: draw a box (or Shift + drag on
   empty paper) and make it a project's area, a new project or just a label. **Shift + drag a
   card** to line it up: red lines show it matching other cards, a box's edges or middle, or the
@@ -39,11 +38,9 @@ works the way it does is in `DECISIONS.md`.
   **Pin** an entry, ticket or note (right-click → Pin to the bottom bar) to keep it in view as
   a chip on the bottom bar; right-click the chip to pick a day to chase it, and from that day
   it turns orange and shows in the bell. Tickets ticked done today gather in a **Done today** pile and leave the Desk at the end of
-  the day (find them on the Done tickets board or with Find). Drop a card on a card to make a
-  **pile** (click it to fan out); **Tidy into stacks** piles
-  loose cards by project. The **drawers** (one per project plus your folders) slide out when
-  you drag something: drop it on one to file it off the Desk; it stays in Find and on the
-  timesheet. **Boards** open a project, a meeting series, the Daily notes, a folder or the
+  the day (find them on the Done tickets board or with Find). Click the pile to fan
+  it out. To put a card away, drop it on the **Archive** button on the left (or right-click →
+  Archive); it stays in Find and on the timesheet, and Put back returns it. **Boards** open a project, a meeting series, the Daily notes or the
   **Archive** full screen, as a Notebook, a Board of its own or a List; links in notes show
   with Copy. See `CANVAS.md`.
 - **The side panel (your day):** the Desk's panel is where you log and look back. From the top:

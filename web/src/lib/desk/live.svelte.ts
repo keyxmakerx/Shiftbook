@@ -4,8 +4,6 @@ import { onMount, tick, untrack } from 'svelte';
 import { zoomAt } from '../canvasView';
 import { app } from '../store.svelte';
 import type { Desk } from './desk.svelte';
-import { tidy } from './piles';
-import { toggleTimeline } from './timeline';
 import { fit } from './view';
 
 /** Call it while the Desk is being set up. */
@@ -52,14 +50,14 @@ export function keepDeskLive(desk: Desk) {
     return () => window.removeEventListener('keydown', onKey, true);
   });
 
-  // Esc puts a fanned-out pile back.
+  // Esc puts the fanned-out pile back.
   $effect(() => {
     if (!desk.fanned) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || desk.linkFrom || desk.selected.size) return;
       if ((e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
       e.stopPropagation();
-      desk.fanned = null;
+      desk.fanned = false;
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -84,8 +82,8 @@ export function keepDeskLive(desk: Desk) {
     if (!desk.board) return;
     const el = desk.board;
     const onWheel = (e: WheelEvent) => {
-      // Lists over the paper (a drawer's contents, the cabinet, a slide-out) scroll themselves.
-      if ((e.target as HTMLElement).closest('textarea, input, .drawer-at, .rail, .under')) return;
+      // Lists over the paper (the Archive, a slide-out) scroll themselves.
+      if ((e.target as HTMLElement).closest('textarea, input, .archive-at, .rail, .under')) return;
       e.preventDefault();
       if (e.shiftKey) {
         desk.view = { ...desk.view, x: desk.view.x - (e.deltaX || e.deltaY), y: desk.view.y - (e.deltaX ? e.deltaY : 0) };
@@ -100,11 +98,10 @@ export function keepDeskLive(desk: Desk) {
     return () => el.removeEventListener('wheel', onWheel);
   });
 
-  // Find asks for Fit, Tidy or the timeline; do it once the cards are in.
+  // Find asks for Fit; do it once the cards are in.
   $effect(() => {
-    const ask = app.deskAsk;
-    if (!ask || !desk.loaded) return;
+    if (!app.deskAsk || !desk.loaded) return;
     app.deskAsk = null;
-    void tick().then(() => (ask === 'fit' ? fit(desk) : ask === 'tidy' ? tidy(desk) : toggleTimeline(desk)));
+    void tick().then(() => fit(desk));
   });
 }

@@ -947,13 +947,10 @@ export interface CanvasCard {
   z: number;
   /** The owner moved it; false means it was placed automatically this time. */
   placed: boolean;
-  /** Its spot when the Desk is laid out as a timeline. */
-  timelineX: number;
-  timelineY: number;
   /** The box it sits in ("project:<id>" or "label:<id>"), if any. */
   inBox: string | null;
-  /** The pile it's in, if any (it shows at the pile's spot). */
-  stack: string | null;
+  /** It's in the "Done today" pile (it shows at the pile's spot). */
+  donePile: boolean;
   entry: Entry | null;
   tray: { item: TrayItem; date: IsoDate } | null;
   note: Note | null;
@@ -985,35 +982,12 @@ export interface CanvasArea {
 /** How a box's cards stand. Mirrors `shiftbook_core::canvas::BoxStatus`. */
 export type BoxStatus = 'quiet' | 'today' | 'waiting';
 
-/** A pile of cards on the Desk. */
-export interface CanvasStack {
-  id: string;
-  /** Its name; null shows the count. */
-  name: string | null;
+/** The "Done today" pile Shiftbook keeps: tickets ticked done today. It can be moved (saved as
+ *  the `desk.done_pile` preference) and fanned out. */
+export interface DonePile {
   x: number;
   y: number;
   count: number;
-  /**
-   * The "Done today" pile Shiftbook keeps (id `done`): tickets ticked done today. It can be
-   * moved (saved as the `desk.done_pile` preference) and fanned out, not renamed or filed.
-   */
-  done: boolean;
-}
-
-/** A drawer in the cabinet: the Archive (key `archive`, always first), a project's
- *  (`project:<id>`) or a folder (`folder:<id>`). */
-export interface CanvasDrawer {
-  key: string;
-  name: string;
-  color: string | null;
-  /** Cards filed in it. */
-  count: number;
-}
-
-/** What Tidy into stacks did, for Undo. */
-export interface TidyResult {
-  stacks: string[];
-  before: { kind: CardKind; id: string; x: number; y: number }[];
 }
 
 /** A plain labelled box on the Desk: it only groups cards. */
@@ -1049,16 +1023,16 @@ export interface DeskData {
   cards: CanvasCard[];
   areas: CanvasArea[];
   labels: CanvasLabel[];
-  stacks: CanvasStack[];
-  drawers: CanvasDrawer[];
+  /** The "Done today" pile, when a ticket is in it. */
+  donePile: DonePile | null;
+  /** Cards and notes in the Archive. */
+  archived: number;
   links: CanvasLink[];
-  /** The timeline's days, oldest first, with where each column starts. */
-  axis: { date: IsoDate; x: number }[];
 }
 
 /**
  * A board you can step into (see crates/core/src/boards.rs): `desk`, `projects`,
- * `project:<id>`, `meetings`, `series:<id>`, `daily`, `folder:<id>` or `archive`.
+ * `project:<id>`, `meetings`, `series:<id>`, `daily` or `archive`.
  */
 export interface BoardChild {
   key: string;
@@ -1550,30 +1524,12 @@ export interface DataApi {
   canvasLabelSave(id: string | null, label: string, x: number, y: number, w: number, h: number, collapsed: boolean): Promise<string>;
   /** Take a labelled box off the Desk (its cards stay), or put it back. */
   canvasLabelRemove(id: string, removed: boolean): Promise<void>;
-  /** Drop a card on another (shown at `onto` x, y): they pile up, or it joins that pile. */
-  canvasStack(card: CardRef, onto: CardRef, ontoX: number, ontoY: number): Promise<string>;
-  canvasStackMove(id: string, x: number, y: number): Promise<void>;
-  /** Name a pile; blank shows its count. */
-  canvasStackRename(id: string, name: string): Promise<void>;
-  /** Take a pile apart. */
-  canvasStackDissolve(id: string): Promise<void>;
-  /** File a card in a drawer (off the Desk). */
-  canvasFile(card: CardRef, drawer: string): Promise<void>;
-  /** File several cards in one drawer at once, all or nothing (Tidy up puts them in the
-   *  Archive drawer, key `archive`). */
-  canvasFileMany(cards: CardRef[], drawer: string): Promise<void>;
-  /** File a whole pile; returns the cards filed. */
-  canvasFileStack(id: string, drawer: string): Promise<CardRef[]>;
-  /** Back on the Desk at x, y. */
-  canvasUnfile(card: CardRef, x: number, y: number): Promise<void>;
-  /** What's filed in a drawer, newest first. */
-  canvasDrawer(drawer: string): Promise<CanvasCard[]>;
-  /** Make a folder (`id` null) or rename one. */
-  canvasFolderSave(id: string | null, name: string): Promise<{ id: string; name: string }>;
-  /** Remove a folder (its cards show on the Desk while it's gone), or bring it back. */
-  canvasFolderRemove(id: string, removed: boolean): Promise<void>;
-  /** Tidy into stacks: pile loose cards by project. `width` as for `canvas()`. */
-  canvasTidy(today: IsoDate, width: number | null): Promise<TidyResult>;
+  /** Put cards away in the Archive, off the Desk, all or nothing. */
+  canvasArchive(cards: CardRef[]): Promise<void>;
+  /** Back on the Desk at `at`, or with null wherever the Desk places it by itself. */
+  canvasUnarchive(card: CardRef, at: { x: number; y: number } | null): Promise<void>;
+  /** What's in the Archive, newest first. */
+  canvasArchived(): Promise<CanvasCard[]>;
   /** One board's full screen (see `BoardData`). Tauri: `board`. */
   board(today: IsoDate, key: string): Promise<BoardData>;
   /** Put a card where it was dropped on a board's own canvas. Tauri: `board_move`. */

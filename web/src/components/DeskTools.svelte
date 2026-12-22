@@ -2,7 +2,6 @@
   // Zoom and Fit, and one View menu for the rest (the daily-use review, 10 Nov).
   import type { Desk } from '../lib/desk/desk.svelte';
   import { viewMenu } from '../lib/desk/menus';
-  import { toggleTimeline } from '../lib/desk/timeline';
   import { fit, zoomBy } from '../lib/desk/view';
   import Icon from './Icon.svelte';
 
@@ -15,11 +14,6 @@
   <button type="button" aria-label="Zoom in" onclick={() => zoomBy(desk, 1.2)}><Icon name="plus" size={14} /></button>
   <button type="button" class="wide" title="Zoom to show the cards, down to 80% so they stay readable" onclick={() => fit(desk)}>Fit</button>
   <span class="sep"></span>
-  {#if desk.mode === 'timeline'}
-    <button type="button" class="wide" aria-pressed="true" onclick={() => void toggleTimeline(desk)}>
-      <Icon name="calendar" size={14} />Back to my layout
-    </button>
-  {/if}
   <button type="button" class="wide" aria-haspopup="menu" onclick={(e) => viewMenu(desk, e)}>View<Icon name="down" size={13} /></button>
 </div>
 
@@ -28,11 +22,6 @@
     width: 1px;
     margin: 4px 3px;
     background: var(--rule);
-  }
-
-  .tools button[aria-pressed='true'] {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    color: var(--accent);
   }
 
   .tools .wide {

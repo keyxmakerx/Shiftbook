@@ -16,7 +16,7 @@ Svelte; runs on Windows, macOS and Linux. No server, no network access, data sta
 ## What it does
 Log rough hours against what you worked on (paste a ticket, press 15m/30m/1h), keep tickets
 open until they're done, write notes and meeting notes, and lay it all out on a **Desk** of
-paper cards you can pile, file and pin. **Where was I?** helps you pick up after a break, the
+paper cards you can arrange, group and pin. **Where was I?** helps you pick up after a break, the
 **bell** reminds you of meetings and things you brought up, and the **Timesheet** view gives a
 ready-to-copy "what to enter" sheet for the week. Everything is encrypted with your master
 password and never leaves your computer.

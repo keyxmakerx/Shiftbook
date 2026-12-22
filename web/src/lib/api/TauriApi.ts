@@ -62,7 +62,6 @@ import type {
   PinOutcome,
   CardKind,
   CanvasCard,
-  TidyResult,
   Note,
   CheckLine,
   MopFile,
@@ -454,41 +453,14 @@ export class TauriApi implements DataApi {
   canvasLabelRemove(id: string, removed: boolean): Promise<void> {
     return call('canvas_label_remove', { id, removed });
   }
-  canvasStack(card: CardRef, onto: CardRef, ontoX: number, ontoY: number): Promise<string> {
-    return call('canvas_stack', { kind: card.kind, id: card.id, ontoKind: onto.kind, ontoId: onto.id, ontoX, ontoY });
+  canvasArchive(cards: CardRef[]): Promise<void> {
+    return call('canvas_archive', { cards });
   }
-  canvasStackMove(id: string, x: number, y: number): Promise<void> {
-    return call('canvas_stack_move', { id, x, y });
+  canvasUnarchive(card: CardRef, at: { x: number; y: number } | null): Promise<void> {
+    return call('canvas_unarchive', { kind: card.kind, id: card.id, x: at?.x ?? null, y: at?.y ?? null });
   }
-  canvasStackRename(id: string, name: string): Promise<void> {
-    return call('canvas_stack_rename', { id, name });
-  }
-  canvasStackDissolve(id: string): Promise<void> {
-    return call('canvas_stack_dissolve', { id });
-  }
-  canvasFile(card: CardRef, drawer: string): Promise<void> {
-    return call('canvas_file', { kind: card.kind, id: card.id, drawer });
-  }
-  canvasFileMany(cards: CardRef[], drawer: string): Promise<void> {
-    return call('canvas_file_many', { cards, drawer });
-  }
-  canvasFileStack(id: string, drawer: string): Promise<CardRef[]> {
-    return call('canvas_file_stack', { id, drawer });
-  }
-  canvasUnfile(card: CardRef, x: number, y: number): Promise<void> {
-    return call('canvas_unfile', { kind: card.kind, id: card.id, x, y });
-  }
-  canvasDrawer(drawer: string): Promise<CanvasCard[]> {
-    return call('canvas_drawer', { drawer });
-  }
-  canvasFolderSave(id: string | null, name: string): Promise<{ id: string; name: string }> {
-    return call('canvas_folder_save', { id, name });
-  }
-  canvasFolderRemove(id: string, removed: boolean): Promise<void> {
-    return call('canvas_folder_remove', { id, removed });
-  }
-  canvasTidy(today: IsoDate, width: number | null): Promise<TidyResult> {
-    return call('canvas_tidy', { today, width });
+  canvasArchived(): Promise<CanvasCard[]> {
+    return call('canvas_archived');
   }
   board(today: IsoDate, key: string): Promise<BoardData> {
     return call('board', { today, key });

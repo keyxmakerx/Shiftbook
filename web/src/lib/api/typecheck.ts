@@ -14,10 +14,9 @@ import type { BoardView as GenBoardData } from './generated/BoardView';
 import type { BoxStatus as GenBoxStatus } from './generated/BoxStatus';
 import type { AreaView as GenCanvasArea } from './generated/AreaView';
 import type { CardView as GenCanvasCard } from './generated/CardView';
-import type { DrawerView as GenCanvasDrawer } from './generated/DrawerView';
 import type { LabelView as GenCanvasLabel } from './generated/LabelView';
 import type { DeskLinkView as GenCanvasLink } from './generated/DeskLinkView';
-import type { StackView as GenCanvasStack } from './generated/StackView';
+import type { DonePileView as GenDonePile } from './generated/DonePileView';
 import type { Capture as GenCapture } from './generated/Capture';
 import type { CaptureLinesView as GenCaptureLines } from './generated/CaptureLinesView';
 import type { CardKind as GenCardKind } from './generated/CardKind';
@@ -95,7 +94,6 @@ import type { Theme as GenTheme } from './generated/Theme';
 import type { TickView as GenTick } from './generated/TickView';
 import type { TicketView as GenTicket } from './generated/TicketView';
 import type { LinkView as GenTicketLink } from './generated/LinkView';
-import type { TidyView as GenTidyResult } from './generated/TidyView';
 import type { TimerOffer as GenTimerOffer } from './generated/TimerOffer';
 import type { CodeView as GenTimesheetCode } from './generated/CodeView';
 import type { TrayDayView as GenTrayDay } from './generated/TrayDayView';
@@ -125,10 +123,9 @@ export type Checks = [
   Assert<Same<Ui.BoxStatus, GenBoxStatus>>,
   Assert<Same<Ui.CanvasArea, GenCanvasArea>>,
   Assert<Same<Ui.CanvasCard, GenCanvasCard>>,
-  Assert<Same<Ui.CanvasDrawer, GenCanvasDrawer>>,
   Assert<Same<Ui.CanvasLabel, GenCanvasLabel>>,
   Assert<Same<Ui.CanvasLink, GenCanvasLink>>,
-  Assert<Same<Ui.CanvasStack, GenCanvasStack>>,
+  Assert<Same<Ui.DonePile, GenDonePile>>,
   Assert<Same<Ui.Capture, GenCapture>>,
   Assert<Same<Ui.CaptureLines, GenCaptureLines>>,
   Assert<Same<Ui.CardKind, GenCardKind>>,
@@ -206,7 +203,6 @@ export type Checks = [
   Assert<Same<Ui.Tick, GenTick>>,
   Assert<Same<Ui.Ticket, GenTicket>>,
   Assert<Same<Ui.TicketLink, GenTicketLink>>,
-  Assert<Same<Ui.TidyResult, GenTidyResult>>,
   Assert<Same<Ui.TimerOffer, GenTimerOffer>>,
   Assert<Same<Ui.TimesheetCode, GenTimesheetCode>>,
   Assert<Same<Ui.TrayDay, GenTrayDay>>,

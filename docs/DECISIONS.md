@@ -2,8 +2,8 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
-## Round 24 — 22 Dec 2026 (the timer and the Planner go)
-Two of the cuts from the feature audit (round 23), agreed the same way:
+## Round 24 — 22 Dec 2026 (the timer, the Planner and the Desk's extra ways to sort go)
+The cuts from the feature audit (round 23), agreed the same way:
 - **The timer is gone** (changes rounds 7 and 15), and so are its tick on the helpers screen, its
   setting, and on the phone its notification, pull-down tile and icon shortcut. Logging and the +15m
   buttons do its job, and the owner had said they wouldn't use it.
@@ -13,6 +13,16 @@ Two of the cuts from the feature audit (round 23), agreed the same way:
   app.
 - **The Planner is dropped from the plans.** It was never built; the ribbon, Repeating and Follow
   up cover most of it.
+- **The Desk's Timeline is gone** (changes round 4). The Timesheet and the ribbon show work by day.
+- **Hand-made piles and Tidy into stacks are gone** (change round 8). A card dropped on another
+  just lands there. Boxes group cards. The **Done today** pile stays, with fanning out.
+- **Project drawers and folders are gone** (change rounds 8 and 12), and so are folder boards. The
+  **Archive** stays, now a button of its own under the toolbox: drop a card on it, or click it to
+  see inside. Undo after archiving puts done tickets back in the Done today pile.
+- **Nothing in them is deleted.** On the first start after the update, a pile comes apart where it
+  was; entries and done tickets from drawers go to the Archive; open tickets, notes and Inbox
+  scraps go back on the Desk. Pile and folder names are no longer shown. The same happens when an
+  older backup or sync file is brought in (migration `0027_piles_and_drawers_go.sql`).
 
 ## Round 23 — 21 Dec 2026 (fewer places: the feature audit)
 A feature audit listed what to keep, merge and cut. The owner's answer in chat was "let's build
@@ -38,9 +48,7 @@ what you think is best", so these skipped the sign-off sheet. Built first:
   wrap-up waits under Log work.
 
 Still to build from the audit: Follow up and Snooze as one, Inbox scraps as jots, one project
-page, and the cuts (hand-made piles, drawers except the Archive, a project's Board layout, the
-Timeline; the timer and the Planner went in round 24). Whatever is in a pile or drawer goes back to the Desk or to the
-Archive, never away.
+page, and cutting a project's Board layout. The other cuts were made in round 24.
 
 ## Backups and restore — 21 Dec 2026 (from the data safety audit)
 How the audit's backup part was built. Choices made while building:

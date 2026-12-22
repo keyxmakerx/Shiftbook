@@ -2,36 +2,33 @@
   // The Desk: the Canvas where the day happens (round 9). Your entries, Done tickets, notes
   // and Inbox scraps as cards you arrange; only where they sit is new. The
   // panel beside them, where the day is logged, is DeskPanel.
-  // Step 2 adds project areas (drop a card in to give it the project), links between cards
-  // (automatic and drawn) and the timeline. Step 3 (round 12) adds the toolbox: the hand
-  // pans, Select rubber-bands cards that then move together, Box (or Shift + drag on empty paper)
-  // draws a box that becomes a project's area or a plain labelled box; boxes fold up to a
-  // coloured count. Step 4 adds piles (drop a card on a card; click to fan out) and the
-  // cabinet of drawers (drag a card or pile onto one to file it off the Desk), plus Tidy into
-  // stacks. The full plan is docs/CANVAS.md.
+  // Step 2 adds project areas (drop a card in to give it the project) and links between cards
+  // (automatic and drawn). Step 3 (round 12) adds the toolbox: the hand pans, Select rubber-bands
+  // cards that then move together, Box (or Shift + drag on empty paper) draws a box that becomes
+  // a project's area or a plain labelled box; boxes fold up to a coloured count. Tickets ticked
+  // done gather in the Done today pile, and the Archive takes what you put away. The full plan
+  // is docs/CANVAS.md.
   //
   // This file puts the pieces on the board. What the Desk knows is lib/desk/desk.svelte.ts, and
   // what each part does is in the module named after it in lib/desk/.
-  import { drawerAt, rectFrom } from '../lib/canvasView';
+  import { onArchive, rectFrom } from '../lib/canvasView';
   import { areaMove, areaResize, boxForNewProject, boxForProject, boxMenu, boxWithLabel, renameBox, toggleBox } from '../lib/desk/boxes';
   import { cardDragging, lineUpCard, move } from '../lib/desk/cards';
   import { Desk, rememberDesk } from '../lib/desk/desk.svelte';
-  import { addFolder, removeFolder, renameFolder } from '../lib/desk/drawers';
   import { pastedTime, pasteOnDesk, startJot } from '../lib/desk/jots';
   import { pickLinkEnd, pointAt, startAddTicket } from '../lib/desk/links';
   import { keepDeskLive } from '../lib/desk/live.svelte';
   import { cardExtra, emptyMenu } from '../lib/desk/menus';
-  import { pileMenu, pileMove, renamePile } from '../lib/desk/piles';
+  import { pileMenu, pileMove } from '../lib/desk/donePile';
   import { keyOf, titleOf } from '../lib/desk/refs';
   import { middle, panStart } from '../lib/desk/view';
   import { deskPanel } from '../lib/deskPanel.svelte';
-  import { dayMonth, weekdayShort } from '../lib/format';
   import { app } from '../lib/store.svelte';
+  import ArchiveBox from '../components/ArchiveBox.svelte';
+  import ArchivePanel from '../components/ArchivePanel.svelte';
   import BoxPrompt from '../components/BoxPrompt.svelte';
-  import Cabinet from '../components/Cabinet.svelte';
   import CanvasAreaBox from '../components/CanvasArea.svelte';
   import CanvasCard from '../components/CanvasCard.svelte';
-  import CanvasPile from '../components/CanvasPile.svelte';
   import DeskFan from '../components/DeskFan.svelte';
   import DeskGuides from '../components/DeskGuides.svelte';
   import DeskJot from '../components/DeskJot.svelte';
@@ -41,7 +38,7 @@
   import DeskTidy from '../components/DeskTidy.svelte';
   import DeskToolbox from '../components/DeskToolbox.svelte';
   import DeskTools from '../components/DeskTools.svelte';
-  import DrawerPanel from '../components/DrawerPanel.svelte';
+  import DonePile from '../components/DonePile.svelte';
   import PastePrompt from '../components/PastePrompt.svelte';
 
   const desk = new Desk();
@@ -62,7 +59,7 @@
   <div
     class="board"
     class:panning={desk.panning}
-    class:drawing={desk.mode === 'free' && desk.tool !== 'hand'}
+    class:drawing={desk.tool !== 'hand'}
     bind:this={desk.board}
     onpointerdown={(e) => panStart(desk, e)}
     onpointermove={(e) => {
@@ -92,50 +89,38 @@
       onfocusin={(e) => pointAt(desk, e)}
       onfocusout={() => (desk.pointed = null)}
       class:moving={!!desk.areaDrag} style:transform="translate({desk.view.x}px, {desk.view.y}px) scale({desk.view.zoom})">
-      {#if desk.mode === 'free'}
-        {#each desk.boxes as b, i (b.key)}
-          <CanvasAreaBox
-            box={desk.areaDrag?.index === i ? { ...b, x: b.x + desk.areaDrag.dx, y: b.y + desk.areaDrag.dy } : b}
-            zoom={desk.view.zoom}
-            onmove={(dx, dy, done) => areaMove(desk, i, dx, dy, done)}
-            onresize={(w, h) => void areaResize(desk, i, w, h)}
-            ontoggle={() => void toggleBox(desk, b)}
-            onrename={(label) => void renameBox(desk, b, label)}
-            bind:renaming={() => desk.renaming === b.key, (v) => (desk.renaming = v ? b.key : null)}
-            menu={() => boxMenu(desk, b)}
-          />
-        {/each}
-      {:else}
-        {#each desk.axis as day (day.date)}
-          <span class="day" style:left="{day.x}px">{weekdayShort(day.date)} {dayMonth(day.date)}</span>
-        {/each}
-      {/if}
+      {#each desk.boxes as b, i (b.key)}
+        <CanvasAreaBox
+          box={desk.areaDrag?.index === i ? { ...b, x: b.x + desk.areaDrag.dx, y: b.y + desk.areaDrag.dy } : b}
+          zoom={desk.view.zoom}
+          onmove={(dx, dy, done) => areaMove(desk, i, dx, dy, done)}
+          onresize={(w, h) => void areaResize(desk, i, w, h)}
+          ontoggle={() => void toggleBox(desk, b)}
+          onrename={(label) => void renameBox(desk, b, label)}
+          bind:renaming={() => desk.renaming === b.key, (v) => (desk.renaming = v ? b.key : null)}
+          menu={() => boxMenu(desk, b)}
+        />
+      {/each}
       <DeskLinks {desk} />
       <DeskFan {desk} />
-      {#each desk.piles as st (st.id)}
-        {@const top = desk.pileMembers(st.id).at(-1)}
-        {#if top}
-          <CanvasPile
-            pile={desk.pileAt(st)}
-            {top}
-            zoom={desk.view.zoom}
-            fanned={desk.fanned === st.id}
-            dropping={desk.hoverCard === `pile:${st.id}`}
-            onmove={(x, y, at) => void pileMove(desk, st, x, y, at)}
-            ondrag={(at) => {
-              desk.dragging = true;
-              desk.hoverDrawer = drawerAt(at.cx, at.cy);
-            }}
-            ontoggle={() => (desk.fanned = desk.fanned === st.id ? null : st.id)}
-            onrename={(name) => void renamePile(desk, st, name)}
-            bind:renaming={() => desk.renamingPile === st.id, (v) => (desk.renamingPile = v && !st.done ? st.id : null)}
-            menu={() => pileMenu(desk, st)}
-          />
-        {/if}
-      {/each}
+      {#if desk.pile && desk.pileCards.length}
+        <DonePile
+          pile={desk.pile}
+          top={desk.pileCards.at(-1)!}
+          zoom={desk.view.zoom}
+          fanned={desk.fanned}
+          onmove={(x, y, at) => void pileMove(desk, x, y, at)}
+          ondrag={(at) => {
+            desk.dragging = true;
+            desk.overArchive = onArchive(at.cx, at.cy);
+          }}
+          ontoggle={() => (desk.fanned = !desk.fanned)}
+          menu={() => pileMenu(desk)}
+        />
+      {/if}
       {#each desk.shown as card (card.kind + card.id)}
         {@const p = desk.pos(card)}
-        {@const fi = desk.fan && card.stack === desk.fan.st.id ? desk.fan.members.indexOf(card) : -1}
+        {@const fi = desk.fan && card.donePile ? desk.fan.members.indexOf(card) : -1}
         <CanvasCard
           {card}
           x={p.x}
@@ -143,11 +128,9 @@
           z={fi >= 0 ? 50001 + fi : undefined}
           enter={fi >= 0 && desk.fan ? { dx: desk.fan.at.x - p.x, dy: desk.fan.at.y - p.y, i: fi } : undefined}
           zoom={desk.view.zoom}
-          locked={desk.mode === 'timeline'}
           linking={!!desk.linkFrom}
           selected={desk.selected.has(keyOf(card))}
           faded={app.justToday && !card.justToday}
-          dropping={desk.hoverCard === keyOf(card)}
           extra={cardExtra(desk, card)}
           ondrag={(dx, dy, at) => cardDragging(desk, card, dx, dy, at)}
           onheight={(h) => {
@@ -193,36 +176,27 @@
       />
     {/if}
 
-    {#if desk.mode === 'free'}
-      <div class="rail">
-        <DeskToolbox {desk} />
-        <Cabinet
-          drawers={desk.drawers}
-          hover={desk.hoverDrawer}
-          bind:open={desk.cabinet}
-          peek={desk.dragging}
-          opened={desk.openDrawer}
-          onopen={(k) => (desk.openDrawer = desk.openDrawer === k ? null : k)}
-          onaddfolder={(n) => void addFolder(desk, n)}
+    <div class="rail">
+      <DeskToolbox {desk} />
+      <ArchiveBox
+        count={desk.archived}
+        hover={desk.overArchive}
+        open={desk.archiveOpen}
+        dragging={desk.dragging}
+        ontoggle={() => (desk.archiveOpen = !desk.archiveOpen)}
+      />
+    </div>
+    {#if desk.archiveOpen}
+      <div class="archive-at">
+        <ArchivePanel
+          count={desk.archived}
+          putBack={() => middle(desk)}
+          onclose={() => (desk.archiveOpen = false)}
+          onchanged={() => void desk.load()}
+          dropping={desk.overArchive}
+          bind:shift={desk.archiveShift}
         />
       </div>
-      {#if desk.openDrawer}
-        {@const d = desk.drawers.find((x) => x.key === desk.openDrawer)}
-        {#if d}
-          <div class="drawer-at">
-            <DrawerPanel
-              drawer={d}
-              putBack={() => middle(desk)}
-              onclose={() => (desk.openDrawer = null)}
-              onchanged={() => void desk.load()}
-              onrename={(name) => void renameFolder(desk, d.key, name)}
-              onremove={() => void removeFolder(desk, d.key)}
-              dropping={desk.hoverDrawer === d.key}
-              bind:shift={desk.drawerShift}
-            />
-          </div>
-        {/if}
-      {/if}
     {/if}
     <DeskSelection {desk} />
 
@@ -243,8 +217,6 @@
           Click the card to link with “{titleOf(desk.linkFrom)}” · Esc to cancel
         {/if}
       </p>
-    {:else if desk.mode === 'timeline'}
-      <p class="banner" role="status">The timeline: your layout is kept. Back to my layout puts every card where it was.</p>
     {/if}
     <p class="hint">Drag cards · Shift + drag a card to line it up · Shift + drag paper to draw a box · double-click to jot · scroll to zoom · Shift + scroll to pan</p>
   </div>
@@ -253,7 +225,7 @@
 </div>
 
 <style>
-  /* Nothing on the Desk gets its text selected while a card or pile is dragged. */
+  /* Nothing on the Desk gets its text selected while a card or the pile is dragged. */
   .desk.dragging {
     user-select: none;
   }
@@ -328,9 +300,9 @@
     pointer-events: auto;
   }
 
-  .drawer-at {
+  .archive-at {
     position: absolute;
-    left: 194px;
+    left: 140px;
     top: 12px;
     bottom: 56px;
     z-index: 6;
@@ -340,7 +312,7 @@
     pointer-events: none;
   }
 
-  .drawer-at > :global(*) {
+  .archive-at > :global(*) {
     pointer-events: auto;
   }
 
@@ -357,18 +329,6 @@
   .world.moving :global(.card),
   .world.moving :global(.area) {
     transition: none;
-  }
-
-  .day {
-    position: absolute;
-    top: 40px;
-    width: 220px;
-    font: 700 11px var(--ui);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--mut);
-    border-bottom: 2px solid color-mix(in srgb, var(--ink) 15%, transparent);
-    padding-bottom: 4px;
   }
 
   .banner {

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-canvas-archived"
+description = "Enables the canvas_archived command without any pre-configured scope."
+commands.allow = ["canvas_archived"]
+
+[[permission]]
+identifier = "deny-canvas-archived"
+description = "Denies the canvas_archived command without any pre-configured scope."
+commands.deny = ["canvas_archived"]

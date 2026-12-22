@@ -139,6 +139,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "find an entry's tickets by index",
         include_str!("../migrations/0026_ticket_entry_index.sql"),
     ),
+    (
+        27,
+        "hand-made piles and drawers go",
+        include_str!("../migrations/0027_piles_and_drawers_go.sql"),
+    ),
 ];
 
 fn migrator() -> Migrator {

@@ -399,6 +399,7 @@ pub async fn merge_backup(
     }
 
     touched.put_in_step(&mut tx).await?;
+    crate::archive::put_back_old_layout(&mut tx).await?;
 
     if apply {
         tx.commit().await?;

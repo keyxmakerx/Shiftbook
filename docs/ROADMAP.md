@@ -36,7 +36,8 @@ the README for what it does.
 
 ### Known gaps in alpha
 - **Canvas:** steps 1 to 4 of 5 are built
-  (it is the Desk: piles, drawers and full-screen boards with the Archive too), plus boxes, the
+  (it is the Desk: the Done today pile and full-screen boards with the Archive too; hand-made
+  piles, drawers and the timeline went in round 24), plus boxes, the
   toolbox and folding from round 12; the meeting canvas and pictures in notes are next (see
   `docs/CANVAS.md`).
 - **Wiki (round 18):** spaces, pages under pages, `[[links]]` with Linked from and On tickets,

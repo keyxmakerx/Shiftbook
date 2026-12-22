@@ -1,7 +1,7 @@
 <script lang="ts">
   // "Clear old cards": archive many at once.
   import type { Desk } from '../lib/desk/desk.svelte';
-  import { putAway } from '../lib/desk/drawers';
+  import { putAway } from '../lib/desk/archive';
 
   let { desk }: { desk: Desk } = $props();
 </script>
@@ -20,7 +20,7 @@
     }}
   >
     <h3>Clear old cards</h3>
-    <p class="sub">Archive entry cards and done tickets, off the Desk. Their hours and tickets are kept, in the Archive drawer.</p>
+    <p class="sub">Archive entry cards and done tickets, off the Desk. Their hours and tickets are kept, in the Archive.</p>
     <label class="opt" class:on={desk.tidyChoice === 'today'}>
       <input type="radio" name="tidy" value="today" bind:group={desk.tidyChoice} />
       <span>Everything from before today<small>{desk.beforeToday.length} {desk.beforeToday.length === 1 ? 'card' : 'cards'}</small></span>

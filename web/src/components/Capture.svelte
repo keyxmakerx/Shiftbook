@@ -104,9 +104,9 @@
 
   let series = $state<MeetingSeries[]>([]);
 
-  function onDesk(ask: 'fit' | 'tidy' | 'timeline') {
+  function fitDesk() {
     setView('desk');
-    app.deskAsk = ask;
+    app.deskAsk = 'fit';
   }
 
   function settings(id: SettingsSection) {
@@ -154,9 +154,7 @@
     { label: 'Wrap up the day', group: 'Do', words: 'end of day wrap-up', run: wrapUp },
     { label: 'Back up now', group: 'Do', words: 'backup save', run: backupNow },
     { label: 'Copy for stand-up', group: 'Do', words: 'yesterday standup clipboard', run: copyStandup },
-    { label: 'Fit the Desk', group: 'Do', desk: true, words: 'fit everything zoom', run: () => onDesk('fit') },
-    { label: 'Tidy into stacks', group: 'Do', desk: true, words: 'tidy the desk pile loose cards by project', run: () => onDesk('tidy') },
-    { label: 'Timeline', group: 'Do', desk: true, words: 'desk lay out', run: () => onDesk('timeline') },
+    { label: 'Fit the Desk', group: 'Do', desk: true, words: 'fit everything zoom', run: fitDesk },
     {
       label: app.justToday ? 'Show every card again' : 'Just today on the Desk',
       group: 'Do',

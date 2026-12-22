@@ -415,63 +415,6 @@ pub const MIN_SHARED_WORDS: usize = 2;
 /// Most shared words a line names when asked why it is there.
 const SHOWN_SHARED_WORDS: usize = 3;
 
-// ---------- timeline (step 2) ----------
-
-/// A card's top-left corner, in canvas units.
-pub type Spot = (i32, i32);
-
-/// Room above the first row of cards for the date labels.
-pub const TIMELINE_LABEL: i32 = 44;
-
-/// Most cards stacked in one timeline column; a busier day wraps into more columns.
-pub const TIMELINE_ROWS: usize = 5;
-
-/// The timeline: days oldest on the left, each day's cards stacked in the order given, wrapping
-/// into another column every [`TIMELINE_ROWS`] cards. Returns each card's spot and where each
-/// day starts.
-pub fn timeline(dates: &[Date]) -> (Vec<Spot>, Vec<(Date, i32)>) {
-    let mut days: Vec<Date> = dates.to_vec();
-    days.sort();
-    days.dedup();
-    let per_day: Vec<usize> = days
-        .iter()
-        .map(|d| dates.iter().filter(|x| *x == d).count())
-        .collect();
-    let col_x = |col: usize| {
-        ORIGIN.0
-            + i32::try_from(col)
-                .unwrap_or(i32::MAX / 2)
-                .saturating_mul(CARD_W + 2 * GAP)
-    };
-    // The first column of each day.
-    let mut first = Vec::with_capacity(days.len());
-    let mut col = 0usize;
-    for n in &per_day {
-        first.push(col);
-        col += n.div_ceil(TIMELINE_ROWS).max(1);
-    }
-    let axis = days
-        .iter()
-        .zip(&first)
-        .map(|(d, c)| (*d, col_x(*c)))
-        .collect();
-    let mut used = vec![0usize; days.len()];
-    let spots = dates
-        .iter()
-        .map(|d| {
-            let day = days.binary_search(d).unwrap_or(0);
-            let n = used[day];
-            used[day] += 1;
-            let row = i32::try_from(n % TIMELINE_ROWS).unwrap_or(0);
-            (
-                col_x(first[day] + n / TIMELINE_ROWS),
-                ORIGIN.1 + TIMELINE_LABEL + row * (CARD_H + GAP),
-            )
-        })
-        .collect();
-    (spots, axis)
-}
-
 /// Longest name on a plain labelled box.
 pub const MAX_LABEL_CHARS: usize = 60;
 
@@ -522,91 +465,9 @@ pub fn stays_in_just_today(state: MemberState, pinned: bool) -> bool {
     state.today || state.open || state.brought_up || pinned
 }
 
-/// Longest name on a pile or a folder.
-pub const MAX_PILE_NAME_CHARS: usize = 60;
-
-/// Clean a pile's name: blank means none (the pile shows its count), else trimmed and short.
-pub fn clean_pile_name(name: &str) -> Result<Option<String>, CoreError> {
-    let t = name.trim();
-    if t.is_empty() {
-        return Ok(None);
-    }
-    crate::validate::validate_required("The pile name", t, MAX_PILE_NAME_CHARS).map(Some)
-}
-
-/// Clean a folder's name: trimmed, required, short.
-pub fn clean_folder_name(name: &str) -> Result<String, CoreError> {
-    crate::validate::validate_required("The folder name", name, MAX_PILE_NAME_CHARS)
-}
-
-/// A drawer in the cabinet (round 8): one per project, plus folders the owner makes, plus the
-/// Archive (round 15), always there, where cards that are put away go.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-pub enum Drawer {
-    /// A project's drawer.
-    Project(Uuid),
-    /// A folder the owner made.
-    Folder(Uuid),
-    /// The Archive: put away, off the Desk, with everything kept.
-    Archive,
-}
-
-impl Drawer {
-    /// The stored form: `project:<id>`, `folder:<id>` or `archive`.
-    pub fn key(self) -> String {
-        match self {
-            Drawer::Project(id) => format!("project:{id}"),
-            Drawer::Folder(id) => format!("folder:{id}"),
-            Drawer::Archive => "archive".into(),
-        }
-    }
-
-    /// Read the stored form.
-    pub fn parse(text: &str) -> Option<Self> {
-        if text.trim() == "archive" {
-            return Some(Drawer::Archive);
-        }
-        let (kind, id) = text.trim().split_once(':')?;
-        let id = Uuid::parse_str(id).ok()?;
-        match kind {
-            "project" => Some(Drawer::Project(id)),
-            "folder" => Some(Drawer::Folder(id)),
-            _ => None,
-        }
-    }
-}
-
-/// The card a dragged card was dropped on: the topmost (last) of `spots` whose card holds
-/// the dropped card's centre, leaving out `skip` (the dragged card itself).
-pub fn card_under(spots: &[Spot], at: Spot, skip: Option<usize>) -> Option<usize> {
-    let (cx, cy) = (at.0 + CARD_W / 2, at.1 + CARD_H / 2);
-    spots
-        .iter()
-        .enumerate()
-        .rev()
-        .filter(|(i, _)| Some(*i) != skip)
-        .find(|(_, s)| cx >= s.0 && cx < s.0 + CARD_W && cy >= s.1 && cy < s.1 + CARD_H)
-        .map(|(i, _)| i)
-}
-
-/// "Tidy into stacks": loose cards grouped by project, a pile for each project with two or
-/// more of them, in the order their first card comes. Cards without a project stay loose.
-pub fn tidy_groups<K: PartialEq>(projects: &[Option<K>]) -> Vec<Vec<usize>> {
-    let mut groups: Vec<(&K, Vec<usize>)> = Vec::new();
-    for (i, p) in projects.iter().enumerate() {
-        let Some(p) = p else { continue };
-        match groups.iter_mut().find(|(k, _)| *k == p) {
-            Some((_, members)) => members.push(i),
-            None => groups.push((p, vec![i])),
-        }
-    }
-    groups
-        .into_iter()
-        .map(|(_, m)| m)
-        .filter(|m| m.len() >= 2)
-        .collect()
-}
+/// How the Archive (round 15) is written on a card's saved spot: the card is put away, off the
+/// Desk, with everything it holds kept.
+pub const ARCHIVE: &str = "archive";
 
 #[cfg(test)]
 mod tests {
@@ -682,17 +543,6 @@ mod tests {
         assert!(
             moved_card_stays(old, today, 7, false, true),
             "kept until put away"
-        );
-    }
-
-    #[test]
-    fn the_archive_is_a_drawer() {
-        assert_eq!(Drawer::Archive.key(), "archive");
-        assert_eq!(Drawer::parse(" archive "), Some(Drawer::Archive));
-        let id = Uuid::now_v7();
-        assert_eq!(
-            Drawer::parse(&Drawer::Folder(id).key()),
-            Some(Drawer::Folder(id))
         );
     }
 
@@ -969,43 +819,6 @@ mod tests {
     }
 
     #[test]
-    fn timeline_has_a_column_per_day_oldest_first() {
-        let d1 = date!(2026 - 10 - 13);
-        let d2 = date!(2026 - 10 - 15);
-        let (spots, axis) = timeline(&[d2, d1, d2]);
-        assert_eq!(axis.iter().map(|a| a.0).collect::<Vec<_>>(), [d1, d2]);
-        assert_eq!(
-            spots[1].0, axis[0].1,
-            "the older card is in the first column"
-        );
-        assert_eq!(spots[0].0, spots[2].0);
-        assert!(spots[2].1 > spots[0].1, "same-day cards stack downwards");
-        assert_eq!(spots[0].1, ORIGIN.1 + TIMELINE_LABEL);
-    }
-
-    #[test]
-    fn a_busy_day_wraps_into_more_columns() {
-        let d1 = date!(2026 - 10 - 13);
-        let d2 = date!(2026 - 10 - 14);
-        let mut dates = vec![d1; TIMELINE_ROWS + 2];
-        dates.push(d2);
-        let (spots, axis) = timeline(&dates);
-        let step = CARD_W + 2 * GAP;
-        assert_eq!(
-            spots[TIMELINE_ROWS].0,
-            spots[0].0 + step,
-            "the sixth card starts a second column"
-        );
-        assert_eq!(spots[TIMELINE_ROWS].1, spots[0].1, "at the top");
-        assert_eq!(
-            axis[1].1,
-            axis[0].1 + 2 * step,
-            "the next day starts after both columns"
-        );
-        assert_eq!(spots[TIMELINE_ROWS + 2].0, axis[1].1);
-    }
-
-    #[test]
     fn boxes_show_whether_anything_is_waiting() {
         let quiet = MemberState::default();
         let today = MemberState {
@@ -1035,54 +848,6 @@ mod tests {
         );
         assert!(clean_label("   ").is_err());
         assert!(clean_label(&"x".repeat(MAX_LABEL_CHARS + 1)).is_err());
-    }
-
-    #[test]
-    fn piles_and_folders_have_short_names() {
-        assert_eq!(clean_pile_name("   "), Ok(None));
-        assert_eq!(clean_pile_name(" Printers "), Ok(Some("Printers".into())));
-        assert!(clean_pile_name(&"x".repeat(MAX_PILE_NAME_CHARS + 1)).is_err());
-        assert_eq!(clean_folder_name(" Reference "), Ok("Reference".into()));
-        assert!(clean_folder_name(" ").is_err());
-    }
-
-    #[test]
-    fn drawers_round_trip() {
-        let id = Uuid::now_v7();
-        assert_eq!(
-            Drawer::parse(&Drawer::Project(id).key()),
-            Some(Drawer::Project(id))
-        );
-        assert_eq!(
-            Drawer::parse(&format!("folder:{id}")),
-            Some(Drawer::Folder(id))
-        );
-        assert_eq!(Drawer::parse("shelf:1"), None);
-        assert_eq!(Drawer::parse("folder:nope"), None);
-    }
-
-    #[test]
-    fn a_card_drops_on_the_top_card_under_its_centre() {
-        let spots = [(0, 0), (100, 50), (1000, 1000)];
-        // The dragged card (index 2) now sits over both: the top one (index 1) wins.
-        assert_eq!(card_under(&spots, (60, 40), Some(2)), Some(1));
-        assert_eq!(card_under(&spots, (-150, 0), Some(2)), None);
-        // Never itself.
-        assert_eq!(card_under(&spots, (1000, 1000), Some(2)), None);
-    }
-
-    #[test]
-    fn tidy_piles_projects_with_two_or_more_loose_cards() {
-        let projects = [
-            Some("net"),
-            None,
-            Some("ssl"),
-            Some("net"),
-            Some("net"),
-            None,
-        ];
-        assert_eq!(tidy_groups(&projects), vec![vec![0, 3, 4]]);
-        assert!(tidy_groups::<&str>(&[None, None]).is_empty());
     }
 
     #[test]
