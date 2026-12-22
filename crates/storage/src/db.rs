@@ -134,6 +134,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "a ticket's earlier numbers",
         include_str!("../migrations/0025_old_ticket_numbers.sql"),
     ),
+    (
+        26,
+        "find an entry's tickets by index",
+        include_str!("../migrations/0026_ticket_entry_index.sql"),
+    ),
 ];
 
 fn migrator() -> Migrator {
@@ -520,6 +525,33 @@ mod tests {
                 }
             }
             pool.close().await;
+        });
+    }
+
+    /// The Desk looks up each entry's tickets: without the right index SQLite reads every
+    /// ticket the owner has, each time.
+    #[test]
+    fn an_entrys_tickets_are_found_by_index() {
+        let dir = TestDir::new("db-ticket-index");
+        let path = database_path(dir.path());
+        block_on(async {
+            let pool = open_encrypted(&path, &test_dek(4)).await.unwrap();
+            let plan = sqlx::query(
+                "EXPLAIN QUERY PLAN SELECT id FROM tickets WHERE owner_id = $1 \
+                 AND time_entry_id = $2 AND deleted_at IS NULL ORDER BY id",
+            )
+            .bind("owner")
+            .bind("entry")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            let steps: Vec<String> = plan.iter().map(|r| r.get("detail")).collect();
+            assert!(
+                steps
+                    .iter()
+                    .any(|s| s.contains("(owner_id=? AND time_entry_id=?)")),
+                "{steps:?}"
+            );
         });
     }
 

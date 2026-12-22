@@ -1316,13 +1316,15 @@ impl SqliteStore {
         .bind(format_date(to))
         .fetch_all(&mut *conn)
         .await?;
+        let at: std::collections::HashMap<TimeEntryId, usize> = records
+            .iter()
+            .enumerate()
+            .map(|(i, r)| (r.entry.id, i))
+            .collect();
         for row in &ticket_rows {
             let ticket = ticket_from_row(row)?;
-            if let Some(rec) = records
-                .iter_mut()
-                .find(|r| r.entry.id == ticket.time_entry_id)
-            {
-                rec.tickets.push(ticket);
+            if let Some(&i) = at.get(&ticket.time_entry_id) {
+                records[i].tickets.push(ticket);
             }
         }
         Ok(records)

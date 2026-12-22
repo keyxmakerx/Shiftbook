@@ -12,9 +12,10 @@ use shiftbook_core::canvas::{
 };
 use shiftbook_core::dates::format_date;
 use shiftbook_core::ids::{InboxItemId, NoteId, OwnerId, ProjectId, TimeEntryId, TrayItemId};
-use shiftbook_core::model::{CustomField, InboxItem, Note, TrayItem};
+use shiftbook_core::model::{CustomField, InboxItem, Note, Project, TrayItem};
 use shiftbook_core::notes::shows_on_desk;
 use shiftbook_storage::canvas::{pair, CanvasSpot, CardRef};
+use shiftbook_storage::piles::CanvasFolder;
 use shiftbook_storage::work::EntryRecord;
 use shiftbook_storage::{SqliteStore, StorageError};
 use time::{Date, Duration, OffsetDateTime};
@@ -392,7 +393,64 @@ pub async fn card_for(
 }
 
 /// The drawers that exist: one per project (archived ones only while they hold cards, so
-/// nothing filed gets lost) and each live folder, with the cards filed in each.
+/// nothing filed gets lost) and each live folder.
+struct Drawers {
+    projects: Vec<Project>,
+    folders: Vec<CanvasFolder>,
+}
+
+impl Drawers {
+    async fn load(store: &SqliteStore, owner: OwnerId) -> Result<Self> {
+        Ok(Self {
+            projects: store.list_projects(owner).await?,
+            folders: store.canvas_folders(owner).await?,
+        })
+    }
+
+    fn exists(&self, drawer: Drawer) -> bool {
+        match drawer {
+            Drawer::Project(id) => self.projects.iter().any(|p| *p.id.as_uuid() == id),
+            Drawer::Folder(id) => self.folders.iter().any(|f| f.id == id),
+            Drawer::Archive => true,
+        }
+    }
+
+    /// The cabinet, given how many cards the drawer with each key holds.
+    fn views(self, count: impl Fn(&str) -> usize) -> Vec<DrawerView> {
+        // The Archive (round 15) is always first: put-away cards wait there.
+        let archive = Drawer::Archive.key();
+        let mut views: Vec<DrawerView> = vec![DrawerView {
+            count: count(&archive),
+            key: archive,
+            name: "Archive".into(),
+            color: None,
+        }];
+        views.extend(
+            self.projects
+                .into_iter()
+                .map(|p| (Drawer::Project(*p.id.as_uuid()).key(), p))
+                .filter(|(key, p)| !p.archived || count(key) > 0)
+                .map(|(key, p)| DrawerView {
+                    count: count(&key),
+                    key,
+                    name: p.name,
+                    color: p.color,
+                }),
+        );
+        views.extend(self.folders.into_iter().map(|f| {
+            let key = Drawer::Folder(f.id).key();
+            DrawerView {
+                count: count(&key),
+                key,
+                name: f.name,
+                color: None,
+            }
+        }));
+        views
+    }
+}
+
+/// The drawers with the cards filed in each, for opening one.
 pub async fn drawers(
     store: &SqliteStore,
     owner: OwnerId,
@@ -401,55 +459,19 @@ pub async fn drawers(
     now: OffsetDateTime,
     after: u32,
 ) -> Result<(Vec<DrawerView>, HashMap<String, Vec<Pending>>)> {
-    let projects = store.list_projects(owner).await?;
-    let folders = store.canvas_folders(owner).await?;
+    let all = Drawers::load(store, owner).await?;
     let mut filed: HashMap<String, Vec<Pending>> = HashMap::new();
     for spot in spots.values() {
-        let Some(drawer) = spot.drawer else { continue };
-        let exists = match drawer {
-            Drawer::Project(id) => projects.iter().any(|p| *p.id.as_uuid() == id),
-            Drawer::Folder(id) => folders.iter().any(|f| f.id == id),
-            Drawer::Archive => true,
-        };
-        if !exists {
+        let Some(drawer) = spot.drawer.filter(|d| all.exists(*d)) else {
             continue;
-        }
+        };
         if let Some(p) =
             card_for(store, owner, spot.kind, spot.record_id, fields, now, after).await?
         {
             filed.entry(drawer.key()).or_default().push(p);
         }
     }
-    let count = |key: &str| filed.get(key).map_or(0, Vec::len);
-    // The Archive (round 15) is always first: put-away cards wait there.
-    let archive = Drawer::Archive.key();
-    let mut views: Vec<DrawerView> = vec![DrawerView {
-        count: count(&archive),
-        key: archive,
-        name: "Archive".into(),
-        color: None,
-    }];
-    views.extend(
-        projects
-            .iter()
-            .map(|p| (Drawer::Project(*p.id.as_uuid()).key(), p))
-            .filter(|(key, p)| !p.archived || count(key) > 0)
-            .map(|(key, p)| DrawerView {
-                count: count(&key),
-                key,
-                name: p.name.clone(),
-                color: p.color.clone(),
-            }),
-    );
-    views.extend(folders.into_iter().map(|f| {
-        let key = Drawer::Folder(f.id).key();
-        DrawerView {
-            count: count(&key),
-            key,
-            name: f.name,
-            color: None,
-        }
-    }));
+    let views = all.views(|key| filed.get(key).map_or(0, Vec::len));
     Ok((views, filed))
 }
 
@@ -476,6 +498,25 @@ pub async fn archived_notes(
         .filter(|n| only_archived(n, spots))
         .map(|n| note_card(n, now, after))
         .collect())
+}
+
+/// The drawers with only how many cards each holds, and which cards those are. The Desk needs
+/// no more, and the Archive only ever grows, so its cards aren't loaded each time.
+async fn drawer_counts(
+    store: &SqliteStore,
+    owner: OwnerId,
+) -> Result<(Vec<DrawerView>, HashSet<(CardKind, Uuid)>)> {
+    let all = Drawers::load(store, owner).await?;
+    let mut ids = HashSet::new();
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for (kind, id, drawer) in store.filed_cards(owner).await? {
+        if all.exists(drawer) {
+            ids.insert((kind, id));
+            *counts.entry(drawer.key()).or_default() += 1;
+        }
+    }
+    let views = all.views(|key| counts.get(key).copied().unwrap_or(0));
+    Ok((views, ids))
 }
 
 /// Fold the same work on several days into one card (see `shiftbook_core::canvas::work_groups`):
@@ -586,9 +627,7 @@ pub async fn desk(
         .collect();
 
     // Filed cards are in their drawers, not on the Desk.
-    let (mut drawer_views, filed) = drawers(store, owner, &spots, &fields, now, after).await?;
-    let filed_ids: HashSet<(CardKind, Uuid)> =
-        filed.values().flatten().map(|p| (p.kind, p.id)).collect();
+    let (mut drawer_views, filed_ids) = drawer_counts(store, owner).await?;
 
     let mut all: Vec<Pending> = Vec::new();
     for rec in store.list_entries(owner, from, today).await? {
@@ -664,7 +703,16 @@ pub async fn desk(
             prefs.moved_stay,
         )
     };
+    let staying = store.tray_staying(owner, today).await?;
     for spot in spots.values() {
+        // Every card ever moved has a spot, but one not shown by now is from before the Desk's
+        // days. Unless it was moved lately, is pinned or is a ticket that stays, it's off the
+        // Desk whatever its record says, so its record isn't loaded.
+        let may_show = stays(spot, Date::MIN)
+            || (spot.kind == CardKind::Tray && staying.contains(&spot.record_id));
+        if !may_show {
+            continue;
+        }
         if shown.contains(&(spot.kind, spot.record_id))
             || filed_ids.contains(&(spot.kind, spot.record_id))
         {
