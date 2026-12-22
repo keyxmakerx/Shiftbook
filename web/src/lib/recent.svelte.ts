@@ -10,7 +10,7 @@ import { openMopWindow } from './mops.svelte';
 import { KIND_LABEL } from './notes';
 import { panel } from './panel.svelte';
 import { describe, forget, recentKey, step, visit, type Recent, type RecentKind } from './recent';
-import { app, flashEntry, openNote, openWiki, selectDay, setView, shownViews } from './store.svelte';
+import { app, flashEntry, onDayView, openDay, openNote, openWiki, setView, shownViews } from './store.svelte';
 import { openWindow, windows } from './windows.svelte';
 
 export const recent = $state<{
@@ -143,8 +143,8 @@ function isCurrent(r: Recent): boolean {
   if (r.kind === 'view') return app.view === r.id;
   if (r.kind === 'page') return app.view === 'wiki' && recent.pageShown === r.id;
   if (windows.front === cardKey(r)) return true;
-  // A slide-out only shows on the Desk and on Day.
-  if (panel.open === cardKey(r) && (app.view === 'desk' || app.view === 'day')) return true;
+  // A slide-out only shows with the day's work.
+  if (panel.open === cardKey(r) && onDayView()) return true;
   if (r.kind === 'entry') return app.drawer === r.id;
   if (r.kind === 'note') return app.view === 'notes' && recent.noteShown === r.id;
   return false;
@@ -195,8 +195,7 @@ export async function jump(r: Recent): Promise<void> {
       else openNote(r.id);
     } else {
       // An entry comes back on its day with its slide-out open.
-      setView('day');
-      if (r.day) await selectDay(r.day);
+      await openDay(r.day ?? app.today);
       flashEntry(r.id);
       panel.focusPad = false;
       panel.from = 'row';

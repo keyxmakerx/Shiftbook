@@ -29,6 +29,6 @@ export async function addToToday(number: string, quiet = false): Promise<boolean
   const day = await attempt(() => api.trayAdd(app.today, t));
   if (!day) return false;
   await refresh();
-  if (!quiet) toast(`${t} is on today's Tickets tray.`);
+  if (!quiet) toast(`${t} is on today's list.`);
   return true;
 }

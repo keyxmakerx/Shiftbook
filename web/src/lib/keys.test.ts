@@ -21,12 +21,11 @@ describe('keyboard shortcuts', () => {
     expect(shortcutFor(key('L', { ctrlKey: true, typing: true }))).toEqual({ kind: 'lock' });
     expect(shortcutFor(key('n'))).toEqual({ kind: 'focus-log' });
     expect(shortcutFor(key('1'))).toEqual({ kind: 'view', view: 'desk' });
-    expect(shortcutFor(key('2'))).toEqual({ kind: 'view', view: 'day' });
-    expect(shortcutFor(key('3'))).toEqual({ kind: 'view', view: 'timesheet' });
-    expect(shortcutFor(key('4'))).toEqual({ kind: 'view', view: 'notes' });
-    expect(shortcutFor(key('5'))).toEqual({ kind: 'view', view: 'wiki' });
-    expect(shortcutFor(key('6'))).toEqual({ kind: 'organise' });
-    expect(shortcutFor(key('7'))).toBeNull();
+    expect(shortcutFor(key('2'))).toEqual({ kind: 'view', view: 'timesheet' });
+    expect(shortcutFor(key('3'))).toEqual({ kind: 'view', view: 'notes' });
+    expect(shortcutFor(key('4'))).toEqual({ kind: 'view', view: 'wiki' });
+    expect(shortcutFor(key('5'))).toEqual({ kind: 'organise' });
+    expect(shortcutFor(key('6'))).toBeNull();
     expect(shortcutFor(key(',', { ctrlKey: true }))).toEqual({ kind: 'view', view: 'settings' });
     expect(shortcutFor(key('Escape', { typing: true }))).toEqual({ kind: 'escape' });
     expect(shortcutFor(key('F10', { shiftKey: true }))).toEqual({ kind: 'menu-key' });
@@ -57,14 +56,17 @@ describe('views by mode', () => {
   it('drops the Timesheet at home and renumbers', () => {
     const home = tabsFor(false);
     expect(home).not.toContain('timesheet');
-    expect(shortcutFor(key('3'), home)).toEqual({ kind: 'view', view: 'notes' });
-    expect(shortcutFor(key('4'), home)).toEqual({ kind: 'view', view: 'wiki' });
-    expect(shortcutFor(key('5'), home)).toEqual({ kind: 'organise' });
-    expect(shortcutFor(key('6'), home)).toBeNull();
-    expect(viewsFor(false)).toEqual(['desk', 'day', 'notes', 'wiki', 'items', 'projects', 'repeating', 'lists', 'settings']);
+    expect(shortcutFor(key('2'), home)).toEqual({ kind: 'view', view: 'notes' });
+    expect(shortcutFor(key('3'), home)).toEqual({ kind: 'view', view: 'wiki' });
+    expect(shortcutFor(key('4'), home)).toEqual({ kind: 'organise' });
+    expect(shortcutFor(key('5'), home)).toBeNull();
+    expect(viewsFor(false)).toEqual(['desk', 'notes', 'wiki', 'items', 'projects', 'repeating', 'lists', 'settings']);
     expect(viewsFor(true)).toContain('timesheet');
-    expect(shortcutList(home)[3]).toEqual({ keys: '1  2  3  4', what: 'Desk, Day, Notes, Wiki' });
-    expect(shortcutList(home)[4]).toEqual({ keys: '5', what: 'Organise: Tickets, Projects, Repeating, Lists' });
+    // Day is the phone's page; a computer has the day in the Desk's panel.
+    expect(viewsFor(true)).not.toContain('day');
+    expect(viewsFor(true, true).slice(0, 3)).toEqual(['desk', 'day', 'timesheet']);
+    expect(shortcutList(home)[3]).toEqual({ keys: '1  2  3', what: 'Desk, Notes, Wiki' });
+    expect(shortcutList(home)[4]).toEqual({ keys: '4', what: 'Organise: Tickets, Projects, Repeating, Lists' });
   });
 });
 

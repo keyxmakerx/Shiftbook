@@ -41,7 +41,7 @@
     if (where === 'tray') {
       await applyTray(await attempt(() => api.trayAdd(app.today, tickets.join('\n'))));
       setView('desk');
-      toast(tickets.length === 1 ? `${tickets[0]} is in today's tray` : `${tickets.length} tickets are in today's tray`);
+      toast(tickets.length === 1 ? `${tickets[0]} is on today's list` : `${tickets.length} tickets are on today's list`);
     } else if (where === 'entry') {
       const firstLine = text.split('\n').find((l) => l.trim()) ?? '';
       setView('desk');
@@ -73,7 +73,7 @@
       {#if tickets.length}
         <label class="choice">
           <input type="radio" name="share-where" value="tray" bind:group={where} />
-          <span><b>Put in today's Tickets tray</b><small>15 min each, change it later</small></span>
+          <span><b>Put on today's list</b><small>15 min each, change it later</small></span>
         </label>
       {/if}
       <label class="choice">

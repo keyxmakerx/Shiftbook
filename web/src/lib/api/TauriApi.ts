@@ -16,6 +16,7 @@ import type {
   SplitResult,
   OpenAge,
   ItemSummary,
+  Logged,
   SameWork,
   MarkedDone,
   PastTime,
@@ -277,7 +278,7 @@ export class TauriApi implements DataApi {
     return call('ticket_set_note', { id, note });
   }
 
-  quickLog(date: IsoDate, text: string, minutes: number, addTo: boolean | null = null): Promise<Entry> {
+  quickLog(date: IsoDate, text: string, minutes: number, addTo: boolean | null = null): Promise<Logged> {
     return call('quick_log', { date, text, minutes, addTo });
   }
   sameWork(date: IsoDate, text: string): Promise<SameWork | null> {
@@ -296,7 +297,7 @@ export class TauriApi implements DataApi {
   parseCapture(text: string, today: IsoDate): Promise<Capture> {
     return call('parse_capture_line', { text, today });
   }
-  captureLog(text: string, today: IsoDate): Promise<Entry> {
+  captureLog(text: string, today: IsoDate): Promise<Logged> {
     return call('capture_log', { text, today });
   }
 

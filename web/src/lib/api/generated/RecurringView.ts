@@ -24,7 +24,11 @@ expirationDate: string | null, nextDue: string | null, daysLeft: number | null,
 /**
  * "tomorrow", "3 days late", …
  */
-dueWords: string | null, state: RecurringState, lastDone: string | null, warnDays: number, alerts: boolean, notes: string, totalMinutes: number, 
+dueWords: string | null, state: RecurringState, 
+/**
+ * Shows in the Desk's panel today (see `shiftbook_core::recurring::on_desk_today`).
+ */
+onDesk: boolean, lastDone: string | null, warnDays: number, alerts: boolean, notes: string, totalMinutes: number, 
 /**
  * The timesheet code its time gets, when set on the thing itself.
  */

@@ -112,7 +112,7 @@
     <h3>The Desk</h3>
     <p class="sub">
       Entry cards leave the Desk on their own after a while. Nothing is deleted: they stay on
-      Day, the Timesheet, Items and Find. Archive a card sooner from its menu, or with Clear old cards.
+      the Timesheet, Items and Find. Archive a card sooner from its menu, or with Clear old cards.
       Pinned cards always stay.
     </p>
     <label class="cz-row">
@@ -136,7 +136,7 @@
 
   <article class="paper cz-card">
     <h3>Accent</h3>
-    <p class="sub">Used for focus rings, the selected week and the tray.</p>
+    <p class="sub">Used for focus rings, the selected week and tickets.</p>
     <div class="cz-row">
       <button type="button" class="btn" aria-pressed={!prefs.accent} onclick={() => set('ui.accent', '')}>Built-in</button>
       <div class="accents" role="group" aria-label="Accent colours">

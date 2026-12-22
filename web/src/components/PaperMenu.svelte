@@ -163,7 +163,16 @@
         copy.style.transform = `scale(${r.width / w}, ${r.height / h})`;
       }
       copy.classList.remove('menu-source', 'rise', 'flash');
-      ghostEl.replaceChildren(copy);
+      // A row that fits itself to the list it is in (a container query) gets that list's width.
+      let list = anchor.parentElement;
+      while (list && getComputedStyle(list).containerType === 'normal') list = list.parentElement;
+      if (list) {
+        const inside = document.createElement('div');
+        inside.style.containerType = 'inline-size';
+        inside.style.width = getComputedStyle(list).width;
+        inside.append(copy);
+        ghostEl.replaceChildren(inside);
+      } else ghostEl.replaceChildren(copy);
     }
     anchor.classList.add('menu-source');
     if (!sheetEl) return;

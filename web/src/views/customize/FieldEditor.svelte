@@ -49,6 +49,21 @@
     project: 'projects',
   };
 
+  /** Where this type of field can be used: your entries' details, and for links your tickets.
+   *  A field made for somewhere else before keeps that choice until it's changed. */
+  const places = $derived(
+    (['entry', 'ticket', 'project'] as const).filter(
+      (a) => a === 'entry' || (a === 'ticket' && draft.kind === 'link') || a === field?.appliesTo,
+    ),
+  );
+  /** An older field on tickets or projects that has nowhere to be filled in. */
+  const nowhere = $derived(draft.appliesTo === 'project' || (draft.appliesTo === 'ticket' && draft.kind !== 'link'));
+  const PLACE_LABEL: Record<FieldInput['appliesTo'], string> = { entry: 'Entries', ticket: 'Tickets', project: 'Projects' };
+
+  function kindChanged() {
+    if (!places.includes(draft.appliesTo)) draft.appliesTo = 'entry';
+  }
+
   const isNew = $derived(field === null);
   const dirty = $derived(JSON.stringify(draft) !== JSON.stringify(fromField(field)));
   const sample = $derived(
@@ -103,7 +118,7 @@
     </label>
     <label class="field">
       <span class="lbl">Type</span>
-      <select class="text-in" bind:value={draft.kind}>
+      <select class="text-in" bind:value={draft.kind} onchange={kindChanged}>
         <option value="text">Text</option>
         <option value="number">Number</option>
         <option value="choice">Choice from a list</option>
@@ -113,12 +128,14 @@
     <label class="field">
       <span class="lbl">Shows on</span>
       <select class="text-in" bind:value={draft.appliesTo}>
-        <option value="entry">Entries</option>
-        <option value="ticket">Tickets</option>
-        <option value="project">Projects</option>
+        {#each places as a (a)}<option value={a}>{PLACE_LABEL[a]}</option>{/each}
       </select>
     </label>
   </div>
+
+  {#if nowhere}
+    <p class="note">This field can't be filled in on {APPLIES_LABEL[draft.appliesTo]}. Pick Entries to use it in an entry's details.</p>
+  {/if}
 
   {#if draft.kind === 'choice'}
     <label class="field">

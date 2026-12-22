@@ -14,7 +14,8 @@
   import { openMenu } from '../lib/menu.svelte';
   import { bringUp } from '../lib/bringUp';
   import { markDone, openRepeating } from '../lib/repeating.svelte';
-  import { app, attempt, flashEntry, projectName, refresh, selectDay, setView, timeButtons, words } from '../lib/store.svelte';
+  import { deskPanel } from '../lib/deskPanel.svelte';
+  import { app, attempt, flashEntry, onDayView, openDay, projectName, refresh, selectDay, setView, timeButtons, words } from '../lib/store.svelte';
   import { toast } from '../lib/toast.svelte';
   import { wrapupDue } from '../lib/wrapupState.svelte';
   import { openWindow } from '../lib/windows.svelte';
@@ -129,15 +130,18 @@
 
   const clockText = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:00`;
 
-  /** The wrap-up shows on today's Desk (or Day, if that's where you are). */
+  /** The wrap-up shows with today's work, on the Desk (on a phone, on Day too). */
   function openWrapup() {
-    if (app.view !== 'day') setView('desk');
+    if (!onDayView()) setView('desk');
     void selectDay(app.today);
     close();
   }
 
+  /** Today's work, with every ticket still open from before listed. */
   function showDay() {
-    setView('day');
+    deskPanel.open = true;
+    deskPanel.allOpen = true;
+    void openDay(app.today);
     close();
   }
 

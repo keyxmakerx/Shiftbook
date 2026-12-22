@@ -246,7 +246,7 @@
   {#if entry}
     {#key entry.id}
       <button class="x" type="button" aria-label="Close" onclick={close}><Icon name="x" size={18} /></button>
-      <span class="lbl rise" style:--i={0}>{longDay(entry.date)}{entry.isTray ? ' · from the Tickets tray' : ''}</span>
+      <span class="lbl rise" style:--i={0}>{longDay(entry.date)}{entry.isTray ? ' · adds up the day’s tickets' : ''}</span>
 
       <div class="field rise" style:--i={1}>
         <label class="lbl" for="dr-title">Name</label>
@@ -272,7 +272,7 @@
           <button class="hbtn" type="button" disabled={entry.isTray} onclick={() => step(15)}>+15m</button>
           <button class="hbtn" type="button" disabled={entry.isTray} onclick={() => step(60)}>+1h</button>
         </div>
-        {#if entry.isTray}<p class="note">These minutes add up the tray. Change them there.</p>{/if}
+        {#if entry.isTray}<p class="note">These minutes add up the day's tickets. Change them there.</p>{/if}
       </div>
 
       <div class="field rise" style:--i={3}>

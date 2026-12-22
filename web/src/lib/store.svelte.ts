@@ -18,6 +18,7 @@ import type {
   TrayDay,
 } from './api';
 import { toIso } from './format';
+import { phone } from './phone.svelte';
 import { tabsFor, viewsFor, type SettingsSection, type View } from './keys';
 import { errorMessage } from './messages';
 import { useMopWord } from './notes';
@@ -184,10 +185,10 @@ export async function refreshBringUpDays(): Promise<void> {
 }
 
 export async function refreshDay(): Promise<void> {
-  const [entries, tray] = await Promise.all([
-    api.listEntries(app.selected, app.selected),
-    api.trayDay(app.selected),
-  ]);
+  const day = app.selected;
+  const [entries, tray] = await Promise.all([api.listEntries(day, day), api.trayDay(day)]);
+  // Another day was picked while this one loaded: its own load fills the lists.
+  if (day !== app.selected) return;
   app.entries = entries;
   app.tray = tray;
 }
@@ -243,7 +244,7 @@ export function openWiki(id: string | null, edit = false): void {
 
 /** Every view in this mode (tabs, the Organise menu, Settings). */
 export function shownViews(): readonly View[] {
-  return viewsFor(hasTimesheet(app.prefs));
+  return viewsFor(hasTimesheet(app.prefs), phone.on);
 }
 
 /** The tabs in this mode (round 18: where you work). */
@@ -258,11 +259,30 @@ export function words(): Words {
 
 useMopWord(() => words().mop);
 
-export function setView(view: View): void {
+function show(view: View): void {
   if (view === app.view) return;
   app.previousView = app.view;
   app.view = view;
   app.drawer = null;
+}
+
+/** Go to a view. The Desk opens on today, so time never lands on another day by surprise;
+ *  `openDay` is the way to another one. */
+export function setView(view: View): void {
+  const arriving = view === 'desk' && app.view !== 'desk';
+  show(view);
+  if (arriving && app.selected !== app.today) void selectDay(app.today);
+}
+
+/** True where a day's work is logged: the Desk (its panel), or Day on a phone. */
+export function onDayView(): boolean {
+  return app.view === 'desk' || app.view === 'day';
+}
+
+/** Open a day where it is logged: in the Desk's panel, or on Day on a phone. */
+export async function openDay(iso: string): Promise<void> {
+  show(phone.on ? 'day' : 'desk');
+  await selectDay(iso);
 }
 
 export async function selectDay(iso: string): Promise<void> {
@@ -279,8 +299,8 @@ export function putEntry(entry: Entry): void {
 }
 
 export function focusLog(text = '', spot: { x: number; y: number } | null = null, then: (() => void) | null = null): void {
-  // Log work is on the Desk (the Canvas) and on Day; stay on whichever is open.
-  if (app.view !== 'desk' && app.view !== 'day') setView('desk');
+  // Log work is on the Desk, and on a phone on Day too; stay on whichever is open.
+  if (!onDayView()) setView('desk');
   app.logFocus = { serial: app.logFocus.serial + 1, text, spot, minutes: null, then };
 }
 
@@ -289,7 +309,7 @@ export function focusLog(text = '', spot: { x: number; y: number } | null = null
  * pressed (so "Add to …?" is still asked); `then` runs once it is logged.
  */
 export function logNow(text: string, minutes: number, then: () => void): void {
-  if (app.view !== 'desk' && app.view !== 'day') setView('desk');
+  if (!onDayView()) setView('desk');
   app.logFocus = { serial: app.logFocus.serial + 1, text, spot: null, minutes, then };
 }
 

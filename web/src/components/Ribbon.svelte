@@ -6,7 +6,7 @@
   import { paperMenu, type MenuSpec } from '../lib/menu.svelte';
   import { allowCapture, countdown, guardedWords, guards, protection, protectNow } from '../lib/protection.svelte';
   import { bell } from '../lib/bell.svelte';
-  import { app, attempt, flashEntry, focusLog, projectColor, selectDay, setView, shownTabs } from '../lib/store.svelte';
+  import { app, attempt, flashEntry, focusLog, projectColor, openDay, selectDay, setView, shownTabs } from '../lib/store.svelte';
   import { toast } from '../lib/toast.svelte';
   import { askTimeOff, bookDayOff, unbookDayOff } from '../lib/timeOffPrompt.svelte';
   import { ORGANISE, VIEW_NAMES, type View } from '../lib/keys';
@@ -16,7 +16,7 @@
 
   let { onLock, onCapture }: { onLock: () => void; onCapture: () => void } = $props();
 
-  // Desk is the Canvas, where the day happens; Day is for starting and ending it (round 9).
+  // Desk is the Canvas, where the day happens; its panel took Day in (round 23).
   // Round 18: tabs are only where you work; the places you go to look after your things sit
   // in the Organise menu after them, and Settings is the gear by Lock. The Timesheet hides at
   // home. Notes moved from the menu to a tab beside the Wiki (asked in chat, 6 Nov 2026). The
@@ -141,7 +141,7 @@
         {
           head: `${longDay(day.date)} · ${fmtMinutes(day.minutes)}`,
           items: [
-            { label: 'Open this day', icon: 'desk', act: () => openDay(day.date) },
+            { label: 'Open this day', icon: 'desk', act: () => goTo(day.date) },
             {
               label: 'Log something for this day',
               icon: 'log',
@@ -172,10 +172,9 @@
     if (id) flashEntry(id);
   }
 
-  function openDay(date: string, gap = false) {
-    setView('day');
+  function goTo(date: string, gap = false) {
     // A day with nothing logged opens with Log work ready to type into.
-    void selectDay(date).then(() => gap && focusLog());
+    void openDay(date).then(() => gap && focusLog());
   }
 
   async function toggleProtection() {
@@ -274,7 +273,7 @@
             aria-disabled={day.future}
             title="{longDay(day.date)} · {day.off ? 'day off · ' : ''}{day.gap ? 'nothing logged yet, click to log' : fmtMinutes(day.minutes)}{day.future && !canBookOff ? '' : ' · right-click for options'}"
             aria-label="{longDay(day.date)}, {day.off ? 'day off, ' : ''}{day.gap ? 'nothing logged' : fmtMinutes(day.minutes)}"
-            onclick={() => !day.future && openDay(day.date, day.gap)}
+            onclick={() => !day.future && goTo(day.date, day.gap)}
             use:paperMenu={() => dayMenu(day)}
           >
             <span class="bar" style:--k={w * 7 + i}>

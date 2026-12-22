@@ -4,7 +4,7 @@
 import { api } from './api';
 import type { LeaveOffer } from './api';
 import { nowMinutes } from './bell.svelte';
-import { app, savePref, selectDay, setView } from './store.svelte';
+import { app, onDayView, savePref, selectDay, setView } from './store.svelte';
 import { closeWrapup, wrapupDue } from './wrapupState.svelte';
 
 export const leave = $state<{ open: boolean; offer: LeaveOffer | null; how: 'lock' | 'close'; at: Date }>({
@@ -47,7 +47,7 @@ export async function answerLeave(answer: 'wrapup' | 'go' | 'not-today' | 'stay'
   leave.open = false;
   if (answer === 'stay') return;
   if (answer === 'wrapup') {
-    if (app.view !== 'desk' && app.view !== 'day') setView('desk');
+    if (!onDayView()) setView('desk');
     await selectDay(app.today);
     return;
   }

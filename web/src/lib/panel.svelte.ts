@@ -1,7 +1,7 @@
 // Which slide-out (round 12) is open: the one under an entry, a ticket or a Desk card. One at a
-// time across Day and the Desk, keyed like Desk cards ("entry:<id>", "tray:<id>").
+// time across the day's list and the Desk, keyed like Desk cards ("entry:<id>", "tray:<id>").
 //
-// On the Desk a ticket shows twice, as a card and as a row in the Tickets tray beside it, and
+// On the Desk today's work shows twice, as a card and as a row in the panel beside it, and
 // both have the same key. `from` says which of the two was opened, so the same notepad is never
 // open twice at once (each keeps its own draft, and the second would save over the first).
 

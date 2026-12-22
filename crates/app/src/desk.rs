@@ -475,6 +475,31 @@ pub async fn drawers(
     Ok((views, filed))
 }
 
+/// Archived notes that weren't filed in the Archive as cards: they wait there too, so the
+/// drawer and the Archive's full screen hold the same things.
+fn only_archived(note: &Note, spots: &HashMap<(CardKind, Uuid), CanvasSpot>) -> bool {
+    note.archived_at.is_some()
+        && spots
+            .get(&(CardKind::Note, *note.id.as_uuid()))
+            .is_none_or(|s| s.drawer != Some(Drawer::Archive))
+}
+
+/// Cards for the archived notes the Archive drawer shows beside the cards filed in it.
+pub async fn archived_notes(
+    store: &SqliteStore,
+    owner: OwnerId,
+    spots: &HashMap<(CardKind, Uuid), CanvasSpot>,
+    now: OffsetDateTime,
+    after: u32,
+) -> Result<Vec<Pending>> {
+    let notes = store.list_notes(owner, true).await?;
+    Ok(notes
+        .into_iter()
+        .filter(|n| only_archived(n, spots))
+        .map(|n| note_card(n, now, after))
+        .collect())
+}
+
 /// The drawers with only how many cards each holds, and which cards those are. The Desk needs
 /// no more, and the Archive only ever grows, so its cards aren't loaded each time.
 async fn drawer_counts(
@@ -602,7 +627,7 @@ pub async fn desk(
         .collect();
 
     // Filed cards are in their drawers, not on the Desk.
-    let (drawer_views, filed_ids) = drawer_counts(store, owner).await?;
+    let (mut drawer_views, filed_ids) = drawer_counts(store, owner).await?;
 
     let mut all: Vec<Pending> = Vec::new();
     for rec in store.list_entries(owner, from, today).await? {
@@ -621,7 +646,13 @@ pub async fn desk(
         .into_iter()
         .map(|r| r.mop)
         .collect();
-    for note in store.list_notes(owner, false).await? {
+    for note in store.list_notes(owner, true).await? {
+        if note.archived_at.is_some() {
+            if only_archived(&note, &spots) {
+                drawer_views[0].count += 1; // the Archive is always first
+            }
+            continue;
+        }
         let on_ticket = on_tickets.contains(note.id.as_uuid());
         if shows_on_desk(note.kind, note.template, on_ticket) {
             all.push(note_card(note, now, after));
