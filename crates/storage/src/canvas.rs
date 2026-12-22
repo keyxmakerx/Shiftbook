@@ -2,7 +2,10 @@
 //!
 //! Owner-scoped, bound parameters only. Moving a card that has no spot yet creates one.
 
+use std::collections::HashSet;
+
 use shiftbook_core::canvas::{clamp_spot, clean_label, Area, CardKind, Drawer};
+use shiftbook_core::dates::format_date;
 use sqlx::sqlite::{SqliteConnection, SqliteRow};
 use sqlx::Row;
 use uuid::Uuid;
@@ -90,6 +93,58 @@ pub(crate) async fn copy_spot(
 }
 
 impl SqliteStore {
+    /// Every live card filed in a drawer, as kind, record and drawer. It loads no records, so
+    /// it stays quick however much the drawers hold.
+    pub async fn filed_cards(&self, owner: OwnerId) -> Result<Vec<(CardKind, Uuid, Drawer)>> {
+        let rows = sqlx::query(
+            "SELECT c.record_kind, c.record_id, c.drawer FROM canvas_cards c \
+             WHERE c.owner_id = $1 AND c.deleted_at IS NULL AND c.drawer IS NOT NULL AND ( \
+             (c.record_kind = 'entry' AND EXISTS (SELECT 1 FROM time_entries r \
+              WHERE r.id = c.record_id AND r.owner_id = $1 AND r.deleted_at IS NULL \
+              AND COALESCE(r.source, '') <> 'tray')) \
+             OR (c.record_kind = 'tray' AND EXISTS (SELECT 1 FROM ticket_tray r \
+              WHERE r.id = c.record_id AND r.owner_id = $1 AND r.deleted_at IS NULL)) \
+             OR (c.record_kind = 'note' AND EXISTS (SELECT 1 FROM notes r \
+              WHERE r.id = c.record_id AND r.owner_id = $1 AND r.deleted_at IS NULL)) \
+             OR (c.record_kind = 'inbox' AND EXISTS (SELECT 1 FROM inbox_items r \
+              WHERE r.id = c.record_id AND r.owner_id = $1 AND r.deleted_at IS NULL)))",
+        )
+        .bind(owner.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        let mut filed = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let kind: String = row.try_get("record_kind")?;
+            let id: String = row.try_get("record_id")?;
+            let drawer: String = row.try_get("drawer")?;
+            let corrupt = || StorageError::Corrupt("canvas card");
+            if let Some(drawer) = Drawer::parse(&drawer) {
+                filed.push((
+                    kind.parse().map_err(|_| corrupt())?,
+                    Uuid::parse_str(&id).map_err(|_| corrupt())?,
+                    drawer,
+                ));
+            }
+        }
+        Ok(filed)
+    }
+
+    /// The tray tickets a spot of their own keeps on the Desk at any age: still open, or from
+    /// `today` on (see `shiftbook_core::canvas::tray_place`).
+    pub async fn tray_staying(&self, owner: OwnerId, today: time::Date) -> Result<HashSet<Uuid>> {
+        let ids: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM ticket_tray WHERE owner_id = $1 AND deleted_at IS NULL \
+             AND (done = FALSE OR date >= $2)",
+        )
+        .bind(owner.to_string())
+        .bind(format_date(today))
+        .fetch_all(&self.pool)
+        .await?;
+        ids.iter()
+            .map(|id| Uuid::parse_str(id).map_err(|_| StorageError::Corrupt("tray ticket")))
+            .collect()
+    }
+
     /// Every moved card's spot.
     pub async fn canvas_spots(&self, owner: OwnerId) -> Result<Vec<CanvasSpot>> {
         let rows = sqlx::query(
