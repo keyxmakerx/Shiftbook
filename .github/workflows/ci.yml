@@ -96,6 +96,58 @@ jobs:
           git diff --exit-code -- src/lib/api/generated
           cargo clippy --workspace --all-targets --features ts -- -D warnings
 
+  real-app:
+    # Uses the built app with real key presses (apps/desktop/smoke/smoke.mjs): the other tests
+    # never open a screen.
+    name: Real app (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libjavascriptcoregtk-4.1-dev \
+            libsoup-3.0-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            build-essential \
+            pkg-config \
+            webkitgtk-webdriver \
+            xvfb
+
+      - name: Build the app
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+          cargo build -p shiftbook-desktop --features tauri/custom-protocol
+
+      - name: Use it
+        run: xvfb-run -a node apps/desktop/smoke/smoke.mjs target/debug/shiftbook-desktop
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: real-app-failure
+          path: apps/desktop/smoke/failures
+          retention-days: 7
+
   postgres:
     # Phase 2 runs on Postgres: every migration must apply there too (CLAUDE.md rule 5).
     name: Migrations on Postgres
