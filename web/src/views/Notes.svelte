@@ -45,6 +45,8 @@
   let draft = $state<NoteInput>(blank('jot'));
   let saveState = $state<'' | 'waiting' | 'saving' | 'saved'>('');
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** You've gone to another view; a save may still be on its way. */
+  let gone = false;
   let titleEl: HTMLInputElement | undefined = $state();
   let bodyEl: HTMLTextAreaElement | undefined = $state();
 
@@ -172,6 +174,11 @@
       saveState = 'waiting';
       return;
     }
+    // The view you went to was drawn before this save, so ask it to load again.
+    if (gone) {
+      app.changed++;
+      return;
+    }
     // Only take the answer if the same note is still open.
     if (current?.id === was?.id) {
       current = saved;
@@ -241,6 +248,7 @@
   }
 
   onDestroy(() => {
+    gone = true;
     if (saveTimer !== null) {
       clearTimeout(saveTimer);
       void save();
