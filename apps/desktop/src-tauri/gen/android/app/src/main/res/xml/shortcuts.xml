@@ -14,18 +14,6 @@
         </intent>
     </shortcut>
     <shortcut
-        android:shortcutId="timer"
-        android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="@string/shortcut_timer">
-        <intent
-            android:action="io.github.keyxmakerx.shiftbook.OPEN"
-            android:targetPackage="io.github.keyxmakerx.shiftbook"
-            android:targetClass="io.github.keyxmakerx.shiftbook.MainActivity">
-            <extra android:name="kind" android:value="timer" />
-        </intent>
-    </shortcut>
-    <shortcut
         android:shortcutId="jot"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"

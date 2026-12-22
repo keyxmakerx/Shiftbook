@@ -15,7 +15,6 @@ import { app, attempt, flashEntry, onDayView, projectById, putEntry, refresh, re
 import { toast } from './toast.svelte';
 import { repeating } from './repeating.svelte';
 import { dayMonth, fmtMinutes, weekdayShort } from './format';
-import { startTimer, stopTimer, timer } from './timer.svelte';
 import { startRename } from './rename.svelte';
 import { askSplit } from './splitPrompt.svelte';
 
@@ -31,11 +30,6 @@ export function input(e: Entry, changes: Partial<{ projectId: string | null; rec
     notes: e.notes,
     timesheetCodeId: e.timesheetCodeId,
   };
-}
-
-/** The optional timer (Settings → Your day) runs on today's entries only. */
-export function canTime(entry: Entry): boolean {
-  return !!app.prefs?.timer && !entry.isTray && entry.date === app.today;
 }
 
 export async function addEntryTime(entry: Entry, minutes: number): Promise<void> {
@@ -209,13 +203,11 @@ async function copyTickets(entry: Entry) {
  */
 export function entryMenu(entry: Entry, from: PanelFrom, also: readonly Entry[] = []): MenuSpec {
   const project = projectById(entry.projectId);
-  const timing = timer.running && timer.target?.entryId === entry.id;
   const items: MenuItem[] = [
     { label: 'Rename', icon: 'edit', hint: 'F2', act: () => startRename(entry.id, from) },
     { label: 'Open details', icon: 'open', hint: 'Enter', act: () => (app.drawer = entry.id) },
     { label: entry.notes ? 'Open the notepad' : 'Write in the notepad', icon: 'edit', act: () => openNotepad(`entry:${entry.id}`, from) },
   ];
-  if (timing) items.push({ label: 'Stop the timer', icon: 'clock', act: () => void stopTimer() });
   if (!entry.isTray) {
     items.push({
       label: 'Add time',
@@ -252,7 +244,6 @@ export function entryMenu(entry: Entry, from: PanelFrom, also: readonly Entry[] 
     { label: 'Pop out the notepad', icon: 'expand', act: () => openWindow('entry', entry.id) },
     pinMenuItem('entry', entry.id),
   ];
-  if (canTime(entry) && !timing) more.push({ label: 'Start the timer', icon: 'clock', act: () => void startTimer(entry) });
   if (!entry.isTray && entry.minutes >= 2) more.push({ label: 'Split in two…', icon: 'copy', act: () => void splitEntry(entry) });
   // Merging is offered with the other entries of the day that is open.
   const others = app.entries.filter((o) => canMerge(entry, o));

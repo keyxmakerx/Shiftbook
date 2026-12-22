@@ -2,6 +2,18 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## Round 24 — 22 Dec 2026 (the timer and the Planner go)
+Two of the cuts from the feature audit (round 23), agreed the same way:
+- **The timer is gone** (changes rounds 7 and 15), and so are its tick on the helpers screen, its
+  setting, and on the phone its notification, pull-down tile and icon shortcut. Logging and the +15m
+  buttons do its job, and the owner had said they wouldn't use it.
+- **No time is lost.** A timer paused by locking before the update is offered once after unlock:
+  add the time to its entry (with or without the time away) or drop it. The offer stays until one
+  is picked. The old on/off setting is ignored; a home screen's old timer shortcut just opens the
+  app.
+- **The Planner is dropped from the plans.** It was never built; the ribbon, Repeating and Follow
+  up cover most of it.
+
 ## Round 23 — 21 Dec 2026 (fewer places: the feature audit)
 A feature audit listed what to keep, merge and cut. The owner's answer in chat was "let's build
 what you think is best", so these skipped the sign-off sheet. Built first:
@@ -27,7 +39,7 @@ what you think is best", so these skipped the sign-off sheet. Built first:
 
 Still to build from the audit: Follow up and Snooze as one, Inbox scraps as jots, one project
 page, and the cuts (hand-made piles, drawers except the Archive, a project's Board layout, the
-Timeline, the timer, the Planner). Whatever is in a pile or drawer goes back to the Desk or to the
+Timeline; the timer and the Planner went in round 24). Whatever is in a pile or drawer goes back to the Desk or to the
 Archive, never away.
 
 ## Backups and restore — 21 Dec 2026 (from the data safety audit)

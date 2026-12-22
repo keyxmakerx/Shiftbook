@@ -347,8 +347,7 @@ changing the password or recovery key ends the window.
   covers the app's cache.
 - **Screenshots:** `FLAG_SECURE` from the first frame, which also blanks the recent-apps preview;
   the Protected pill turns it off for 10 minutes like the computer.
-- **Lock after leaving the app** (1 minute by default; straight away, 5 or 15 minutes). The timer
-  carries on in a notification that shows only "Timer running" and a clock.
+- **Lock after leaving the app** (1 minute by default; straight away, 5 or 15 minutes).
 - **Fingerprint unlock** (off by default): turning it on checks the password, then Android asks for
   a fingerprint and the password is encrypted with an AES-GCM key in the Android Keystore that
   needs strong biometrics for every use and is wiped when a fingerprint is added. Unlocking hands
@@ -356,8 +355,7 @@ changing the password or recovery key ends the window.
   page. After the phone restarts the password must be typed once (boot count check). Changing the
   password turns fingerprint unlock off. The password is a Kotlin string for a moment while it
   is encrypted or decrypted, which can't be wiped; that's the same as any Android password field.
-- **Lock-screen text:** the timer notification, the timer tile, the due reminder and the wrap-up
-  nudge show counts and times only, never titles, projects or tickets.
+- **Lock-screen text:** the due reminder and the wrap-up nudge show counts and times only, never titles, projects or tickets.
 - **Shared text and shortcuts** only say why the app was opened; they're acted on after unlock.
 - **Sync files** (`.shiftsync`) are backups by format: XChaCha20-Poly1305 with the database key,
   a copy of the vault in the header, everything checked before anything changes. Bringing one in

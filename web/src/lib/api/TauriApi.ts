@@ -555,18 +555,9 @@ export class TauriApi implements DataApi {
   timerOffer(seconds: number, quiet: number[]): Promise<TimerOffer> {
     return call('timer_offer', { seconds, quiet });
   }
-  timerAwayQuestion(seconds: number): Promise<number | null> {
-    return call('timer_away_question', { seconds });
-  }
 
   phoneLaunch(): Promise<PhoneLaunch | null> {
     return call('phone_launch');
-  }
-  phoneAwaySeconds(): Promise<number> {
-    return call('phone_away_seconds');
-  }
-  phoneTimerAway(on: boolean, seconds: number): Promise<void> {
-    return call('phone_timer_away', { on, seconds });
   }
   phoneAllowNotifications(): Promise<boolean> {
     return call('phone_allow_notifications');

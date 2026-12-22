@@ -20,7 +20,6 @@
   // Round 18: tabs are only where you work; the places you go to look after your things sit
   // in the Organise menu after them, and Settings is the gear by Lock. The Timesheet hides at
   // home. Notes moved from the menu to a tab beside the Wiki (asked in chat, 6 Nov 2026). The
-  // Planner joins the tabs once it's built.
   const VIEW_LIST = $derived(shownTabs().map((id, i) => ({ id, label: VIEW_NAMES[id], key: String(i + 1) })));
   const organiseKey = $derived(String(VIEW_LIST.length + 1));
   const inOrganise = $derived(ORGANISE.includes(app.view));

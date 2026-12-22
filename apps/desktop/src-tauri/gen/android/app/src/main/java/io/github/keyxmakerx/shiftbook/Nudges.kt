@@ -18,15 +18,12 @@ import org.json.JSONObject
 import java.util.Calendar
 
 /**
- * Notifications (round 15): the timer while Shiftbook is in the background, and the quiet
- * nudges (due reminder, wrap-up). The app works out every nudge and its words (Rust,
+ * Notifications (round 15): the quiet nudges (due reminder, wrap-up). The app works out every nudge and its words (Rust,
  * crates/core/src/nudge.rs); this only shows them. They hold counts and times, never titles,
  * so they are safe on the lock screen.
  */
 object Nudges {
-    private const val CHANNEL_TIMER = "timer"
     private const val CHANNEL_NUDGES = "nudges"
-    private const val ID_TIMER = 1
     private const val PREFS = "nudges"
     private const val KEY_PLANNED = "planned"
     private val KINDS = listOf("due", "wrap_up")
@@ -34,12 +31,8 @@ object Nudges {
     private fun channels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_TIMER, "Timer", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Shows that the timer runs while Shiftbook is in the background."
-                setShowBadge(false)
-            }
-        )
+        // The timer was taken out (round 24); its row in Android's settings goes with it.
+        nm.deleteNotificationChannel("timer")
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_NUDGES, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "The due reminder and the wrap-up nudge. Counts only, never titles."
@@ -62,33 +55,6 @@ object Nudges {
             PhoneState.openIntent(context, kind),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-    /** The timer is running while Shiftbook is in the background: how long, never on what. */
-    fun showTimer(context: Context, seconds: Long) {
-        if (!allowed(context)) return
-        channels(context)
-        val n = NotificationCompat.Builder(context, CHANNEL_TIMER)
-            .setSmallIcon(R.drawable.ic_stat_shiftbook)
-            .setContentTitle("Timer running")
-            .setContentText("Open Shiftbook to stop it.")
-            .setWhen(System.currentTimeMillis() - seconds * 1000)
-            .setShowWhen(true)
-            .setUsesChronometer(true)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(opener(context, "timer", 10))
-            .build()
-        try {
-            NotificationManagerCompat.from(context).notify(ID_TIMER, n)
-        } catch (_: SecurityException) {
-        }
-    }
-
-    fun hideTimer(context: Context) {
-        NotificationManagerCompat.from(context).cancel(ID_TIMER)
-    }
 
     private fun receiverIntent(context: Context, kind: String): PendingIntent =
         PendingIntent.getBroadcast(

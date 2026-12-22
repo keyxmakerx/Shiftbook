@@ -58,10 +58,6 @@ textSize: number,
  */
 wrapupAt: string | null, 
 /**
- * The "Now doing" timer is turned on.
- */
-timer: boolean, 
-/**
  * "I fill in a timesheet" (see [`Prefs::shows_timesheet`]).
  */
 useTimesheet: boolean, 
@@ -118,7 +114,7 @@ deskDays: number,
  */
 movedStay: boolean, 
 /**
- * A timer paused by locking, to pick up after unlock.
+ * Time an old timer was still holding when the timer was taken out, to offer once.
  */
 pausedTimer: PausedTimer | null, 
 /**

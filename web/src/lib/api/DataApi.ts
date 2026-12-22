@@ -64,7 +64,7 @@ export interface CommentFormat {
 
 /** Why the phone opened Shiftbook. Mirrors the desktop crate's `phone::Launch`. */
 export interface PhoneLaunch {
-  kind: 'share' | 'log' | 'timer' | 'jot' | 'due' | 'wrapup';
+  kind: 'share' | 'log' | 'jot' | 'due' | 'wrapup';
   /** The shared text, for `share`. */
   text: string | null;
 }
@@ -123,8 +123,6 @@ export interface Prefs {
   wrapupClosed: IsoDate | null;
   /** The day the wrap-up was last offered on the way out. */
   wrapupOffered: IsoDate | null;
-  /** The optional "Now doing" timer is turned on (off by default). */
-  timer: boolean;
   /** "I fill in a timesheet" (on by default): off hides the Timesheet and its reminders. */
   useTimesheet: boolean;
   /** Days a ticket can be still open before its age shows in amber (3 by default). */
@@ -133,7 +131,7 @@ export interface Prefs {
   remindAt: string | null;
   /** Phone: a wrap-up nudge at the wrap-up time (off by default). */
   wrapupNudge: boolean;
-  /** A timer paused by locking, to pick up after unlock. */
+  /** Time an old timer was still holding when the timer was taken out, to offer once. */
   pausedTimer: PausedTimer | null;
   /** Days without a change before a Jot, Daily or Meeting note moves to the archive (0 = off). */
   notesAutoArchiveDays: number;
@@ -508,7 +506,7 @@ export interface PausedTimer {
   quiet: number[];
 }
 
-/** What Stop offers to add, rounded to 15 minutes. */
+/** What to offer to add, rounded to 15 minutes. */
 export interface TimerOffer {
   minutes: number;
   /** Without the time away; only when that makes a difference. */
@@ -532,7 +530,6 @@ export type PrefKey =
   | 'day.wrapup_at'
   | 'day.wrapup_closed'
   | 'day.wrapup_offered'
-  | 'day.timer'
   | 'timesheet.use'
   | 'tickets.stale_days'
   | 'phone.remind_at'
@@ -1634,25 +1631,15 @@ export interface DataApi {
    */
   whereWasI(today: IsoDate, trigger: ResumeTrigger, awayMinutes: number): Promise<ResumeCard | null>;
 
-  // ----- timer -----
   /**
-   * What Stop offers to add for `seconds` counted, given the quiet stretches (seconds)
-   * noticed while it ran. Tauri: `timer_offer`.
+   * What to offer for the `seconds` an old timer was holding, given the quiet stretches
+   * (seconds) noticed while it ran. Tauri: `timer_offer`.
    */
   timerOffer(seconds: number, quiet: number[]): Promise<TimerOffer>;
-  /**
-   * Phone: after `seconds` in the background with the timer running, the minutes to ask
-   * about ("count it?"), or null when it's short enough to just count. Tauri: `timer_away_question`.
-   */
-  timerAwayQuestion(seconds: number): Promise<number | null>;
 
   // ----- phone (round 15); on a computer these do nothing -----
-  /** Why the phone opened Shiftbook (shared text, a shortcut, the tile, a nudge), once. Tauri: `phone_launch`. */
+  /** Why the phone opened Shiftbook (shared text, a shortcut, a nudge), once. Tauri: `phone_launch`. */
   phoneLaunch(): Promise<PhoneLaunch | null>;
-  /** Seconds in the background since `phoneTimerAway(true, …)`, then forgotten. Tauri: `phone_away_seconds`. */
-  phoneAwaySeconds(): Promise<number>;
-  /** Show the running timer in the notification and the tile (or take it away). Tauri: `phone_timer_away`. */
-  phoneTimerAway(on: boolean, seconds: number): Promise<void>;
   /** May Shiftbook notify? Asks the user the first time (Android 13 on). Tauri: `phone_allow_notifications`. */
   phoneAllowNotifications(): Promise<boolean>;
   /** Plan the next due reminder and wrap-up nudge. Tauri: `plan_nudges`. */

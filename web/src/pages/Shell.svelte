@@ -20,7 +20,7 @@
   import PaperMenu from '../components/PaperMenu.svelte';
   import OtherDayBar from '../components/OtherDayBar.svelte';
   import Ribbon from '../components/Ribbon.svelte';
-  import TimerBar from '../components/TimerBar.svelte';
+  import HeldTime from '../components/HeldTime.svelte';
   import ShortcutOverlay from '../components/ShortcutOverlay.svelte';
   import Toast from '../components/Toast.svelte';
   import AskText from '../components/AskText.svelte';
@@ -167,7 +167,7 @@
 
 <div class="app">
   <Ribbon onLock={lockByHand} onCapture={() => (app.captureOpen = true)} />
-  <TimerBar />
+  <HeldTime />
   <OtherDayBar />
   <main class="stage">
     {#if problem}

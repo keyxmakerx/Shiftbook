@@ -2,7 +2,7 @@
 import type { Minutes } from "./Minutes";
 
 /**
- * What Stop offers to add.
+ * What to offer to add.
  */
 export type TimerOffer = { 
 /**

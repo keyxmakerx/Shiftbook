@@ -40,8 +40,6 @@ pub const KEY_DAY_TARGETS: &str = "day.targets";
 pub const KEY_TEXT_SIZE: &str = "ui.text_size";
 /// End-of-day wrap-up time `HH:MM` (24-hour), or blank when it's off.
 pub const KEY_WRAPUP_AT: &str = "day.wrapup_at";
-/// The optional "Now doing" timer: `true` or `false` (off by default).
-pub const KEY_TIMER: &str = "day.timer";
 /// "I fill in a timesheet": `true` or `false` (on by default; round 21). Off hides the
 /// Timesheet, its codes and the "needs a code" reminders for someone who only wants a log.
 pub const KEY_USE_TIMESHEET: &str = "timesheet.use";
@@ -61,7 +59,7 @@ pub const KEY_WRAPUP_NUDGE: &str = "phone.wrapup_nudge";
 pub const KEY_WRAPUP_CLOSED: &str = "day.wrapup_closed";
 /// The day the wrap-up was last offered on the way out (`YYYY-MM-DD`, or empty): once a day.
 pub const KEY_WRAPUP_OFFERED: &str = "day.wrapup_offered";
-/// A timer paused by locking (see [`PausedTimer`]), or blank.
+/// Time an old timer was still holding (see [`PausedTimer`]), or blank.
 pub const KEY_TIMER_PAUSED: &str = "timer.paused";
 /// Open windows and where they are (see [`crate::windows`]), or blank.
 pub const KEY_WINDOWS: &str = "ui.windows";
@@ -251,8 +249,6 @@ pub struct Prefs {
     pub text_size: u32,
     /// Wrap-up time `HH:MM`, `None` when off.
     pub wrapup_at: Option<String>,
-    /// The "Now doing" timer is turned on.
-    pub timer: bool,
     /// "I fill in a timesheet" (see [`Prefs::shows_timesheet`]).
     pub use_timesheet: bool,
     /// Phone: due reminder time `HH:MM`, `None` when off.
@@ -281,7 +277,7 @@ pub struct Prefs {
     pub desk_days: u32,
     /// Cards the owner moved stay until put away (otherwise they leave after `desk_days`).
     pub moved_stay: bool,
-    /// A timer paused by locking, to pick up after unlock.
+    /// Time an old timer was still holding when the timer was taken out, to offer once.
     pub paused_timer: Option<PausedTimer>,
     /// Days without a change before a note moves to the archive (0 = off).
     pub notes_auto_archive_days: u32,
@@ -334,7 +330,6 @@ impl Default for Prefs {
             wrapup_nudge: false,
             wrapup_closed: None,
             wrapup_offered: None,
-            timer: false,
             use_timesheet: true,
             quick_unlock: false,
             block_copy: true,
@@ -443,9 +438,9 @@ pub fn validate_pref(key: &str, value: &str) -> Result<String, CoreError> {
         KEY_THEME => ok(&["system", "light", "dark"]),
         KEY_MOTION => ok(&["still", "calm", "lively"]),
         KEY_GROUP_BY => ok(&["code", "project"]),
-        KEY_COMMENT_TICKETS | KEY_TIMER | KEY_USE_TIMESHEET | KEY_WRAPUP_NUDGE
-        | KEY_QUICK_UNLOCK | KEY_BLOCK_COPY | KEY_HIDE_SCREENSHOTS | KEY_RIGHT_DRAG
-        | KEY_DESK_MOVED_STAY | KEY_DAILY_MEETINGS | KEY_DAILY_BROUGHT => ok(&["true", "false"]),
+        KEY_COMMENT_TICKETS | KEY_USE_TIMESHEET | KEY_WRAPUP_NUDGE | KEY_QUICK_UNLOCK
+        | KEY_BLOCK_COPY | KEY_HIDE_SCREENSHOTS | KEY_RIGHT_DRAG | KEY_DESK_MOVED_STAY
+        | KEY_DAILY_MEETINGS | KEY_DAILY_BROUGHT => ok(&["true", "false"]),
         KEY_TICKET_STALE_DAYS => match v.parse::<u32>() {
             Ok(n) if (1..=MAX_TICKET_STALE_DAYS).contains(&n) => Ok(n.to_string()),
             _ => Err(invalid(value)),
@@ -593,7 +588,6 @@ pub fn prefs_from_settings<K: AsRef<str>, V: AsRef<str>>(settings: &[(K, V)]) ->
             }
             KEY_TEXT_SIZE => prefs.text_size = v.parse().unwrap_or(DEFAULT_TEXT_SIZE),
             KEY_WRAPUP_AT => prefs.wrapup_at = Some(v).filter(|t| !t.is_empty()),
-            KEY_TIMER => prefs.timer = v == "true",
             KEY_USE_TIMESHEET => prefs.use_timesheet = v != "false",
             KEY_DAILY_MEETINGS => prefs.daily_meetings = v != "false",
             KEY_DAILY_BROUGHT => prefs.daily_brought = v != "false",
@@ -809,7 +803,6 @@ mod tests {
         assert_eq!(p.motion, Motion::Calm);
         assert_eq!(p.auto_lock_minutes, 15);
         assert!(p.comment.include_tickets);
-        assert!(!p.timer, "the timer is off unless turned on");
         assert_eq!(p.paused_timer, None);
         assert_eq!(p.notes_auto_archive_days, 90);
         assert_eq!(p.comment.separator, "; ");
@@ -997,9 +990,7 @@ mod tests {
     }
 
     #[test]
-    fn timer_on_and_paused() {
-        assert_eq!(validate_pref(KEY_TIMER, "true"), Ok("true".into()));
-        assert!(validate_pref(KEY_TIMER, "yes").is_err());
+    fn switches_reminders_and_held_time() {
         assert_eq!(
             validate_pref(KEY_USE_TIMESHEET, "false"),
             Ok("false".into())
@@ -1019,8 +1010,7 @@ mod tests {
         assert_eq!(validate_pref(KEY_TIMER_PAUSED, &stored), Ok(stored.clone()));
         assert_eq!(validate_pref(KEY_TIMER_PAUSED, ""), Ok(String::new()));
         assert!(validate_pref(KEY_TIMER_PAUSED, "12:00 start").is_err());
-        let p = prefs_from_settings(&[("day.timer", "true"), ("timer.paused", stored.as_str())]);
-        assert!(p.timer);
+        let p = prefs_from_settings(&[("timer.paused", stored.as_str())]);
         assert_eq!(p.paused_timer.map(|t| t.seconds), Some(3700));
     }
 }

@@ -112,10 +112,6 @@ works the way it does is in `DECISIONS.md`.
   it's done (Other time… puts it in Log work), Switch to go back, and the rest of your list
   kept underneath with its ticks. Logging it ticks it off and the next one comes up.
   **Later** hides it until the next unlock.
-- **Timer (optional, off by default):** turn it on in Settings → Your day. ▶ Start on one of
-  today's entries runs a small clock under the top bar; ■ Stop offers to add the time rounded
-  to 15 minutes, and to leave out stretches of 5 minutes or more away from the keyboard. Only
-  minutes are saved. Locking pauses it.
 - **Details drawer:** click an entry to change its title, hours, project, category, tickets
   (paste several at once), notes and your own custom fields.
 - **Capture:** Ctrl+Space anywhere in the app, then one line such as
@@ -176,8 +172,8 @@ works the way it does is in `DECISIONS.md`.
   week (tab-separated), tick-offs that are remembered, an ENTERED stamp, effort per project and
   warnings (no code yet, a weekday with nothing logged, a day over 12 h).
 - **Work, Home or Both:** the first run asks what Shiftbook is for (Settings → Look changes it).
-  Then **A few helpers** offers the end-of-day wrap-up (ticked, at 5 pm), the timer, “I fill in
-  a timesheet” and the days you work; Skip changes nothing, and all four are in Settings → Your
+  Then **A few helpers** offers the end-of-day wrap-up (ticked, at 5 pm), “I fill in
+  a timesheet” and the days you work; Skip changes nothing, and all three are in Settings → Your
   day. With “I fill in a timesheet” off, the Timesheet tab, its settings and the “needs a code”
   reminders are hidden (your entries and codes stay as they are).
   Home turns the hours targets off, hides the Timesheet, uses everyday words and gives Log work a
@@ -198,7 +194,7 @@ works the way it does is in `DECISIONS.md`.
 - **Lists:** shopping, packing or "before we go away" lists. Paste several lines at once; **Reset
   for next time** unticks everything and keeps the items.
 - **Settings:** Look (theme, motion, accent, text size, project colours), Your day (targets,
-  wrap-up, timer), Projects (add, rename, colour,
+  wrap-up), Projects (add, rename, colour,
   default timesheet code, archive), Timesheet (your codes, category → code, comment format,
   grouping), Responses (saved messages for tickets), Fields (custom fields for entries: text, number, choice, link — link fields for tickets with a ticket prefix
   such as `PROJ-` give matching tickets an ↗ that opens their link in your browser, and a
@@ -222,6 +218,6 @@ works the way it does is in `DECISIONS.md`.
   (**Jump back to something you had open…**), where the list waits for ↑ ↓ and Enter or a
   click. The list is kept in memory only and starts again each time you unlock.
 
-Not in the alpha yet: Planner, pictures in notes, the meeting canvas, Word (.docx) MOP import, OneNote import, the notes map, a global (outside the app)
+Not in the alpha yet: pictures in notes, the meeting canvas, Word (.docx) MOP import, OneNote import, the notes map, a global (outside the app)
 capture shortcut, export/import, the picture editor, bundled fonts and signed installers.
 See “Known gaps in alpha” in `ROADMAP.md`.

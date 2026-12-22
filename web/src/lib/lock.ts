@@ -3,7 +3,7 @@ import { clearCopiedSecret } from './clipboard';
 
 const beforeLock: (() => Promise<void>)[] = [];
 
-/** Run `save` just before locking (for example to keep a running timer as paused). */
+/** Run `save` just before locking (for example text still being typed). */
 export function onBeforeLock(save: () => Promise<void>): void {
   beforeLock.push(save);
 }

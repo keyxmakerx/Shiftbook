@@ -10,14 +10,13 @@
   import { api } from '../lib/api';
   import type { Entry, TrayItem } from '../lib/api';
   import { bringUpSection, followWords } from '../lib/bringUp';
-  import { addEntryTime, canTime, moveEntryTo, moveEntryToRepeating } from '../lib/entryActions';
+  import { addEntryTime, moveEntryTo, moveEntryToRepeating } from '../lib/entryActions';
   import { openMenu, type MenuSpec } from '../lib/menu.svelte';
   import { newProjectChoice } from '../lib/newProject';
   import { app, attempt, projectById, projectColor, putEntry, refresh } from '../lib/store.svelte';
   import { repeating, repeatingChoices } from '../lib/repeating.svelte';
   import { setTrayDone, setTrayProject, setTrayRepeating } from '../lib/trayActions';
   import { openWindow } from '../lib/windows.svelte';
-  import { startTimer, stopTimer, timer } from '../lib/timer.svelte';
   import { responseButton } from '../lib/responses';
   import { toast } from '../lib/toast.svelte';
   import Icon from './Icon.svelte';
@@ -79,7 +78,6 @@
   const thing = $derived(recurringId ? (repeating.items.find((r) => r.id === recurringId) ?? null) : null);
   // A tray roll-up's project comes from its tickets, so it isn't picked here.
   const canPickProject = $derived(!entry?.isTray);
-  const timing = $derived(!!entry && timer.running && timer.target?.entryId === entry.id);
 
   async function save() {
     saving = null;
@@ -319,12 +317,6 @@
         <button type="button" onclick={() => void addEntryTime(entry, 30)}>+30m</button>
         <button type="button" onclick={() => void addEntryTime(entry, 60)}>+1h</button>
       </span>
-    {/if}
-    {#if entry && canTime(entry)}
-      <button type="button" class="act" class:ok={timing} onclick={() => void (timing ? stopTimer() : startTimer(entry))}>
-        <Icon name="play" size={13} />
-        {timing ? 'Stop the timer' : 'Start the timer'}
-      </button>
     {/if}
     <button type="button" class="act" onclick={(e) => openMenu(e.currentTarget as HTMLElement, menu())}>
       <Icon name="more" size={15} /> More

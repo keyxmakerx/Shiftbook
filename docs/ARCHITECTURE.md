@@ -96,7 +96,7 @@
 | `boards` | Boards you step into from the Desk (projects, meeting series, Daily notes, folders, Archive) |
 | `nextup`, `resume` | The wrap-up's next-up list and Bring up; when "Where was I?" shows and what it offers |
 | `bell`, `meetings`, `pins` | What the bell lists; repeating meetings and their reminders; pins on the bottom bar |
-| `windows`, `timer` | Pop-out windows; the optional Now doing timer |
+| `windows`, `timer` | Pop-out windows; rounding measured time, and time an old timer still held (the timer went in round 24) |
 | `responses`, `wipe` | Saved responses; the word that confirms Delete all data |
 
 Interpretations made where the spec is silent:
@@ -242,7 +242,7 @@ plugin is `dialog`, called from Rust (the WebView gets no dialog permission).
 |---|---|
 | `lib.rs`, `session.rs`, `backoff.rs` | The vault: setup, unlock (with back-off), lock, change password, recovery key, delete all data; backups |
 | `protect.rs` | Screenshot protection and the timed allow |
-| `api.rs` | Preferences, projects, entries and tickets, Log work, capture and Find, the tray, ribbon, crib sheet, timesheet codes, custom fields, Inbox, responses, next up, Where was I?, the timer |
+| `api.rs` | Preferences, projects, entries and tickets, Log work, capture and Find, the tray, ribbon, crib sheet, timesheet codes, custom fields, Inbox, responses, next up, Where was I? |
 | `notes.rs` | Notes |
 | `canvas.rs`, `boards.rs` | The Desk (cards, areas, boxes, links, piles, drawers, Tidy) and boards; the Desk itself is built by `shiftbook_app::desk` |
 | `meetings.rs`, `pins.rs` | Meeting series and the bell; pins |

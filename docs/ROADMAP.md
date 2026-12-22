@@ -35,7 +35,7 @@ M5, quick capture inside the app, the Done tickets tray, custom fields and the p
 the README for what it does.
 
 ### Known gaps in alpha
-- **Planner** (week/month/year): hidden until it is built. **Canvas:** steps 1 to 4 of 5 are built
+- **Canvas:** steps 1 to 4 of 5 are built
   (it is the Desk: piles, drawers and full-screen boards with the Archive too), plus boxes, the
   toolbox and folding from round 12; the meeting canvas and pictures in notes are next (see
   `docs/CANVAS.md`).
@@ -64,9 +64,8 @@ the README for what it does.
   came in round 15); custom
   fields on tickets and projects can be defined (link fields already work on tickets) but values
   can only be filled in on entries; the tray's plain roll-up entry starts with no project (a ticket
-  given a project rolls up under it); the Planner
-  has no keyboard shortcut yet (round 18: 1 to 3 are the tabs Desk, Day and Timesheet, 4 opens
-  the Organise menu with Tickets, Projects, Repeating and Lists (Notes became a tab on 6 Nov 2026), and Ctrl , is Settings).
+  given a project rolls up under it). Keys (round 18): 1 to 3 are the tabs Desk, Day and Timesheet, 4 opens
+  the Organise menu with Tickets, Projects, Repeating and Lists (Notes became a tab on 6 Nov 2026), and Ctrl , is Settings.
 
 ## Phase 2 — Hosted (only if adopted by the team)
 - **S1** `apps/server` with Axum reusing core/storage; Postgres migrations verified in CI.
