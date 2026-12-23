@@ -117,7 +117,6 @@ fn main() {
             "canvas",
             "canvas_move",
             "board",
-            "board_move",
             "pins",
             "project_glances",
             "mop_templates",

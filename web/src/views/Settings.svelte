@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Settings: Look, Your day, Projects, Timesheet, Notes, Fields, Responses, Meetings, Backups,
+  // Settings: Look, Your day, Timesheet, Notes, Fields, Responses, Meetings, Backups,
   // Phone and computer, and Security.
   import Icon from '../components/Icon.svelte';
   import type { IconName } from '../lib/icons';
@@ -11,7 +11,6 @@
   import Fields from './customize/Fields.svelte';
   import Look from './customize/Look.svelte';
   import NotesSettings from './customize/NotesSettings.svelte';
-  import Projects from './customize/Projects.svelte';
   import Responses from './customize/Responses.svelte';
   import Meetings from './customize/Meetings.svelte';
   import Security from './customize/Security.svelte';
@@ -22,7 +21,6 @@
   const ALL_SECTIONS: { id: SettingsSection; label: string; icon: IconName }[] = [
     { id: 'look', label: 'Look', icon: 'palette' },
     { id: 'day', label: 'Your day', icon: 'clock' },
-    { id: 'projects', label: 'Projects', icon: 'folder' },
     { id: 'timesheet', label: 'Timesheet', icon: 'sheet' },
     { id: 'notes', label: 'Notes', icon: 'note' },
     { id: 'fields', label: 'Fields', icon: 'sliders' },
@@ -70,8 +68,6 @@
           <Look />
         {:else if section === 'day'}
           <YourDay />
-        {:else if section === 'projects'}
-          <Projects />
         {:else if section === 'timesheet'}
           <TimesheetSettings />
         {:else if section === 'notes'}

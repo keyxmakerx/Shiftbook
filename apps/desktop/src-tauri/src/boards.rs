@@ -1,13 +1,12 @@
 //! Commands for boards (rounds 8 and 12): the full screen you step into from the Desk, with
-//! the boards inside it, its cards and, for a project, its time. Which records belong to
+//! the boards inside it, and its cards. Which records belong to
 //! which board is a rule in `shiftbook_core::boards`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use serde::Serialize;
 use shiftbook_core::boards::{boards_for, Board, Facts, BOARD_DAYS};
-use shiftbook_core::canvas::{auto_place, CardKind, ROW_CARDS};
-use shiftbook_core::model::EntryTarget;
+use shiftbook_core::canvas::CardKind;
 use shiftbook_core::notes::NoteKind;
 use shiftbook_storage::SqliteStore;
 use tauri::State;
@@ -55,16 +54,10 @@ pub struct BoardView {
     color: Option<String>,
     /// From the Desk down to this board.
     trail: Vec<CrumbView>,
-    /// It has a canvas of its own (the lists of boards don't).
-    has_canvas: bool,
     /// The boards inside it.
     children: Vec<ChildView>,
-    /// Its cards, newest first, each with its spot on this board.
+    /// Its cards, newest first.
     cards: Vec<CardView>,
-    /// For a project: every minute logged against it.
-    minutes: Option<u32>,
-    /// For a project: its tickets still open.
-    open_tickets: usize,
     /// For an archived project.
     archived: bool,
     /// Every board from the Desk down, for the tree beside it.
@@ -274,47 +267,9 @@ pub async fn board(s: State<'_, VaultSession>, today: String, key: String) -> Re
     let tree = all.children(Board::Desk, true);
     let color = all.color(board);
 
-    let (minutes, open_tickets, archived) = match board {
-        Board::Project(id) => {
-            let since = Date::from_calendar_date(2000, time::Month::January, 1)
-                .map_err(|_| CommandError::InvalidInput)?;
-            let minutes: u32 = store
-                .list_entries(owner, since, today)
-                .await?
-                .iter()
-                .filter(|r| r.entry.is_live())
-                .filter(|r| matches!(r.entry.target, EntryTarget::Project(p) if *p.as_uuid() == id))
-                .map(|r| r.entry.minutes.0)
-                .sum();
-            // The same count as the project's card on the Projects page: every ticket of the
-            // project that isn't done, on the tray or on an entry, however old.
-            let open = store
-                .item_summaries(owner, None)
-                .await?
-                .iter()
-                .filter(|i| !i.done && i.project.is_some_and(|p| *p.as_uuid() == id))
-                .count();
-            let archived = all
-                .projects
-                .iter()
-                .any(|p| *p.id.as_uuid() == id && p.archived);
-            (Some(minutes), open, archived)
-        }
-        _ => (None, 0, false),
-    };
+    let archived = matches!(board, Board::Project(id)
+        if all.projects.iter().any(|p| *p.id.as_uuid() == id && p.archived));
 
-    // Its cards: moved ones keep their spots here; the rest are placed newest first.
-    let spots: HashMap<(CardKind, Uuid), shiftbook_storage::boards::BoardSpot> =
-        if board.has_canvas() {
-            store
-                .board_spots(owner, board)
-                .await?
-                .into_iter()
-                .map(|s| ((s.kind, s.record_id), s))
-                .collect()
-        } else {
-            HashMap::new()
-        };
     let mut mine: Vec<Pending> = all
         .records
         .into_iter()
@@ -322,56 +277,16 @@ pub async fn board(s: State<'_, VaultSession>, today: String, key: String) -> Re
         .map(|(p, _)| p)
         .collect();
     mine.sort_by(|a, b| b.created.cmp(&a.created).then(b.id.cmp(&a.id)));
-    let taken: Vec<(i32, i32)> = mine
-        .iter()
-        .filter_map(|p| spots.get(&(p.kind, p.id)).map(|s| (s.x, s.y)))
-        .collect();
-    let loose = mine
-        .iter()
-        .filter(|p| !spots.contains_key(&(p.kind, p.id)))
-        .count();
-    let mut free = auto_place(loose, &taken, ROW_CARDS).into_iter();
-    let cards = mine
-        .into_iter()
-        .map(|mut p| {
-            if let Some(s) = spots.get(&(p.kind, p.id)) {
-                (p.card.x, p.card.y, p.card.z, p.card.placed) = (s.x, s.y, s.z, true);
-            } else if let Some((x, y)) = free.next() {
-                (p.card.x, p.card.y) = (x, y);
-            }
-            p.card
-        })
-        .collect();
+    let cards = mine.into_iter().map(|p| p.card).collect();
 
     Ok(BoardView {
         key: board.key(),
         color,
         title,
         trail,
-        has_canvas: board.has_canvas(),
         children,
         cards,
-        minutes,
-        open_tickets,
         archived,
         tree,
     })
-}
-
-/// Maps to `DataApi.boardMove()`: put a card where it was dropped on a board's canvas.
-#[tauri::command]
-pub async fn board_move(
-    s: State<'_, VaultSession>,
-    key: String,
-    kind: String,
-    id: String,
-    x: i32,
-    y: i32,
-) -> Res<()> {
-    let (store, owner) = s.data().await?;
-    let board = Board::parse(&key).ok_or(CommandError::InvalidInput)?;
-    let kind: CardKind = kind.parse().map_err(|_| CommandError::InvalidInput)?;
-    let id = Uuid::parse_str(&id).map_err(|_| CommandError::InvalidInput)?;
-    store.move_on_board(owner, board, kind, id, x, y).await?;
-    Ok(())
 }

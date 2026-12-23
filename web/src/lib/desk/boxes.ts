@@ -107,7 +107,7 @@ export function boxMenu(desk: Desk, b: DeskBox): MenuSpec {
       {
         head: `${p?.name ?? 'Project'} area`,
         items: [
-          { label: 'Open full screen', icon: 'expand', act: () => openBoard(`project:${a.projectId}`) },
+          { label: 'Open the project', icon: 'expand', act: () => openBoard(`project:${a.projectId}`) },
           fold,
           // The project's colour opens in place (the daily-use review, 10 Nov).
           ...(p

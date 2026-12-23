@@ -2,13 +2,25 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## Round 27 — 23 Dec 2026 (one place for projects)
+The last merge from the feature audit (round 23), agreed the same way:
+- **Settings → Projects is gone** (changes round 21). The Projects page adds, renames, colours and
+  archives projects, and each card now has its timesheet code. A colour of your own is still in
+  Settings → Look.
+- **Open on a project's card shows its own page**, the full screen that was called its board: notes,
+  hours this week and in all, open tickets, timesheet code, latest work, and Edit. Both pages use
+  the same sums. "Projects" on that screen goes to the Projects page, not to a second list.
+- **Boards have no canvas of their own any more** (changes round 12): Notebook and List stay. The
+  audit named projects; meetings and Daily notes had the same layout, so it went there too. Only
+  the arrangement is no longer shown. Every card, note and spot is still in the database
+  (`board_cards`, unused).
+
 ## Round 26 — 23 Dec 2026 (Inbox scraps are jots)
 From the feature audit (round 23), agreed the same way:
 - **The Inbox is gone; a line saved from Capture is a jot** (changes rounds 1 and 15). Ctrl+Enter, or
   a line without hours, keeps it as a jot: on the Desk, in the Notes tab, and found by Find. A
   jot's menu has Log as entry, and everything else a note has.
-- **Scraps already saved become jots**, with their words, date, place on the Desk and on boards, and
-  links. Removed ones stay removed. The same happens to an older backup or sync file
+- **Scraps already saved become jots**, with their words, date, place on the Desk and links. Removed ones stay removed. The same happens to an older backup or sync file
   (`storage::scraps`). The `inbox_items` table stays, unused, so those still fit.
 - **Jots tidy themselves away, scraps didn't.** A jot nobody touches for 3 months goes to the
   Archive, with a week's warning. For moved scraps the 3 months start at the move.
@@ -77,8 +89,7 @@ what you think is best", so these skipped the sign-off sheet. Built first:
   A custom field only offers places where it can be filled in. On a day with nothing logged the
   wrap-up waits under Log work.
 
-Still to build from the audit: one project page, and cutting a
-  project's Board layout. Rounds 24 to 26 did the rest.
+Rounds 24 to 27 built the rest of the audit.
 
 ## Backups and restore — 21 Dec 2026 (from the data safety audit)
 How the audit's backup part was built. Choices made while building:

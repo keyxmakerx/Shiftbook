@@ -894,7 +894,6 @@ pub fn run() {
             canvas::canvas_unarchive,
             canvas::canvas_archived,
             boards::board,
-            boards::board_move,
             pins::pins,
             projects::project_glances,
             change::mop_templates,

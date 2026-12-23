@@ -149,7 +149,7 @@ Interpretations made where the spec is silent:
 | `work` | Projects, time entries, tickets, the Tickets tray and its roll-up, Log work |
 | `extras` | Timesheet codes and category defaults, crib sheet tick-offs, custom fields and values, preferences, saved responses, next up |
 | `notes` | Notes, the archive and auto-archive |
-| `canvas`, `archive`, `boards` | Where each card sits on the Desk, areas, boxes and links; cards put away; spots on each board |
+| `canvas`, `archive` | Where each card sits on the Desk, areas, boxes and links; cards put away |
 | `meetings`, `pins` | Meeting series; pins |
 | `fsutil`, `hex`, `error` | Private folders/files and atomic replace; hex helpers; `StorageError` |
 
@@ -219,7 +219,7 @@ what it adds and why.
 | `0006_canvas`, `0007_canvas_areas_links` | Card spots on the Desk; project areas and links |
 | `0008_tickets_open_and_bring_up` | Still-open tray tickets, Bring up |
 | `0009_meeting_series` | Repeating meetings |
-| `0010_canvas_boxes`, `0011_stacks_drawers`, `0012_board_spots` | Folding and labelled boxes; piles and drawers (until 0027); spots on boards |
+| `0010_canvas_boxes`, `0011_stacks_drawers`, `0012_board_spots` | Folding and labelled boxes; piles and drawers (until 0027); spots on boards (unused since round 27) |
 | `0013_pins` | Pins |
 | `0014_ticket_done` | Done / still open on tickets that belong to entries |
 | `0027_piles_and_drawers_go` | Puts what was in piles and drawers back on the Desk or in the Archive. Restoring or bringing in an older file runs it again (`archive.rs`), because those copy rows without running migrations |

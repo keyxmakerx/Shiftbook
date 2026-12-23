@@ -30,8 +30,7 @@ fn stamp(updated_at: &str) -> Result<String> {
     Ok(format_timestamp(at.max(MOVED)))
 }
 
-/// Make every live scrap a jot with its words, its place on the Desk and on boards, and its
-/// links. Does nothing when there are none.
+/// Make every live scrap a jot with its words, its place on the Desk, and its links. Does nothing when there are none.
 pub(crate) async fn scraps_to_jots(conn: &mut SqliteConnection, owner: OwnerId) -> Result<()> {
     let scraps: Vec<(String, String, String, String)> = sqlx::query_as(
         "SELECT id, text, created_at, updated_at FROM inbox_items \
@@ -67,43 +66,30 @@ pub(crate) async fn scraps_to_jots(conn: &mut SqliteConnection, owner: OwnerId) 
     move_links(conn, owner).await
 }
 
-/// Where scraps were put, on the Desk and on boards. A jot that has a spot of its own keeps it.
+/// Where scraps were put on the Desk. A jot that has a spot of its own keeps it.
 async fn move_spots(conn: &mut SqliteConnection, owner: OwnerId) -> Result<()> {
-    for (list, change, drop) in [
-        (
-            "SELECT id, updated_at FROM canvas_cards \
-             WHERE owner_id = $1 AND record_kind = 'inbox' AND deleted_at IS NULL",
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id, updated_at FROM canvas_cards \
+         WHERE owner_id = $1 AND record_kind = 'inbox' AND deleted_at IS NULL",
+    )
+    .bind(owner.to_string())
+    .fetch_all(&mut *conn)
+    .await?;
+    for (id, updated_at) in rows {
+        let at = stamp(&updated_at)?;
+        for sql in [
             "UPDATE canvas_cards SET record_kind = 'note', updated_at = $1 WHERE id = $2 \
              AND NOT EXISTS (SELECT 1 FROM canvas_cards o WHERE o.owner_id = canvas_cards.owner_id \
              AND o.record_kind = 'note' AND o.record_id = canvas_cards.record_id \
              AND o.deleted_at IS NULL)",
             "UPDATE canvas_cards SET deleted_at = $1, updated_at = $1 \
              WHERE id = $2 AND record_kind = 'inbox'",
-        ),
-        (
-            "SELECT id, updated_at FROM board_cards \
-             WHERE owner_id = $1 AND record_kind = 'inbox' AND deleted_at IS NULL",
-            "UPDATE board_cards SET record_kind = 'note', updated_at = $1 WHERE id = $2 \
-             AND NOT EXISTS (SELECT 1 FROM board_cards o WHERE o.owner_id = board_cards.owner_id \
-             AND o.board = board_cards.board AND o.record_kind = 'note' \
-             AND o.record_id = board_cards.record_id AND o.deleted_at IS NULL)",
-            "UPDATE board_cards SET deleted_at = $1, updated_at = $1 \
-             WHERE id = $2 AND record_kind = 'inbox'",
-        ),
-    ] {
-        let rows: Vec<(String, String)> = sqlx::query_as(list)
-            .bind(owner.to_string())
-            .fetch_all(&mut *conn)
-            .await?;
-        for (id, updated_at) in rows {
-            let at = stamp(&updated_at)?;
-            for sql in [change, drop] {
-                sqlx::query(sql)
-                    .bind(&at)
-                    .bind(&id)
-                    .execute(&mut *conn)
-                    .await?;
-            }
+        ] {
+            sqlx::query(sql)
+                .bind(&at)
+                .bind(&id)
+                .execute(&mut *conn)
+                .await?;
         }
     }
     Ok(())
