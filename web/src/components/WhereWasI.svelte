@@ -50,7 +50,7 @@
    *  that is logged. */
   function otherTime() {
     const on = app.now;
-    if (on) focusLog(carryOnText(on.card), null, logged(on));
+    if (on) focusLog(carryOnText(on.card), logged(on));
   }
 
   /** Switch: back to "Where was I?" with the whole list. */

@@ -5,7 +5,6 @@ import { api } from './api';
 import type {
   CustomField,
   Entry,
-  InboxItem,
   OpenAge,
   PrefKey,
   ResumeCard,
@@ -47,7 +46,6 @@ export const app = $state({
   ribbon: [] as RibbonWeek[],
   entries: [] as Entry[],
   tray: null as TrayDay | null,
-  inbox: [] as InboxItem[],
   /** Entry open in the details drawer. */
   drawer: null as string | null,
   captureOpen: false,
@@ -55,12 +53,10 @@ export const app = $state({
   organiseOpen: false,
   /** The wiki page to show (round 18), bumped by `openWiki`. */
   wikiOpen: { id: null as string | null, edit: false, serial: 0 },
-  /** Bumped to ask Log work to take focus, with optional text to put in it, and the Desk spot
-   * of the card it came from (an Inbox scrap), so the entry it makes shows there. */
+  /** Bumped to ask Log work to take focus, with optional text to put in it. */
   logFocus: {
     serial: 0,
     text: '',
-    spot: null as { x: number; y: number } | null,
     /** Log the text with this many minutes straight away (the Now card's time buttons). */
     minutes: null as number | null,
     /** Called once the text has been logged (straight away, or after a time is picked). */
@@ -207,25 +203,19 @@ export async function refreshProjects(): Promise<void> {
   app.projects = await api.listProjects();
 }
 
-export async function refreshInbox(): Promise<void> {
-  app.inbox = await api.listInbox();
-}
-
 export async function loadAll(): Promise<void> {
   app.today = toIso(new Date());
-  const [prefs, projects, codes, fields, inbox] = await Promise.all([
+  const [prefs, projects, codes, fields] = await Promise.all([
     api.loadPrefs(),
     api.listProjects(),
     api.listTimesheetCodes(),
     api.listCustomFields(),
-    api.listInbox(),
   ]);
   app.prefs = prefs;
   applyPrefs(prefs);
   app.projects = projects;
   app.codes = codes;
   app.fields = fields;
-  app.inbox = inbox;
   await Promise.all([refreshDay(), refreshRibbon(), refreshBringUpDays()]);
   app.ready = true;
 }
@@ -298,10 +288,10 @@ export function putEntry(entry: Entry): void {
   else app.entries.push(entry);
 }
 
-export function focusLog(text = '', spot: { x: number; y: number } | null = null, then: (() => void) | null = null): void {
+export function focusLog(text = '', then: (() => void) | null = null): void {
   // Log work is on the Desk, and on a phone on Day too; stay on whichever is open.
   if (!onDayView()) setView('desk');
-  app.logFocus = { serial: app.logFocus.serial + 1, text, spot, minutes: null, then };
+  app.logFocus = { serial: app.logFocus.serial + 1, text, minutes: null, then };
 }
 
 /**
@@ -310,7 +300,7 @@ export function focusLog(text = '', spot: { x: number; y: number } | null = null
  */
 export function logNow(text: string, minutes: number, then: () => void): void {
   if (!onDayView()) setView('desk');
-  app.logFocus = { serial: app.logFocus.serial + 1, text, spot: null, minutes, then };
+  app.logFocus = { serial: app.logFocus.serial + 1, text, minutes, then };
 }
 
 /** Ask whether "Where was I?" should show for this return, and show it. */

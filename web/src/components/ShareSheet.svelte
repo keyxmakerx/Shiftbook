@@ -1,32 +1,32 @@
 <script lang="ts">
   // Phone (round 15, idea C): text shared into Shiftbook from mail or a ticket app. The ticket
   // numbers are found the same way capture finds them (crates/core/src/capture.rs) and you
-  // pick where it goes: the Done tickets tray, one entry, or the Inbox as a scrap.
+  // pick where it goes: the day's list, one entry, or a jot.
   import { api } from '../lib/api';
   import { launch, openCapture } from '../lib/launch.svelte';
   import { applyTray } from '../lib/trayActions';
-  import { app, attempt, refreshInbox, setView } from '../lib/store.svelte';
+  import { app, attempt, setView } from '../lib/store.svelte';
   import { toast } from '../lib/toast.svelte';
 
-  type Where = 'tray' | 'entry' | 'scrap';
+  type Where = 'tray' | 'entry' | 'jot';
 
-  /** The Inbox keeps one line of up to 2,000 characters (crates/core/src/validate.rs). */
-  const SCRAP_CHARS = 2000;
+  /** The longest note (crates/core/src/notes.rs). */
+  const JOT_CHARS = 200_000;
 
   let tickets = $state<string[]>([]);
-  let where = $state<Where>('scrap');
+  let where = $state<Where>('jot');
 
   $effect(() => {
     const text = launch.share;
     if (text === null) return;
     tickets = [];
-    where = 'scrap';
+    where = 'jot';
     void api
       .parseCapture(text, app.today)
       .then((c) => {
         if (launch.share !== text) return;
         tickets = c.tickets;
-        where = c.tickets.length ? 'tray' : 'scrap';
+        where = c.tickets.length ? 'tray' : 'jot';
       })
       .catch(() => undefined);
   });
@@ -47,12 +47,12 @@
       setView('desk');
       openCapture(`15m ${tickets.length ? tickets.join(' ') : firstLine.slice(0, 80)}`);
     } else {
-      const line = text.replace(/\s+/g, ' ').trim().slice(0, SCRAP_CHARS);
-      const item = await attempt(() => api.addInbox(line));
-      if (!item) return;
-      await attempt(refreshInbox);
-      toast('Saved to the Inbox', 'Undo', () => {
-        void attempt(() => api.setInboxDeleted(item.id, true)).then(() => attempt(refreshInbox));
+      const body = [...text.trim()].slice(0, JOT_CHARS).join('');
+      const note = await attempt(() => api.createNote({ kind: 'jot', title: '', body, projectId: null, tags: '' }));
+      if (!note) return;
+      app.changed++;
+      toast('Kept as a jot. It’s in Notes too.', 'Undo', () => {
+        void attempt(() => api.setNoteDeleted(note.id, true)).then(() => app.changed++);
       });
     }
   }
@@ -81,8 +81,8 @@
         <span><b>Log as one entry</b><small>Opens capture so you can set the time</small></span>
       </label>
       <label class="choice">
-        <input type="radio" name="share-where" value="scrap" bind:group={where} />
-        <span><b>Save the text as a scrap</b><small>In the Inbox, for later</small></span>
+        <input type="radio" name="share-where" value="jot" bind:group={where} />
+        <span><b>Keep the text as a jot</b><small>In Notes, for later</small></span>
       </label>
     </div>
     <div class="acts">

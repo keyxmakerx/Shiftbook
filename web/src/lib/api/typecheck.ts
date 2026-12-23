@@ -42,7 +42,6 @@ import type { SplitView as GenSplit } from './generated/SplitView';
 import type { OpenAge as GenOpenAge } from './generated/OpenAge';
 import type { FrequencyView as GenFrequency } from './generated/FrequencyView';
 import type { GroupBy as GenGroupBy } from './generated/GroupBy';
-import type { InboxView as GenInboxItem } from './generated/InboxView';
 import type { ItemView as GenItemSummary } from './generated/ItemView';
 import type { KindCodeView as GenKindCode } from './generated/KindCodeView';
 import type { MarkedView as GenMarkedDone } from './generated/MarkedView';
@@ -151,7 +150,6 @@ export type Checks = [
   Assert<Same<Ui.OpenAge, GenOpenAge>>,
   Assert<Same<Ui.Frequency, GenFrequency>>,
   Assert<Same<Ui.GroupBy, GenGroupBy>>,
-  Assert<Same<Ui.InboxItem, GenInboxItem>>,
   Assert<Same<Ui.ItemSummary, GenItemSummary>>,
   Assert<Same<Ui.KindCode, GenKindCode>>,
   Assert<Same<Ui.MarkedDone, GenMarkedDone>>,

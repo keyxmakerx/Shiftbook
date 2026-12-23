@@ -32,7 +32,6 @@ export function keepDeskLive(desk: Desk) {
     void app.changed;
     void app.entries;
     void app.tray;
-    void app.inbox;
     void app.ribbon;
     untrack(() => void desk.load());
   });

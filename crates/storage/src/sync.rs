@@ -98,7 +98,7 @@ pub struct SyncReport {
     pub new_projects: u64,
     /// Projects edited there more recently.
     pub changed_projects: u64,
-    /// Everything else new or changed (tickets, the tray, scraps, codes…).
+    /// Everything else new or changed (tickets, the tray, codes…).
     pub other: u64,
     /// Things deleted there that are still here (they can be brought back).
     pub deleted: u64,
@@ -405,6 +405,7 @@ pub async fn merge_backup(
         .await?;
     for owner in &owners {
         crate::comeback::join_ticket_days(&mut tx, owner_id(owner)?).await?;
+        crate::scraps::scraps_to_jots(&mut tx, owner_id(owner)?).await?;
     }
 
     if apply {

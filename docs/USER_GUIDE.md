@@ -8,7 +8,7 @@ works the way it does is in `DECISIONS.md`.
   Ctrl+L and auto-lock after idle (minutes are set in Settings → Security). After unlocking with
   the recovery key you choose a new password straight away. Screenshots, screen sharing and
   copying text out are blocked by default; the **Protected** pill allows them for 10 minutes.
-- **Desk (the Canvas, home):** your entries, tickets, notes and Inbox scraps as paper cards
+- **Desk (the Canvas, home):** your entries, tickets and notes as paper cards
   you arrange. It opens at 100% on today's cards. Drag to move (it's remembered), drag empty
   paper or Shift + scroll to pan, scroll to zoom, **Fit** (it stops at 80% so the cards stay
   readable). New cards take the next free spot inside the part of the Desk you can see (when
@@ -114,8 +114,8 @@ works the way it does is in `DECISIONS.md`.
   (paste several at once), notes and your own custom fields.
 - **Capture:** Ctrl+Space anywhere in the app, then one line such as
   `1.5h firewall cleanup CHG0012345 #network yesterday`. Enter logs it; Ctrl+Enter (or a line
-  without hours) saves it to the Inbox. Type without a time to **Find**: the same box searches
-  your entries, Inbox scraps, notes and commands. Logging to another day leaves you on the day
+  without hours) keeps it as a jot, on the Desk and in Notes. Type without a time to **Find**: the same box searches
+  your entries, notes and commands. Logging to another day leaves you on the day
   you were looking at; the message says where it went, with **Show it** and Undo. Whenever the
   panel shows a day that isn't today, a strip under the ribbon says so, with **Back to
   today**.

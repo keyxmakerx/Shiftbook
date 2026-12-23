@@ -3,4 +3,4 @@
 /**
  * What a card shows.
  */
-export type CardKind = "entry" | "tray" | "note" | "inbox";
+export type CardKind = "entry" | "tray" | "note";

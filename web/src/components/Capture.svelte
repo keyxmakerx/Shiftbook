@@ -2,13 +2,13 @@
   // Capture (Ctrl+Space): one line such as "1.5h firewall cleanup CHG0012345 #network
   // yesterday". The app reads it as you type (crates/core/src/capture.rs) and shows chips.
   // A line with hours logs on Enter. Anything else is a search (round 7): matching
-  // entries, Inbox scraps and commands appear below, ranked by crates/core/src/search.rs.
-  // Ctrl+Enter, or Enter with nothing found, saves the line to the Inbox. Round 15: "/" opens
+  // entries, notes and commands appear below, ranked by crates/core/src/search.rs.
+  // Ctrl+Enter, or Enter with nothing found, keeps the line as a jot (round 26). Round 15: "/" opens
   // it too, every action the app has is a command here (grouped Go to / Do / Settings), a
   // day such as "last friday" or "12 oct" offers that day, and "help" lists everything.
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
-  import type { Capture, Entry, InboxItem, MeetingSeries, MopRun, Note, TrayItem } from '../lib/api';
+  import type { Capture, Entry, MeetingSeries, MopRun, Note, TrayItem } from '../lib/api';
   import { openBoard } from '../lib/boards.svelte';
   import { loggedRow, redoLogged, undoLogged } from '../lib/logged';
   import { toIsoDate } from '../lib/dates';
@@ -21,13 +21,11 @@
     app,
     attempt,
     flashEntry,
-    focusLog,
     openNote,
     openWiki,
     projectById,
     projectColor,
     refresh,
-    refreshInbox,
     ribbonDay,
     ribbonWeekOf,
     selectDay,
@@ -75,7 +73,6 @@
 
   type Hit =
     | { kind: 'entry'; entry: Entry }
-    | { kind: 'scrap'; item: InboxItem }
     | { kind: 'note'; note: Note }
     | { kind: 'ticket'; ticket: TrayItem }
     | { kind: 'mop'; run: MopRun }
@@ -332,7 +329,6 @@
               // A template straight onto a found ticket (tickets whose MOP is listed above are skipped).
               ...mopHits(found.tickets, mopsFor(now)),
               ...found.notes.filter((n) => !inWiki(n)).map((note): Hit => ({ kind: 'note', note })),
-              ...found.inbox.map((item): Hit => ({ kind: 'scrap', item })),
             ]
           : []),
         ...grouped(ranked).map((command): Hit => ({ kind: 'command', command })),
@@ -375,14 +371,14 @@
     flashEntry(id);
   }
 
-  async function toInbox(line: string) {
-    const item = await attempt(() => api.addInbox(line));
-    if (!item) return;
+  /** Keep the line as a jot: on the Desk, and in Notes. */
+  async function toJot(line: string) {
+    const note = await attempt(() => api.createNote({ kind: 'jot', title: '', body: line, projectId: null, tags: '' }));
+    if (!note) return;
     close();
-    await attempt(refreshInbox);
-    toast('Saved to the Inbox', 'Undo', () => {
-      void attempt(() => api.setInboxDeleted(item.id, true)).then(() => attempt(refreshInbox));
-    }, () => void attempt(() => api.setInboxDeleted(item.id, false)).then(() => attempt(refreshInbox)));
+    app.changed++;
+    const set = (deleted: boolean) => void attempt(() => api.setNoteDeleted(note.id, deleted)).then(() => app.changed++);
+    toast('Kept as a jot. It’s in Notes too.', 'Undo', () => set(true), () => set(false));
   }
 
   async function open(hit: Hit) {
@@ -409,26 +405,21 @@
       await openDay(hit.entry.date);
       flashEntry(hit.entry.id);
       app.drawer = hit.entry.id;
-    } else {
-      // A scrap moves into Log work so a time can be picked, like "Log it" on the Inbox card.
-      const id = hit.item.id;
-      if (await attempt(() => api.setInboxDeleted(id, true).then(() => true))) await attempt(refreshInbox);
-      focusLog(hit.item.text);
     }
   }
 
-  async function submit(toInboxAnyway: boolean) {
+  async function submit(jotAnyway: boolean) {
     const line = text.trim();
     if (!line) return;
     // "undo" and "help" are words for Find, not something to keep.
-    if (!toInboxAnyway && hits.length === 0 && ['undo', 'help'].includes(line.toLowerCase())) return;
-    if (!toInboxAnyway && !logging && hits[sel]) {
+    if (!jotAnyway && hits.length === 0 && ['undo', 'help'].includes(line.toLowerCase())) return;
+    if (!jotAnyway && !logging && hits[sel]) {
       await open(hits[sel]);
       return;
     }
     const parsed = seen ?? (await api.parseCapture(line, app.today).catch(() => null));
-    if (toInboxAnyway || !parsed || parsed.minutes === null) {
-      await toInbox(line);
+    if (jotAnyway || !parsed || parsed.minutes === null) {
+      await toJot(line);
       return;
     }
     const minutes = parsed.minutes;
@@ -479,9 +470,7 @@
           ? inWiki(hit.note)
             ? 'Wiki'
             : 'Notes'
-          : hit.kind === 'scrap'
-            ? 'Inbox'
-            : hit.kind === 'day'
+          : hit.kind === 'day'
               ? 'Days'
               : hit.kind === 'change'
                 ? 'Recent changes, newest first'
@@ -547,7 +536,7 @@
     {:else if text.trim().toLowerCase() === 'undo' && hits.length === 0}
       <span class="none">Nothing to undo yet. Changes with an Undo button show here.</span>
     {:else if text.trim() && hits.length === 0}
-      <span class="none">Nothing found. <span class="kbd">Enter</span> saves it to the Inbox; add a time like 30m to log it.</span>
+      <span class="none">Nothing found. <span class="kbd">Enter</span> keeps it as a jot; add a time like 30m to log it.</span>
     {/if}
   </div>
   {#if !logging && hits.length > 0}
@@ -610,9 +599,6 @@
               {@const rd = ribbonDay(hit.date)}
               <span class="what"><b>Go to {longDay(hit.date)}</b><small>Day{rd ? ` · ${fmtMinutes(rd.minutes)}` : ''}</small></span>
             {/if}
-          {:else if hit.kind === 'scrap'}
-            <i class="dot" style:--c="var(--warn)"></i>
-            <span class="what"><b>{hit.item.text}</b><small>Inbox · Enter puts it in Log work</small></span>
           {:else}
             <i class="dot cmd" aria-hidden="true">›</i>
             <span class="what"><b>{hit.command.label}</b></span>
@@ -642,7 +628,7 @@
         </div>
       {/if}
       <div class="row acts">
-        <button type="button" class="btn" tabindex={app.captureOpen ? 0 : -1} disabled={!text.trim()} onclick={() => void submit(true)}>Save as scrap</button>
+        <button type="button" class="btn" tabindex={app.captureOpen ? 0 : -1} disabled={!text.trim()} onclick={() => void submit(true)}>Keep as a jot</button>
         <button type="button" class="btn primary" tabindex={app.captureOpen ? 0 : -1} disabled={!text.trim()} onclick={() => void submit(false)}>
           {logging ? `Log ${fmtMinutes(seen?.minutes ?? 0)}` : hits.length ? 'Open' : 'Save'}
         </button>
@@ -656,9 +642,9 @@
         <span><span class="kbd">↑ ↓</span> choose</span>
         <span><span class="kbd">Enter</span> open</span>
       {:else}
-        <span><span class="kbd">Enter</span> log it, or save to the Inbox</span>
+        <span><span class="kbd">Enter</span> log it, or keep it as a jot</span>
       {/if}
-      <span><span class="kbd">Ctrl Enter</span> to Inbox</span>
+      <span><span class="kbd">Ctrl Enter</span> keep as a jot</span>
       <span><span class="kbd">Esc</span> close</span>
       <span class="tip">Type “help” for everything Find can do</span>
     </div>

@@ -4,7 +4,7 @@ import { MAX_TICKET_CHOICES, moreLines, ticketChoices } from './putOnTicket';
 
 const base = {
   x: 0, y: 0, z: 0, placed: false, inBox: null, donePile: false,
-  entry: null, note: null, inbox: null, work: [], workMinutes: null, folded: [], justToday: true,
+  entry: null, note: null, work: [], workMinutes: null, folded: [], justToday: true,
 };
 const ticket = (id: string, date: string, done = false): CanvasCard => ({
   ...base,

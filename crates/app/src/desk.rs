@@ -11,8 +11,8 @@ use shiftbook_core::canvas::{
     LinkReason, LinkText, MemberState, TrayPlace, ORIGIN,
 };
 use shiftbook_core::dates::format_date;
-use shiftbook_core::ids::{InboxItemId, NoteId, OwnerId, ProjectId, TimeEntryId, TrayItemId};
-use shiftbook_core::model::{CustomField, InboxItem, Note, TrayItem};
+use shiftbook_core::ids::{NoteId, OwnerId, ProjectId, TimeEntryId, TrayItemId};
+use shiftbook_core::model::{CustomField, Note, TrayItem};
 use shiftbook_core::notes::shows_on_desk;
 use shiftbook_storage::canvas::{pair, CanvasSpot, CardRef};
 use shiftbook_storage::work::EntryRecord;
@@ -21,8 +21,7 @@ use time::{Date, Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::views::{
-    entry_view, inbox_view, links_for, note_view, tray_item_view, EntryView, InboxView, NoteView,
-    TrayItemView,
+    entry_view, links_for, note_view, tray_item_view, EntryView, NoteView, TrayItemView,
 };
 
 type Result<T> = std::result::Result<T, StorageError>;
@@ -55,7 +54,6 @@ pub struct CardView {
     pub entry: Option<EntryView>,
     pub tray: Option<TrayCardView>,
     pub note: Option<NoteView>,
-    pub inbox: Option<InboxView>,
     /// For an entry: the same work on other days, folded into this card (round 14), newest
     /// first. This card shows the newest.
     pub work: Vec<EntryView>,
@@ -188,7 +186,6 @@ pub fn blank(kind: CardKind, id: Uuid) -> CardView {
         entry: None,
         tray: None,
         note: None,
-        inbox: None,
         work: Vec::new(),
         work_minutes: None,
         folded: Vec::new(),
@@ -289,31 +286,6 @@ pub fn note_card(note: Note, now: OffsetDateTime, after: u32) -> Pending {
     }
 }
 
-pub fn inbox_card(scrap: InboxItem) -> Pending {
-    let id = *scrap.id.as_uuid();
-    let link = LinkText {
-        tickets: Vec::new(),
-        text: scrap.text.clone(),
-    };
-    let created = scrap.created_at;
-    let mut card = blank(CardKind::Inbox, id);
-    card.inbox = Some(inbox_view(scrap));
-    Pending {
-        kind: CardKind::Inbox,
-        id,
-        created,
-        first: created,
-        date: created.date(),
-        link,
-        open: false,
-        project: None,
-        title: String::new(),
-        minutes: 0,
-        spot_of: None,
-        card,
-    }
-}
-
 /// A record that has gone (deleted since) counts as nothing, not an error.
 pub fn skip_missing<T>(found: std::result::Result<T, StorageError>) -> Result<Option<T>> {
     match found {
@@ -344,15 +316,6 @@ pub async fn card_for(
         CardKind::Note => skip_missing(store.get_note(owner, NoteId::from_uuid(id)).await)?
             .filter(|n| n.deleted_at.is_none())
             .map(|n| note_card(n, now, after)),
-        CardKind::Inbox => {
-            let wanted = InboxItemId::from_uuid(id);
-            store
-                .list_inbox(owner)
-                .await?
-                .into_iter()
-                .find(|i| i.id == wanted)
-                .map(inbox_card)
-        }
     })
 }
 
@@ -534,9 +497,6 @@ pub async fn desk(
             all.push(note_card(note, now, after));
         }
     }
-    for scrap in store.list_inbox(owner).await? {
-        all.push(inbox_card(scrap));
-    }
     all.retain(|p| !put_away.contains(&(p.kind, p.id)));
 
     // Tickets: open ones stay loose, today's done ones gather in the Done today pile, and done
@@ -614,8 +574,8 @@ pub async fn desk(
                     }
                 }
             }
-            // Notes and scraps that aren't live (archived or removed) stay off the Desk.
-            CardKind::Note | CardKind::Inbox => {}
+            // Notes that aren't live (archived or removed) stay off the Desk.
+            CardKind::Note => {}
         }
     }
 

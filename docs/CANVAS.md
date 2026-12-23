@@ -9,8 +9,8 @@ This page collects every Canvas decision from the sign-off rounds so none is los
 names the round it came from. Nothing here is optional unless it says so.
 
 ## Principle: the same data, laid out freely (round 9)
-- Cards are the app's real records: time entries, tray tickets, notes of every kind, Inbox
-  scraps and, later, tasks. Changing a card changes the record; the day view, Timesheet, Notes
+- Cards are the app's real records: time entries, tray tickets, notes of every kind
+  and, later, tasks. Changing a card changes the record; the day view, Timesheet, Notes
   and Find all see it.
 - The only data the Canvas adds is layout: where each card sits, which board it is on,
   whether it is in the Archive, and which links the owner drew or removed.
@@ -58,7 +58,7 @@ names the round it came from. Nothing here is optional unless it says so.
 
 ## Look and motion (round 4, round 5)
 - Coloured paper with a light grain and soft edges; real colour per project; no tape, torn
-  edges or tilted cards. A dashed coral outline marks a scrap still in the Inbox.
+  edges or tilted cards.
 - Purposeful motion: cards lift when picked up, sheets fold out, boards zoom in from the card
   you opened. Reduced motion is respected.
 
@@ -68,14 +68,14 @@ names the round it came from. Nothing here is optional unless it says so.
 - Pictures in notes with the markup editor (round 4).
 
 ## Build order
-1. **C1 Foundation (built):** the layout store; Desk shows entries, tray tickets, notes and
-   scraps as cards; drag, pan and zoom, Fit everything; double-click to open or to jot; paper
+1. **C1 Foundation (built):** the layout store; Desk shows entries, tray tickets and
+   notes as cards; drag, pan and zoom, Fit everything; double-click to open or to jot; paper
    menus; a side panel with today's hours, Log work, "Where was I?", Done tickets and the
    wrap-up; the tab rename (Desk, Day, Timesheet, Notes, Settings on keys 1 to 5; round 23 moved Day into the side panel).
    Which records show: entries and Done tickets from the last 7 days (Settings → Look → The
    Desk: 1, 3, 7 or 14 days, round 15), plus older ones the owner moved while they're pinned
    or were moved within those days (or always, if "Cards I moved leave after the same time
-   too" is off); every live note and Inbox scrap, except wiki pages, templates and a MOP on a
+   too" is off); every live note, except wiki pages, templates and a MOP on a
    ticket (daily-use review, 10 Nov: those live in the wiki, and a ticket's MOP is the chip on
    its card; `shows_on_desk` in `crates/core/src/notes.rs`). The day's "Tickets" roll-up entry is
    not a card (its tickets are). Cards nobody moved are placed in rows from the top left, around

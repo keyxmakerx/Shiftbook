@@ -3,7 +3,6 @@
   // computer the same pieces are in the Desk's side panel (components/DeskPanel).
   import DayList from '../components/DayList.svelte';
   import DeskNotes from '../components/DeskNotes.svelte';
-  import InboxCard from '../components/InboxCard.svelte';
   import LogWork from '../components/LogWork.svelte';
   import NeedsYou from '../components/NeedsYou.svelte';
   import WhereWasI from '../components/WhereWasI.svelte';
@@ -17,7 +16,6 @@
   <WrapUp />
   <NeedsYou />
   <DeskNotes />
-  <InboxCard />
 </div>
 
 <style>

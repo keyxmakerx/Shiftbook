@@ -477,6 +477,8 @@ impl SqliteStore {
         link_items(&mut tx, user.id).await?;
         // Follow-up days from before "Come back on…" (round 25) join their tickets.
         crate::comeback::join_ticket_days(&mut tx, user.id).await?;
+        // Inbox scraps are jots since round 26.
+        crate::scraps::scraps_to_jots(&mut tx, user.id).await?;
         // MOPs from before the wiki move into it, once (round 18).
         crate::wiki::move_in(&mut tx, user.id).await?;
         tx.commit().await?;

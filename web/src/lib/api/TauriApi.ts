@@ -42,7 +42,6 @@ import type {
   EntryInput,
   FieldInput,
   GroupBy,
-  InboxItem,
   NextUpItem,
   MeetingSeries,
   SeriesInput,
@@ -420,15 +419,6 @@ export class TauriApi implements DataApi {
     return call('set_custom_value', { fieldId, recordId, value });
   }
 
-  listInbox(): Promise<InboxItem[]> {
-    return call('list_inbox');
-  }
-  addInbox(text: string): Promise<InboxItem> {
-    return call('add_inbox', { text });
-  }
-  setInboxDeleted(id: string, deleted: boolean): Promise<void> {
-    return call('set_inbox_deleted', { id, deleted });
-  }
 
   canvas(today: IsoDate, width: number | null): Promise<DeskData> {
     return call('canvas', { today, width });

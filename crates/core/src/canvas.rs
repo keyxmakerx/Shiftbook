@@ -1,10 +1,10 @@
 //! The Canvas (the Desk): the app's own records laid out as cards the owner arranges.
 //!
-//! Cards are time entries, Done tickets, notes and Inbox scraps. The Canvas adds only layout:
+//! Cards are time entries, tickets and notes. The Canvas adds only layout:
 //! where a card sits. A card the owner has never moved has no saved spot; it gets one from
 //! [`auto_place`] each time, in rows from the top left no wider than the Desk is showing,
 //! skipping the spots taken by moved cards. Entries and Done tickets older than [`RECENT_DAYS`] leave the Canvas unless the owner
-//! moved them; notes and scraps stay until they are archived or removed (see docs/CANVAS.md).
+//! moved them; notes stay until they are archived (see docs/CANVAS.md).
 
 use std::str::FromStr;
 
@@ -40,8 +40,6 @@ pub enum CardKind {
     Tray,
     /// A note of any kind.
     Note,
-    /// A scrap waiting in the Inbox.
-    Inbox,
 }
 
 impl CardKind {
@@ -51,7 +49,6 @@ impl CardKind {
             CardKind::Entry => "entry",
             CardKind::Tray => "tray",
             CardKind::Note => "note",
-            CardKind::Inbox => "inbox",
         }
     }
 }
@@ -64,7 +61,6 @@ impl FromStr for CardKind {
             "entry" => Ok(CardKind::Entry),
             "tray" => Ok(CardKind::Tray),
             "note" => Ok(CardKind::Note),
-            "inbox" => Ok(CardKind::Inbox),
             other => Err(CoreError::NotAChoice {
                 value: preview(other, 30),
             }),
@@ -443,7 +439,7 @@ pub struct MemberState {
     pub open: bool,
     /// Brought up for a day and not ticked off yet.
     pub brought_up: bool,
-    /// Dated today (an entry or a ticket) or made today (a note or a scrap).
+    /// Dated today (an entry or a ticket) or made today (a note).
     pub today: bool,
 }
 
@@ -507,12 +503,7 @@ mod tests {
 
     #[test]
     fn kinds_round_trip() {
-        for k in [
-            CardKind::Entry,
-            CardKind::Tray,
-            CardKind::Note,
-            CardKind::Inbox,
-        ] {
+        for k in [CardKind::Entry, CardKind::Tray, CardKind::Note] {
             assert_eq!(k.as_str().parse::<CardKind>().unwrap(), k);
         }
         assert!("task".parse::<CardKind>().is_err());

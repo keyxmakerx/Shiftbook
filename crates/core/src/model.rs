@@ -13,7 +13,7 @@ use crate::canvas::CardKind;
 use crate::dates::{iso_date, rfc3339};
 use crate::fields::{AppliesTo, FieldKind};
 use crate::ids::{
-    CategoryCodeDefaultId, ChecklistItemId, CustomFieldId, CustomValueId, FrequencyId, InboxItemId,
+    CategoryCodeDefaultId, ChecklistItemId, CustomFieldId, CustomValueId, FrequencyId,
     ListOptionId, MeetingSeriesId, NextUpItemId, NoteId, OwnerId, ProjectId, RecurringTaskId,
     SavedResponseId, TaskId, TicketId, TimeEntryId, TimesheetCodeId, TimesheetTickId,
     TimesheetWeekId, TrayItemId,
@@ -601,27 +601,6 @@ pub struct TimesheetTick {
     pub line_key: String,
     /// Ticked.
     pub done: bool,
-    /// When created (UTC).
-    #[serde(with = "rfc3339")]
-    pub created_at: OffsetDateTime,
-    /// When last changed (UTC).
-    #[serde(with = "rfc3339")]
-    pub updated_at: OffsetDateTime,
-    /// When soft-deleted, if ever.
-    #[serde(with = "rfc3339::option")]
-    pub deleted_at: Option<OffsetDateTime>,
-}
-
-/// A scrap saved to the Inbox from capture.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct InboxItem {
-    /// Id.
-    pub id: InboxItemId,
-    /// Owner.
-    pub owner_id: OwnerId,
-    /// What was typed.
-    pub text: String,
     /// When created (UTC).
     #[serde(with = "rfc3339")]
     pub created_at: OffsetDateTime,

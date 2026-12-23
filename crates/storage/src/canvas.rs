@@ -97,8 +97,6 @@ impl SqliteStore {
              OR (c.record_kind = 'tray' AND EXISTS (SELECT 1 FROM ticket_tray r \
               WHERE r.id = c.record_id AND r.owner_id = $1 AND r.deleted_at IS NULL)) \
              OR (c.record_kind = 'note' AND EXISTS (SELECT 1 FROM notes r \
-              WHERE r.id = c.record_id AND r.owner_id = $1 AND r.deleted_at IS NULL)) \
-             OR (c.record_kind = 'inbox' AND EXISTS (SELECT 1 FROM inbox_items r \
               WHERE r.id = c.record_id AND r.owner_id = $1 AND r.deleted_at IS NULL)))",
         )
         .bind(owner.to_string())

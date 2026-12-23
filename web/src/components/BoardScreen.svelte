@@ -246,7 +246,7 @@
         day: day(c.tray.date),
       };
     if (c.note) return { kind: `${KIND_LABEL[c.note.kind]} note`, text: c.note.title, day: day(c.note.updatedAt.slice(0, 10)) };
-    return { kind: 'Inbox scrap', text: c.inbox?.text ?? '', day: '' };
+    return { kind: '', text: '', day: '' };
   }
 
   // ----- list filter -----

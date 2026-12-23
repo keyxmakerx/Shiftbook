@@ -1,5 +1,5 @@
 //! Timesheet codes and category defaults, crib sheet tick-offs, custom fields
-//! and their values, the Inbox, and preferences.
+//! and their values, and preferences.
 //!
 //! Owner-scoped, bound parameters only, soft deletes.
 
@@ -9,21 +9,19 @@ use shiftbook_core::fields::{
     join_options, parse_options, validate_field, validate_value, AppliesTo, FieldKind,
 };
 use shiftbook_core::ids::{
-    CategoryCodeDefaultId, CustomFieldId, CustomValueId, InboxItemId, NextUpItemId, OwnerId,
-    SavedResponseId, TimesheetCodeId, TimesheetTickId,
+    CategoryCodeDefaultId, CustomFieldId, CustomValueId, NextUpItemId, OwnerId, SavedResponseId,
+    TimesheetCodeId, TimesheetTickId,
 };
 use shiftbook_core::model::{
-    CategoryCodeDefault, CustomField, CustomValue, InboxItem, NextUpItem, SavedResponse,
-    TimesheetCode, TimesheetTick,
+    CategoryCodeDefault, CustomField, CustomValue, NextUpItem, SavedResponse, TimesheetCode,
+    TimesheetTick,
 };
 use shiftbook_core::nextup::{bring_up_text, clean_next_up};
 use shiftbook_core::prefs::{
     prefs_from_settings, validate_pref, Prefs, KEY_TICKETS_CODE, KEY_TIME_OFF_CODE,
 };
 use shiftbook_core::responses::{clean_responses, ResponseDraft};
-use shiftbook_core::validate::{
-    validate_list_value, validate_required, validate_timesheet_code, MAX_LINE_CHARS,
-};
+use shiftbook_core::validate::{validate_list_value, validate_required, validate_timesheet_code};
 use sqlx::sqlite::{SqliteConnection, SqliteRow};
 use sqlx::Row;
 use time::{Date, OffsetDateTime};
@@ -238,17 +236,6 @@ fn value_from_row(row: &SqliteRow) -> Result<CustomValue> {
         field_id: CustomFieldId::from_uuid(parse_uuid(row.try_get("field_id")?)?),
         record_id: parse_uuid(row.try_get("record_id")?)?,
         value: row.try_get("value")?,
-        created_at: parse_ts(row.try_get("created_at")?)?,
-        updated_at: parse_ts(row.try_get("updated_at")?)?,
-        deleted_at: parse_opt_ts(row.try_get("deleted_at")?)?,
-    })
-}
-
-fn inbox_from_row(row: &SqliteRow) -> Result<InboxItem> {
-    Ok(InboxItem {
-        id: InboxItemId::from_uuid(parse_uuid(row.try_get("id")?)?),
-        owner_id: OwnerId::from_uuid(parse_uuid(row.try_get("owner_id")?)?),
-        text: row.try_get("text")?,
         created_at: parse_ts(row.try_get("created_at")?)?,
         updated_at: parse_ts(row.try_get("updated_at")?)?,
         deleted_at: parse_opt_ts(row.try_get("deleted_at")?)?,
@@ -809,68 +796,6 @@ impl SqliteStore {
         }
         tx.commit().await?;
         Ok(value)
-    }
-
-    // ---------- inbox ----------
-
-    /// Live Inbox scraps, newest first.
-    pub async fn list_inbox(&self, owner: OwnerId) -> Result<Vec<InboxItem>> {
-        let rows = sqlx::query(
-            "SELECT id, owner_id, text, created_at, updated_at, deleted_at FROM inbox_items \
-             WHERE owner_id = $1 AND deleted_at IS NULL ORDER BY id DESC",
-        )
-        .bind(owner.to_string())
-        .fetch_all(&self.pool)
-        .await?;
-        rows.iter().map(inbox_from_row).collect()
-    }
-
-    /// Save a scrap to the Inbox.
-    pub async fn add_inbox(&self, owner: OwnerId, text: &str) -> Result<InboxItem> {
-        let text = validate_required("Text", text, MAX_LINE_CHARS)?;
-        let now = parse_ts(&now_text())?;
-        let item = InboxItem {
-            id: InboxItemId::new(),
-            owner_id: owner,
-            text,
-            created_at: now,
-            updated_at: now,
-            deleted_at: None,
-        };
-        sqlx::query(
-            "INSERT INTO inbox_items (id, owner_id, text, created_at, updated_at, deleted_at) \
-             VALUES ($1, $2, $3, $4, $4, NULL)",
-        )
-        .bind(item.id.to_string())
-        .bind(owner.to_string())
-        .bind(&item.text)
-        .bind(now_text())
-        .execute(&self.pool)
-        .await?;
-        Ok(item)
-    }
-
-    /// Remove a scrap (soft delete), or with `restore` bring it back.
-    pub async fn set_inbox_deleted(
-        &self,
-        owner: OwnerId,
-        id: InboxItemId,
-        delete: bool,
-    ) -> Result<()> {
-        let now = now_text();
-        not_found_if_zero(
-            sqlx::query(
-                "UPDATE inbox_items SET deleted_at = $1, updated_at = $2 \
-                 WHERE id = $3 AND owner_id = $4 AND ((deleted_at IS NULL) = $5)",
-            )
-            .bind(if delete { Some(now.as_str()) } else { None })
-            .bind(&now)
-            .bind(id.to_string())
-            .bind(owner.to_string())
-            .bind(delete)
-            .execute(&self.pool)
-            .await?,
-        )
     }
 
     // ---------- next up ----------

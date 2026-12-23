@@ -147,7 +147,7 @@ Interpretations made where the spec is silent:
 | `backup` | Encrypted `.shiftbak` backups: write, check, restore (desktop only: reads SQLite's own table list) |
 | `repo` | Repository traits + `SqliteStore` (local user, settings, list options, frequencies) |
 | `work` | Projects, time entries, tickets, the Tickets tray and its roll-up, Log work |
-| `extras` | Timesheet codes and category defaults, crib sheet tick-offs, custom fields and values, Inbox, preferences, saved responses, next up |
+| `extras` | Timesheet codes and category defaults, crib sheet tick-offs, custom fields and values, preferences, saved responses, next up |
 | `notes` | Notes, the archive and auto-archive |
 | `canvas`, `archive`, `boards` | Where each card sits on the Desk, areas, boxes and links; cards put away; spots on each board |
 | `meetings`, `pins` | Meeting series; pins |
@@ -212,7 +212,7 @@ what it adds and why.
 | File | Adds |
 |---|---|
 | `0001_initial_schema` | The SPEC §3 tables |
-| `0002_alpha` | Project colours and archive, `time_entries.source` (the tray's roll-up), `ticket_tray`, custom fields and values, crib sheet tick-offs, the Inbox |
+| `0002_alpha` | Project colours and archive, `time_entries.source` (the tray's roll-up), `ticket_tray`, custom fields and values, crib sheet tick-offs, the Inbox (unused since round 26: `scraps` turns its rows into jots) |
 | `0003_next_up` | The wrap-up's next-up list |
 | `0004_notes` | Notes and their tags |
 | `0005_saved_responses` | Saved responses |

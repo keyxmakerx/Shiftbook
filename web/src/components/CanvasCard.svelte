@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ageOf, ageWords } from '../lib/age';
-  // One card on the Desk (the Canvas): an entry, a ticket, a note or an Inbox scrap.
+  // One card on the Desk (the Canvas): an entry, a ticket or a note.
   // Drag to move it (saved when you let go); click an entry or a ticket for its notepad and
   // options underneath (round 12); double-click to open it; right-click for its paper menu.
   // The card is the record itself: changes show everywhere else too.
@@ -12,7 +12,7 @@
   import { paperMenu, type MenuItem, type MenuSpec } from '../lib/menu.svelte';
   import { KIND_LABEL, snippet } from '../lib/notes';
   import { closePanel, openNotepad, panel, panelOpenAt } from '../lib/panel.svelte';
-  import { app, attempt, focusLog, openNote, openWiki, projectById, projectColor, refreshInbox } from '../lib/store.svelte';
+  import { app, attempt, openNote, openWiki, projectById, projectColor } from '../lib/store.svelte';
   import { toast } from '../lib/toast.svelte';
   import { logNoteItem, moveToWikiItem, noteKindItem } from '../lib/noteActions';
   import { pinMenuItem } from '../lib/pins.svelte';
@@ -100,7 +100,7 @@
   const key = $derived(`${card.kind}:${card.id}`);
   // 'card': the same ticket's row in the list beside the Desk has this key too.
   const open = $derived(panelOpenAt(key, 'card'));
-  // Entries and tickets have the slide-out; notes open in Notes, scraps get logged.
+  // Entries and tickets have the slide-out; notes open in Notes.
   const hasPanel = $derived(!!card.entry || !!card.tray);
   let openedAt = 0;
 
@@ -202,16 +202,6 @@
   }
 
   // ----- opening -----
-  async function logScrap() {
-    if (!card.inbox) return;
-    const scrap = card.inbox;
-    if (await attempt(() => api.setInboxDeleted(scrap.id, true).then(() => true))) {
-      await attempt(refreshInbox);
-      // The entry it becomes shows where the scrap was.
-      focusLog(scrap.text, { x: card.x, y: card.y });
-    }
-  }
-
   function openCard() {
     if (onopen) onopen();
     else if (card.entry) {
@@ -224,7 +214,6 @@
       else if (n.kind === 'mop') openMopWindow(n.id);
       else openNote(n.id);
     }
-    else if (card.inbox) void logScrap();
     else if (card.tray) {
       // A ticket has no details screen: its notepad opens in a window that can be moved about
       // (round 19; it used to fill the screen). Full screen is one button away on the window.
@@ -299,31 +288,6 @@
         ],
       };
     }
-    if (card.inbox) {
-      const scrap = card.inbox;
-      return {
-        sections: [
-          { head: 'Inbox scrap', items: [{ label: 'Log it', icon: 'log', act: () => void logScrap() }] },
-          {
-            items: [
-              {
-                label: 'Remove',
-                icon: 'trash',
-                danger: true,
-                act: () =>
-                  void attempt(() => api.setInboxDeleted(scrap.id, true).then(() => true)).then((ok) => {
-                    if (!ok) return;
-                    void attempt(refreshInbox);
-                    toast('Removed from the Inbox', 'Undo', () => {
-                      void attempt(() => api.setInboxDeleted(scrap.id, false)).then(() => attempt(refreshInbox));
-                    }, () => void attempt(() => api.setInboxDeleted(scrap.id, true)).then(() => attempt(refreshInbox)));
-                  }),
-              },
-            ],
-          },
-        ],
-      };
-    }
     return null;
   }
 </script>
@@ -336,7 +300,6 @@
 <div
   data-card={key}
   class="card paper"
-  class:scrap={!!card.inbox}
   class:lifted={!!drag}
   class:picking={linking}
   class:selected
@@ -444,9 +407,6 @@
     <span class="kind">{KIND_LABEL[n.kind]} note{@render todoCount(n.todos)}</span>
     <span class="title">{n.title}</span>
     {#if snippet(n.body, n.title, '', 90)}<span class="sub">{snippet(n.body, n.title, '', 90)}</span>{/if}
-  {:else if card.inbox}
-    <span class="kind">Inbox scrap</span>
-    <span class="title">{card.inbox.text}</span>
   {/if}
 </div>
 {#if group && card.entry}
@@ -530,11 +490,6 @@
     transform: scale(1.03) rotate(0.4deg);
     box-shadow: var(--lift);
     transition: none;
-  }
-
-  .card.scrap {
-    outline: 1.5px dashed var(--bad);
-    outline-offset: -1.5px;
   }
 
   .kind {
