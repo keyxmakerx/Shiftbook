@@ -2,7 +2,7 @@
   // Tickets (round 15 as Items, card r15-things; renamed in round 18): one place for every
   // ticket and chore, open or done.
   // Tickets come from their items (one per ticket number, however many days and entries it's
-  // on); chores are the repeating things. Open, Follow up and Done split them; the project and
+  // on); chores are the repeating things. Open, Coming back and Done split them; the project and
   // kind chips and the find box narrow them. It takes over the Done tickets board: Done lists
   // every ticket ticked done. Tasks join when Tasks are built.
   import { onMount, untrack } from 'svelte';
@@ -12,7 +12,7 @@
   import { addToToday } from '../lib/ticketFind';
   import { api } from '../lib/api';
   import type { CardKind, ItemSummary, Recurring } from '../lib/api';
-  import { bringUpSection, followWords } from '../lib/bringUp';
+  import { bringUpSection, comeBackDay, comeBackWords } from '../lib/bringUp';
   import { fmtMinutes, onDay, relativeDay } from '../lib/format';
   import { openMenu } from '../lib/menu.svelte';
   import { openRepeating, refreshRepeating, repeating } from '../lib/repeating.svelte';
@@ -31,10 +31,10 @@
     home: string;
     minutes: number;
     last: string | null;
-    /** The follow-up day (tickets) or when it's due (chores). */
+    /** The day it comes back (tickets) or when it's due (chores). */
     follow: string | null;
     followText: string;
-    /** Needs following up now: the day has come, or the chore is due soon or late. */
+    /** Needs you now: its day has come, or the chore is due soon or late. */
     now: boolean;
     done: boolean;
     ticket: ItemSummary | null;
@@ -57,7 +57,10 @@
     untrack(() => void load());
   });
 
+  /** The ticket's own day, else the earliest of the entries it is on. */
   function ticketFollow(t: ItemSummary): string | null {
+    const own = comeBackDay('ticket', t.number);
+    if (own) return own;
     const days = t.cards.map((c) => app.followUps[c]).filter((d): d is string => !!d);
     return days.length ? days.sort()[0]! : null;
   }
@@ -152,9 +155,7 @@
   }
 
   function followMenu(anchor: HTMLElement, r: Row) {
-    const card = cardOf(r);
-    if (!card) return;
-    openMenu(anchor, { sections: [bringUpSection(card[0], card[1], r.name)] });
+    openMenu(anchor, { sections: [bringUpSection('ticket', r.name, r.name)] });
   }
 
   async function tick(r: Row) {
@@ -177,7 +178,7 @@
 
   const TABS: { id: typeof app.itemsTab; label: string; count: () => number }[] = [
     { id: 'open', label: 'Open', count: () => open.length },
-    { id: 'follow', label: 'Follow up', count: () => followList.length },
+    { id: 'follow', label: 'Coming back', count: () => followList.length },
     { id: 'done', label: 'Done', count: () => doneList.length },
   ];
 </script>
@@ -219,7 +220,7 @@
           <th>Project</th>
           <th class="num">Time so far</th>
           <th>Last worked</th>
-          <th>{app.itemsTab === 'done' ? '' : 'Follow up'}</th>
+          <th>{app.itemsTab === 'done' ? '' : 'Comes back'}</th>
         </tr>
       </thead>
       <tbody>
@@ -246,9 +247,9 @@
             <td class="num mono">{r.minutes ? fmtMinutes(r.minutes) : '–'}</td>
             <td>{r.last ? relativeDay(r.last, app.today) : '–'}</td>
             <td class="fu">
-              {#if r.ticket && !r.done}
+              {#if r.ticket && !r.done && cardOf(r)}
                 <button type="button" class="btn" class:hot={r.now} onclick={(e) => followMenu(e.currentTarget as HTMLElement, r)}>
-                  {r.follow ? followWords(r.follow, app.today) : 'Follow up…'}
+                  {r.follow ? comeBackWords(r.follow, app.today) : 'Come back on…'}
                 </button>
               {:else if r.chore}
                 <span class:hot={r.now}>{r.followText}</span>
@@ -264,7 +265,7 @@
         Nothing yet. Tickets you paste or log show here, one line each however many days you work on them, along with your
         repeating chores.
       {:else if app.itemsTab === 'follow'}
-        Nothing to follow up. Pick Follow up on a ticket to have it come back on a day.
+        Nothing is waiting to come back. Pick Come back on… on a ticket to put it away until a day.
       {:else if app.itemsTab === 'done'}
         Nothing done here yet.
       {:else}

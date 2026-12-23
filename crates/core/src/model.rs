@@ -651,6 +651,8 @@ pub struct NextUpItem {
     pub show_from: Option<Date>,
     /// The card it was brought up from, if any.
     pub about: Option<(CardKind, Uuid)>,
+    /// The ticket, when it is a still-open ticket whose day this is (round 25).
+    pub ticket: Option<String>,
     /// When ticked off (UTC), if it is.
     #[serde(with = "rfc3339::option")]
     pub done_at: Option<OffsetDateTime>,

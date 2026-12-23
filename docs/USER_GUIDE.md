@@ -17,11 +17,11 @@ works the way it does is in `DECISIONS.md`.
   templates and a MOP on a ticket have no card of their own (a ticket's MOP is the chip on its
   card; give the MOP a name in the **Name** box at the top of its window and the chip shows
   it). Click an entry or a ticket and its **slide-out** opens underneath:
-  the notepad (saved as you type), its tickets, its project, Bring up tomorrow, done or still
+  the notepad (saved as you type), its tickets, its project, Come back on…, done or still
   open, more time and More. Double-click a card to open it (a ticket's notepad opens as a window
   you can move; full screen is a button on it); double-click empty paper to jot. Enter keeps
   the jot, and so does Esc when it has words in it (with Undo); Esc on an empty one closes it.
-  Right-click anything for its paper menu: about a dozen rows, where a row with ▾ (Follow up,
+  Right-click anything for its paper menu: about a dozen rows, where a row with ▾ (Come back on…,
   Project, Time, More…) opens its choices in place. The bottom bar has zoom,
   Fit and **View** (Show all link lines, Boards, Clear old cards…).
   The side panel is your day (below). **Project areas**
@@ -34,9 +34,9 @@ works the way it does is in `DECISIONS.md`.
   card** to line it up: red lines show it matching other cards, a box's edges or middle, or the
   same gap as its neighbours. With several cards selected, **Line up** puts them in a row, a
   column or a tidy grid. Any box **folds up** to a count
-  coloured grey (nothing waiting), blue (from today) or orange (still open or brought up).
+  coloured grey (nothing waiting), blue (from today) or orange (still open or coming back).
   **Pin** an entry, ticket or note (right-click → Pin to the bottom bar) to keep it in view as
-  a chip on the bottom bar; right-click the chip to pick a day to chase it, and from that day
+  a chip on the bottom bar; right-click the chip to have it come back on a day, and from that day
   it turns orange and shows in the bell. Tickets ticked done today gather in a **Done today** pile and leave the Desk at the end of
   the day (find them on the Done tickets board or with Find). Click the pile to fan
   it out. To put a card away, drop it on the **Archive** button on the left (or right-click →
@@ -62,9 +62,10 @@ works the way it does is in `DECISIONS.md`.
   **Needs you** lists repeating things due now and the tickets still open from before, saying how
   long each has been open ("open 6 days", the longest first, in amber from 3 days; **Settings →
   Your day** changes the number). The first three show, Show lists the rest, and **+ Today** puts
-  one on today. Right-click a still-open ticket and **Snooze** keeps it out of the list until
-  tomorrow, in 3 days, next week or a day you pick: it waits under **snoozed**, still counts as
-  open, and comes back on its day, or sooner if you work on it or press Wake.
+  one on today. Right-click a still-open ticket and **Come back on…** keeps it out of the list until
+  tomorrow, in 3 days, next week or a day you pick: it waits under **coming back later**, still
+  counts as open, and on its day it is in the bell and first in Where was I?. Working on it or
+  pressing **Bring back** puts it in the list sooner. Entries and notes have Come back on… too.
   Any ticket number copies on a click, even while protected; right-click → **Change ticket
   number…** when a change is raised again under a new number, and the old one stays small
   underneath as "was …", click to copy it. Right-click an entry, then More:
@@ -74,7 +75,7 @@ works the way it does is in `DECISIONS.md`.
   entries from the same day and press **Merge these two**. Both have Undo. +15m/+30m/+1h on a
   card from an earlier day adds the time today (to today's entry with the same title and
   project, or a copy of it), never to the old day, unless that is the day you have open.
-  **Notes** (press Show: jot a quick thought, Today's note that saves as you type (the first time you open it each day it already lists today's meetings with their times and the things you brought up for today as tick boxes, then a Notes heading; nothing is kept until you type or tick, and **Settings → Notes** switches either part off), and recent
+  **Notes** (press Show: jot a quick thought, Today's note that saves as you type (the first time you open it each day it already lists today's meetings with their times and the things that come back today as tick boxes, then a Notes heading; nothing is kept until you type or tick, and **Settings → Notes** switches either part off), and recent
   meeting notes, all kept in Notes; right-click a jot, or use the button in Notes, to **Log it as
   an entry**: its title becomes what you did and the jot is archived; on the Desk, right-click
   a note card and **Put on a ticket** to move its words into that ticket's notepad, so the
@@ -92,7 +93,7 @@ works the way it does is in `DECISIONS.md`.
   an empty box ends the list. A card shows how many are still open (☐ 2), and the bell lists
   them with an Open button until they are ticked. The thin **bottom bar** lines windows up from the
   left (click to show or tuck away, right-click for more), with today's hours and the **bell** on
-  the right: its panel slides in with meetings about to start, things brought up for today and
+  the right: its panel slides in with meetings about to start, things that come back today and
   tickets still open. Meetings that repeat are set in **Settings → Meetings** (days, time, how
   early to remind); the bell opens that day's meeting note. All of it stays inside Shiftbook.
 - **Saved responses:** **Responses** above the day's tickets lists messages you paste into tickets
@@ -102,8 +103,8 @@ works the way it does is in `DECISIONS.md`.
   Undo: the ticket's number and today's date fill themselves in, and a response with `{name}`
   asks who it is to first.
 - **Where was I?:** after you unlock, come back from a break of 30 minutes or more, or a new
-  day starts, the Desk shows what to pick up: things you brought up for today (**Bring up
-  tomorrow** in any slide-out or right-click menu picks the next work day), then the list from
+  day starts, the Desk shows what to pick up: things that come back today (**Come back
+  on…** in any slide-out or right-click menu picks the day), then the list from
   your wrap-up, or else the last thing you logged with its tickets and notepad. **Carry on** turns
   the card into **Now**: what you're on and when you started, with time buttons to log it when
   it's done (Other time… puts it in Log work), Switch to go back, and the rest of your list

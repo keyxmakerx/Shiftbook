@@ -79,7 +79,6 @@ fn main() {
             "tray_set_project",
             "tray_set_recurring",
             "tray_carry",
-            "tray_snooze",
             "tray_remove",
             "tray_restore",
             "ribbon",

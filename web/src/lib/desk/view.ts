@@ -50,7 +50,7 @@ export function zoomBy(desk: Desk, factor: number) {
   desk.view = zoomAt(desk.view, desk.board.clientWidth / 2, desk.board.clientHeight / 2, factor);
 }
 
-/** Today's cards that show (from today, still open, followed up for today or pinned: the ones
+/** Today's cards that show (from today, still open, back today or pinned: the ones
  *  "Just today" keeps bright) and the Done today pile, as card-sized spots. */
 export function todaysSpots(desk: Desk) {
   return [...desk.shown.filter((c) => c.justToday).map(desk.pos), ...(desk.pile ? [{ x: desk.pile.x, y: desk.pile.y }] : [])];

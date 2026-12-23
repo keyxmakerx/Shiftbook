@@ -3,7 +3,7 @@
   // labelled box that only groups cards (round 12). Dragging the name moves the box and the
   // cards in it; the corner resizes it; ▴ folds it up to its name and a count whose colour
   // says how its cards stand (grey: nothing waiting, blue: something from today, orange:
-  // something still open or brought up). Double-click a label to rename it. Right-click for
+  // something still open or coming back). Double-click a label to rename it. Right-click for
   // its paper menu.
   import { focusNow } from '../lib/focus';
   import { MIN_AREA, type DeskBox } from '../lib/canvasView';
@@ -43,7 +43,7 @@
   const name = $derived(box.projectId ? (projectById(box.projectId)?.name ?? 'Project') : box.label);
   const color = $derived(box.projectId ? projectColor(box.projectId) : 'var(--mut)');
   const what = $derived(
-    box.status === 'waiting' ? 'something still open or brought up' : box.status === 'today' ? 'something from today' : 'nothing waiting',
+    box.status === 'waiting' ? 'something still open or coming back' : box.status === 'today' ? 'something from today' : 'nothing waiting',
   );
 
   $effect(() => {

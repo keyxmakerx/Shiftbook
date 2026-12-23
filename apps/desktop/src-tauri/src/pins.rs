@@ -135,36 +135,76 @@ pub async fn unpin(s: State<'_, VaultSession>, kind: String, id: String) -> Res<
     Ok(store.unpin(owner, kind, id).await?)
 }
 
-/// One card's follow-up day.
+/// What a "Come back on…" day belongs to.
+pub(crate) enum ComeBack {
+    /// A still-open ticket, by number, whichever of its cards was picked.
+    Ticket(String),
+    /// Anything else: an entry, a note, or a ticket that is done.
+    Card(CardKind, Uuid),
+}
+
+/// Read the `kind` and `id` the UI sends: a card's, or "ticket" and a ticket number.
+pub(crate) async fn come_back_target(
+    store: &SqliteStore,
+    owner: OwnerId,
+    kind: &str,
+    id: &str,
+) -> Res<ComeBack> {
+    if kind == "ticket" {
+        return Ok(ComeBack::Ticket(id.to_string()));
+    }
+    let (kind, id) = card_args(kind, id)?;
+    if kind == CardKind::Tray {
+        if let Some(number) = store.open_ticket_of(owner, id).await? {
+            return Ok(ComeBack::Ticket(number));
+        }
+    }
+    Ok(ComeBack::Card(kind, id))
+}
+
+/// The day one thing comes back.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct FollowUpView {
-    kind: CardKind,
-    id: String,
+    /// `kind:id` like a Desk card's key, or `ticket:` and the number in capitals.
+    key: String,
     on: String,
 }
 
-/// Maps to `DataApi.followUps()`: every card with a follow-up day (round 15).
+/// Maps to `DataApi.followUps()`: every card and still-open ticket with a day to come back.
 #[tauri::command]
 pub async fn follow_ups(s: State<'_, VaultSession>) -> Res<Vec<FollowUpView>> {
     let (store, owner) = s.data().await?;
-    Ok(store
+    let cards = store
         .follow_ups(owner)
         .await?
         .into_iter()
-        .map(|(kind, id, on)| FollowUpView {
-            kind,
-            id: id.to_string(),
+        .map(|(kind, id, on)| (format!("{}:{id}", kind.as_str()), on));
+    let tickets = store
+        .ticket_days(owner)
+        .await?
+        .into_iter()
+        .map(|t| (format!("ticket:{}", t.ticket.to_uppercase()), t.day.until));
+    Ok(cards
+        .chain(tickets)
+        .map(|(key, on)| FollowUpView {
+            key,
             on: format_date(on),
         })
         .collect())
 }
 
-/// Maps to `DataApi.clearFollowUp()`: "No follow-up" on a card.
+/// Maps to `DataApi.clearFollowUp()`: take a card's or a ticket's day away.
 #[tauri::command]
 pub async fn clear_follow_up(s: State<'_, VaultSession>, kind: String, id: String) -> Res<()> {
     let (store, owner) = s.data().await?;
-    let (kind, id) = card_args(&kind, &id)?;
-    Ok(store.clear_follow_up(owner, kind, id).await?)
+    match come_back_target(&store, owner, &kind, &id).await? {
+        ComeBack::Ticket(number) => {
+            let today = time::OffsetDateTime::now_utc().date();
+            store.snooze_ticket(owner, &number, today, None).await?;
+        }
+        ComeBack::Card(kind, id) => store.clear_follow_up(owner, kind, id).await?,
+    }
+    Ok(())
 }

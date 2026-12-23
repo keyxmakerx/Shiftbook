@@ -39,7 +39,7 @@
     <h3>What today's note starts with</h3>
     <p class="sub">
       The first time you open today's note it can already hold the day's meetings and the things
-      you brought up for today, as tick boxes, with a Notes heading to write under. Nothing is
+      you asked to come back today, as tick boxes, with a Notes heading to write under. Nothing is
       kept until you type or tick something. Turn both off for a blank note.
     </p>
     <label class="check-row">
@@ -58,7 +58,7 @@
         checked={prefs.dailyBrought}
         onchange={(e) => savePref('notes.daily_brought', (e.currentTarget as HTMLInputElement).checked ? 'true' : 'false')}
       />
-      What you brought up for today
+      What comes back today
     </label>
   </article>
 {/if}

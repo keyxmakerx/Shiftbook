@@ -306,9 +306,17 @@ async fn chase_pins(
     owner: OwnerId,
     today: time::Date,
 ) -> Res<Vec<shiftbook_core::bell::ChasePin>> {
+    // A pinned ticket with a day to come back is brought up as the ticket (round 25).
+    let tickets: Vec<_> = store
+        .ticket_days(owner)
+        .await?
+        .into_iter()
+        .flat_map(|t| t.cards)
+        .collect();
     Ok(crate::pins::pinned(store, owner, today)
         .await?
         .into_iter()
+        .filter(|(p, _)| p.kind == CardKind::Entry || !tickets.contains(&(p.kind, p.record_id)))
         .filter_map(|(p, title)| {
             p.chase_on
                 .map(|on| (title, format!("{}:{}", p.kind.as_str(), p.record_id), on))
@@ -341,7 +349,7 @@ pub async fn daily_note_start(s: State<'_, VaultSession>, today: String) -> Res<
     } else {
         Vec::new()
     };
-    let titles: Vec<&str> = brought.iter().map(|b| b.1.as_str()).collect();
+    let titles: Vec<&str> = brought.iter().map(|b| b.title.as_str()).collect();
     Ok(shiftbook_core::notes::daily_start(
         &shiftbook_core::meetings::meetings_on(&series, today),
         &titles,

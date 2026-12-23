@@ -6,8 +6,8 @@ export const deskPanel = $state({
   open: true,
   /** Every ticket still open from before, not only the first few. */
   allOpen: false,
-  /** The snoozed ones under them. */
-  snoozed: false,
+  /** The ones waiting for their day, under them. */
+  waiting: false,
   /** Jot, Today's note and Meetings. */
   notes: false,
 });

@@ -277,6 +277,7 @@ fn next_up_from_row(row: &SqliteRow) -> Result<NextUpItem> {
             )),
             _ => None,
         },
+        ticket: None,
         done_at: parse_opt_ts(row.try_get("done_at")?)?,
         created_at: parse_ts(row.try_get("created_at")?)?,
         updated_at: parse_ts(row.try_get("updated_at")?)?,
@@ -884,7 +885,8 @@ impl SqliteStore {
             .collect())
     }
 
-    /// Everything live on the list: the wrap-up's and the things brought up from cards
+    /// Everything live on the list: the wrap-up's, the things brought up from cards, and the
+    /// still-open tickets with a day to come back
     /// (see `shiftbook_core::resume::resume_start` for which show when).
     pub async fn next_up_all(&self, owner: OwnerId) -> Result<Vec<NextUpItem>> {
         let rows = sqlx::query(
@@ -895,7 +897,12 @@ impl SqliteStore {
         .bind(owner.to_string())
         .fetch_all(&self.pool)
         .await?;
-        rows.iter().map(next_up_from_row).collect()
+        let mut items: Vec<NextUpItem> =
+            rows.iter().map(next_up_from_row).collect::<Result<_>>()?;
+        for day in self.ticket_days(owner).await? {
+            items.push(day.as_next_up(owner)?);
+        }
+        Ok(items)
     }
 
     /// Bring a card up on `show_from` ("Bring up tomorrow"): one line from its title.
@@ -987,8 +994,12 @@ impl SqliteStore {
         self.next_up(owner).await
     }
 
-    /// Tick one thing off the list, or with `done = false` untick it.
+    /// Tick one thing off the list, or with `done = false` untick it. For a ticket that came
+    /// back, its day goes (or is put back).
     pub async fn tick_next_up(&self, owner: OwnerId, id: NextUpItemId, done: bool) -> Result<()> {
+        if self.tick_ticket_day(owner, id, done).await? {
+            return Ok(());
+        }
         let now = now_text();
         not_found_if_zero(
             sqlx::query(

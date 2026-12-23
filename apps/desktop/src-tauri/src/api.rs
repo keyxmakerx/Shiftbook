@@ -50,6 +50,7 @@ pub(crate) use shiftbook_app::views::{
 };
 
 use crate::notes::{find_notes, NoteView};
+use crate::pins::ComeBack;
 use crate::session::{CommandError, VaultSession};
 
 type Res<T> = Result<T, CommandError>;
@@ -1162,26 +1163,6 @@ pub async fn tray_carry(s: State<'_, VaultSession>, id: String, date: String) ->
     tray_result(&store, owner, day).await
 }
 
-/// Maps to `DataApi.traySnooze()`: keep a still-open ticket out of "Still open from before"
-/// until `until` (round 21), or wake it now with no day. `today` is the day it is done on and
-/// `date` the tray that is showing, which comes back.
-#[tauri::command]
-pub async fn tray_snooze(
-    s: State<'_, VaultSession>,
-    ticket: String,
-    today: String,
-    until: Option<String>,
-    date: String,
-) -> Res<TrayDayView> {
-    let (store, owner) = s.data().await?;
-    let until = until.as_deref().map(date_arg).transpose()?;
-    store
-        .snooze_ticket(owner, &ticket, date_arg(&today)?, until)
-        .await?;
-    let day = store.tray_day(owner, date_arg(&date)?).await?;
-    tray_result(&store, owner, day).await
-}
-
 /// Maps to `DataApi.trayRemove()`.
 #[tauri::command]
 pub async fn tray_remove(s: State<'_, VaultSession>, id: String) -> Res<TrayDayView> {
@@ -1889,9 +1870,10 @@ pub async fn bring_up_days(s: State<'_, VaultSession>, today: String) -> Res<Vec
     )
 }
 
-/// Maps to `DataApi.bringUp()`: "Bring up…" on a card, titled `title`. It comes up on
-/// `on` (moved to the next work day if that isn't one), or without `on` on the next work
-/// day after `today` (a day with a target).
+/// Maps to `DataApi.bringUp()`: "Come back on…" for a card titled `title`, or for a ticket
+/// (`kind` "ticket", `id` its number). It comes back on `on` (moved to the next work day if
+/// that isn't one), or without `on` on the next work day after `today` (a day with a target).
+/// Returns the day.
 #[tauri::command]
 pub async fn bring_up(
     s: State<'_, VaultSession>,
@@ -1900,26 +1882,32 @@ pub async fn bring_up(
     id: String,
     title: String,
     on: Option<String>,
-) -> Res<NextUpView> {
+) -> Res<String> {
     let today = date_arg(&today)?;
     let on = on.as_deref().map(date_arg).transpose()?;
-    let about = (
-        kind.parse().map_err(|_| CommandError::InvalidInput)?,
-        uuid::Uuid::parse_str(&id).map_err(|_| CommandError::InvalidInput)?,
-    );
     let (store, owner) = s.data().await?;
+    let target = crate::pins::come_back_target(&store, owner, &kind, &id).await?;
     let prefs = store.prefs(owner).await?;
     let is_work_day = |d: Date| prefs.day_target(d) > 0;
     let day = match on {
-        // "Later today" (Follow up, round 15) stays today.
+        // "Later today" (round 15) stays today.
         Some(chosen) if chosen == today => today,
         Some(chosen) => {
             bring_up_on(today, chosen, is_work_day).ok_or(CommandError::InvalidInput)?
         }
         None => next_work_day(today, is_work_day),
     };
-    let item = store.bring_up(owner, &title, day, Some(about)).await?;
-    Ok(next_up_views(vec![item]).remove(0))
+    match target {
+        ComeBack::Ticket(number) => {
+            store
+                .snooze_ticket(owner, &number, today, Some(day))
+                .await?
+        }
+        ComeBack::Card(kind, id) => {
+            store.bring_up(owner, &title, day, Some((kind, id))).await?;
+        }
+    }
+    Ok(format_date(day))
 }
 
 /// Maps to `DataApi.pastedTickets()`: the tickets in text pasted on the Desk, or `None`

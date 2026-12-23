@@ -400,6 +400,12 @@ pub async fn merge_backup(
 
     touched.put_in_step(&mut tx).await?;
     crate::archive::put_back_old_layout(&mut tx).await?;
+    let owners: Vec<String> = sqlx::query_scalar("SELECT id FROM users WHERE deleted_at IS NULL")
+        .fetch_all(&mut *tx)
+        .await?;
+    for owner in &owners {
+        crate::comeback::join_ticket_days(&mut tx, owner_id(owner)?).await?;
+    }
 
     if apply {
         tx.commit().await?;

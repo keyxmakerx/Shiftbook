@@ -113,7 +113,8 @@ impl SqliteStore {
     }
 
     /// Follow up (round 15, card r15-things): the day each card is to be followed up, from
-    /// a thing brought up for a day or a pin's chase day, the earlier when it has both.
+    /// a thing brought up for a day or a pin's chase day, the earlier when it has both. A
+    /// still-open ticket's card has the ticket's day (see [`crate::comeback`]).
     pub async fn follow_ups(&self, owner: OwnerId) -> Result<Vec<(CardKind, Uuid, Date)>> {
         let rows: Vec<(String, String, String)> = sqlx::query_as(
             "SELECT about_kind, about_id, show_from FROM next_up_items WHERE owner_id = $1 \
@@ -136,6 +137,15 @@ impl SqliteStore {
             match out.iter_mut().find(|(k, i, _)| *k == kind && *i == id) {
                 Some(f) => f.2 = f.2.min(on),
                 None => out.push((kind, id, on)),
+            }
+        }
+        // A still-open ticket's one day counts for each day's card of it (round 25).
+        for t in self.ticket_days(owner).await? {
+            for (kind, id) in t.cards.into_iter().filter(|c| c.0 == CardKind::Tray) {
+                match out.iter_mut().find(|(k, i, _)| *k == kind && *i == id) {
+                    Some(f) => f.2 = t.day.until,
+                    None => out.push((kind, id, t.day.until)),
+                }
             }
         }
         Ok(out)

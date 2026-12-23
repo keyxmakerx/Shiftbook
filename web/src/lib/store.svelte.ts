@@ -93,9 +93,9 @@ export const app = $state({
   noteOpen: { id: null as string | null, serial: 0 },
   /** The Settings section to open next time Settings shows. */
   settingsSection: 'look' as SettingsSection,
-  /** The days "Bring up…" offers from today, the next work day first. */
+  /** The days "Come back on…" offers from today, the next work day first. */
   bringUpDays: [] as string[],
-  /** Each card's follow-up day, keyed `kind:id` (round 15). */
+  /** The day each thing comes back, keyed `kind:id`, or `ticket:NUMBER` for an open ticket. */
   followUps: {} as Record<string, string>,
   /** How long each still-open ticket has been open, by its number in lower case. */
   ages: {} as Record<string, OpenAge>,
@@ -175,7 +175,7 @@ export async function savePref(key: PrefKey, value: string): Promise<Prefs | und
   if (!p) return undefined;
   app.prefs = p;
   applyPrefs(p);
-  // Targets and the week start decide which days "Bring up…" offers.
+  // Targets and the week start decide which days "Come back on…" offers.
   void refreshBringUpDays();
   return p;
 }

@@ -94,7 +94,7 @@
 | `notes` | Note kinds, tags, titles, auto-archive, turning a jot into an entry |
 | `canvas` | The Desk: which cards show, auto-placing, areas and boxes, links, the Done today pile, the same work folded into one card |
 | `boards` | Boards you step into from the Desk (projects, meeting series, Daily notes, Archive) |
-| `nextup`, `resume` | The wrap-up's next-up list and Bring up; when "Where was I?" shows and what it offers |
+| `nextup`, `resume` | The wrap-up's next-up list and the days "Come back on…" offers; when "Where was I?" shows and what it offers |
 | `bell`, `meetings`, `pins` | What the bell lists; repeating meetings and their reminders; pins on the bottom bar |
 | `windows`, `timer` | Pop-out windows; rounding measured time, and time an old timer still held (the timer went in round 24) |
 | `responses`, `wipe` | Saved responses; the word that confirms Delete all data |
@@ -223,6 +223,7 @@ what it adds and why.
 | `0013_pins` | Pins |
 | `0014_ticket_done` | Done / still open on tickets that belong to entries |
 | `0027_piles_and_drawers_go` | Puts what was in piles and drawers back on the Desk or in the Archive. Restoring or bringing in an older file runs it again (`archive.rs`), because those copy rows without running migrations |
+| `0028_one_day_to_come_back` | Retires snoozes that had ended; a ticket's follow-up day and its snooze are one row in `ticket_snoozes` from here (`comeback.rs` moves the old days over on unlock and after a sync) |
 
 **Why `ticket_tray` is its own table:** the `tickets` table requires a time entry, and SQLite
 can't drop a `NOT NULL` without a table rebuild (not portable). Tray tickets exist before any

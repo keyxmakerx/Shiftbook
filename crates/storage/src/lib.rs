@@ -9,6 +9,7 @@
 //! - [`repo`]: repository traits and the SQLite implementation.
 //! - [`notes`]: notes, the archive and auto-archive.
 //! - [`canvas`]: where the owner put each card on the Canvas.
+//! - [`comeback`]: the day a still-open ticket comes back.
 //! - [`boards`]: where the owner put each card on a board's own canvas.
 //! - [`sync`]: swap changes with another copy of Shiftbook through a sync file.
 //! - [`wipe`]: delete all local data to start again.
@@ -23,6 +24,7 @@ pub mod backup;
 pub mod boards;
 pub mod canvas;
 pub mod change;
+pub mod comeback;
 pub mod db;
 pub mod error;
 pub mod extras;

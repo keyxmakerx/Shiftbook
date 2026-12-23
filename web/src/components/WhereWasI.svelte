@@ -89,7 +89,7 @@
         <span class="ago">started {startedAt(now.startedAt)}</span>
       {:else}
         <span class="lbl">Where was I? · {cardLead(card)}</span>
-        <span class="ago">{entry ? lastLogged(card.changedAt, new Date()) : card.list[0]?.from ? 'You brought this up for today' : 'From your wrap-up'}</span>
+        <span class="ago">{entry ? lastLogged(card.changedAt, new Date()) : card.list[0]?.from ? 'You asked for this to come back' : 'From your wrap-up'}</span>
       {/if}
     </div>
     <h3 id="resume-h">{cardTitle(card)}</h3>
