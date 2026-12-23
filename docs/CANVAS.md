@@ -52,7 +52,8 @@ names the round it came from. Nothing here is optional unless it says so.
 - **Boards inside boards:** any card can become a board with its own canvas. Inside, the paper
   takes the board's tint and breadcrumbs show where you are (Desk › Meetings › Weekly ops).
   Shiftbook makes Meetings (a board per meeting series), Daily notes and Projects; the owner
-  makes any others. A List view shows the same board as a list.
+  makes any others. A List view shows the same board as a list. (Since round 27 a board has no
+  canvas of its own: Notebook and List only.)
 - **Archive:** at the bottom of the tree. Archive by hand; Daily notes go there by themselves
   after 2 weeks. Archived things stay in Find; Bring back returns them where they were.
 
@@ -130,12 +131,11 @@ names the round it came from. Nothing here is optional unless it says so.
    project's box, or ⤢ on the Archive opens a board full screen. The tree on the left shows every
    board: Projects (one per project), Meetings (one per meeting series, holding the notes
    titled "<series> · <day>"), Daily notes, and the Archive. The trail on top
-   walks back up (Desk › Projects › a project); a project's board takes its colour. Three
-   views: **Notebook** (its notes; one open to write in, saved as you type; New note makes a
+   walks back up (Desk › Projects › a project); a project's board takes its colour. Two
+   views (a third, **Board**, its own canvas, went in round 27): **Notebook** (its notes; one open to write in, saved as you type; New note makes a
    page for a project, Today's note for Daily, Today's meeting note for a series;
    a project also shows its hours in all, tickets still open and its latest
-   entries and tickets), **Board** (its own canvas: cards keep their own spots here, apart
-   from the Desk) and **List** (the boards inside, then its cards). Entries and tickets from
+   entries and tickets) and **List** (the boards inside, then its cards). Entries and tickets from
    the last 90 days show, notes always. The **Archive** lists archived notes with Bring back,
    and archived projects as boards (Bring back on the board). **Done tickets** lists every
    ticket ticked done in the last 90 days, newest first, with a filter box; Find searches

@@ -120,7 +120,6 @@
     "allow-canvas",
     "allow-canvas-move",
     "allow-board",
-    "allow-board-move",
     "allow-pins",
     "allow-project-glances",
     "allow-mop-templates",

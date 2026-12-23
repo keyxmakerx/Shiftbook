@@ -1049,15 +1049,9 @@ export interface BoardData {
   color: string | null;
   /** From the Desk down to this board. */
   trail: { key: string; title: string }[];
-  /** It has a canvas of its own (Projects, Meetings, Archive and the Desk's list don't). */
-  hasCanvas: boolean;
   children: BoardChild[];
-  /** Newest first, each with its spot on this board. */
+  /** Newest first. */
   cards: CanvasCard[];
-  /** For a project: every minute logged against it. */
-  minutes: number | null;
-  /** For a project: its tickets still open. */
-  openTickets: number;
   /** An archived project. */
   archived: boolean;
   /** Every board from the Desk down, for the tree beside it. */
@@ -1517,8 +1511,6 @@ export interface DataApi {
   canvasArchived(): Promise<CanvasCard[]>;
   /** One board's full screen (see `BoardData`). Tauri: `board`. */
   board(today: IsoDate, key: string): Promise<BoardData>;
-  /** Put a card where it was dropped on a board's own canvas. Tauri: `board_move`. */
-  boardMove(key: string, kind: CardKind, id: string, x: number, y: number): Promise<void>;
   /** Draw a link (`drawn`) or hide an automatic one. Tauri: `canvas_link`. */
   canvasLink(a: CardRef, b: CardRef, drawn: boolean): Promise<void>;
   /** Undo a drawn or hidden link. Tauri: `canvas_link_reset`. */

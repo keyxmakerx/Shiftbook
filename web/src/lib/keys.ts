@@ -47,7 +47,6 @@ export const VIEW_NAMES: Record<View, string> = {
 export type SettingsSection =
   | 'look'
   | 'day'
-  | 'projects'
   | 'timesheet'
   | 'notes'
   | 'fields'

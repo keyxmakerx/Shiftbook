@@ -88,7 +88,6 @@
   const SETTINGS: { id: SettingsSection; label: string; words: string }[] = [
     { id: 'look', label: 'Look', words: 'theme colour color dark light text size motion' },
     { id: 'day', label: 'Your day', words: 'target hours wrap-up stand-up time buttons' },
-    { id: 'projects', label: 'Projects', words: 'colours archive' },
     { id: 'timesheet', label: 'Timesheet', words: 'codes grouping' },
     { id: 'notes', label: 'Notes', words: 'kinds templates' },
     { id: 'fields', label: 'Fields', words: 'custom' },
@@ -128,7 +127,7 @@
     // keys move); the Organise menu's pages and Settings have none of their own.
     ...shownViews().map((v): Command => {
       const tab = shownTabs().indexOf(v);
-      return { label: `Go to ${VIEW_NAMES[v]}`, group: 'Go to', keys: tab >= 0 ? String(tab + 1) : v === 'settings' ? 'Ctrl ,' : undefined, run: () => setView(v) };
+      return { label: `Go to ${VIEW_NAMES[v]}`, group: 'Go to', words: v === 'projects' ? 'rename colour color archive timesheet code' : undefined, keys: tab >= 0 ? String(tab + 1) : v === 'settings' ? 'Ctrl ,' : undefined, run: () => setView(v) };
     }),
     { label: 'Boards', group: 'Go to', desk: true, words: 'full screen projects meetings', run: () => openBoard('desk') },
     { label: 'Daily notes', group: 'Go to', desk: true, words: 'board', run: () => openBoard('daily') },
@@ -144,7 +143,7 @@
     { label: 'Archive', group: 'Go to', desk: true, words: 'board archived', run: () => openBoard('archive') },
     ...app.projects
       .filter((p) => !p.archived)
-      .map((p): Command => ({ label: `Project board: ${p.name}`, group: 'Go to', desk: true, run: () => openBoard(`project:${p.id}`) })),
+      .map((p): Command => ({ label: `Project: ${p.name}`, group: 'Go to', desk: true, run: () => openBoard(`project:${p.id}`) })),
     ...series.map((m): Command => ({ label: `Meeting board: ${m.name}`, group: 'Go to', desk: true, run: () => openBoard(`series:${m.id}`) })),
     { label: 'New note', group: 'Do', run: () => openNote(null) },
     { label: `Add ${words().mop} files`, group: 'Do', words: 'import drop copy in text notepad++ template', run: pickMopFiles },

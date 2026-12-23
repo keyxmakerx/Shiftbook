@@ -84,11 +84,6 @@ impl Board {
         trail.reverse();
         trail
     }
-
-    /// True for boards that have a canvas of their own (the lists of boards don't).
-    pub fn has_canvas(self) -> bool {
-        matches!(self, Board::Project(_) | Board::Series(_) | Board::Daily)
-    }
 }
 
 /// True when a note titled `title` belongs to the meeting series called `series`: its notes
@@ -197,8 +192,6 @@ mod tests {
         );
         assert_eq!(Board::Daily.trail(), [Board::Desk, Board::Daily]);
         assert_eq!(Board::Desk.trail(), [Board::Desk]);
-        assert!(Board::Series(id).has_canvas());
-        assert!(!Board::Meetings.has_canvas());
     }
 
     #[test]

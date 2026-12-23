@@ -1,18 +1,20 @@
 <script lang="ts">
   // Projects (round 18, card r18-tabs): every project at a glance, from the Organise menu.
   // Its hours this week and in all, its tickets still open and the last day it was worked
-  // (sums from crates/core/src/project.rs). Open its board, or look at its tickets. Round 21:
-  // rename, colour and archive are here too (Edit, or right-click a project), because having
-  // them only in Settings made projects hard to look after. Timesheet codes stay in Settings.
+  // (sums from crates/core/src/project.rs). Open its page, or look at its tickets. Rename,
+  // colour and archive are under Edit or a right-click, and its timesheet code is on the card:
+  // since round 27 this is the only place to look after projects.
   import Icon from '../components/Icon.svelte';
   import { api } from '../lib/api';
   import type { ProjectGlance } from '../lib/api';
   import { openBoard } from '../lib/boards.svelte';
   import { fmtMinutes, onDay } from '../lib/format';
   import { phone } from '../lib/phone.svelte';
-  import { askText } from '../lib/askText.svelte';
-  import { openMenu, paperMenu, type MenuSpec } from '../lib/menu.svelte';
-  import { app, attempt, projectById, refreshProjects, setView } from '../lib/store.svelte';
+  import { openMenu, paperMenu } from '../lib/menu.svelte';
+  import { app, attempt, refreshProjects, setView } from '../lib/store.svelte';
+  import { projectMenu, projectTickets } from '../lib/projectActions';
+  import ProjectCode from '../components/ProjectCode.svelte';
+  import { hasTimesheet } from '../lib/words';
   import { toast } from '../lib/toast.svelte';
 
   let glances = $state<ProjectGlance[]>([]);
@@ -46,56 +48,13 @@
   }
 
   function tickets(id: string) {
-    app.itemsTab = 'open';
-    app.itemsProject = id;
+    projectTickets(id);
     setView('items');
   }
 
-  function settings() {
-    app.settingsSection = 'projects';
+  function codes() {
+    app.settingsSection = 'timesheet';
     setView('settings');
-  }
-
-  // ----- looking after a project here (round 21) -----
-  type Change = { name?: string; color?: string | null; archived?: boolean };
-
-  async function save(id: string, change: Change): Promise<boolean> {
-    const p = projectById(id);
-    if (!p) return false;
-    const input = { name: p.name, color: p.color, defaultTimesheetCodeId: p.defaultTimesheetCodeId, archived: p.archived, ...change };
-    const saved = await attempt(() => api.updateProject(id, input));
-    if (!saved) return false;
-    await attempt(refreshProjects);
-    await load();
-    return true;
-  }
-
-  async function rename(g: ProjectGlance) {
-    const next = await askText({ title: 'Rename the project', label: 'Project name', ok: 'Rename', value: g.name });
-    if (next === null || next === g.name) return;
-    if (await save(g.projectId, { name: next })) {
-      toast(`${g.name} is now ${next}`, 'Undo', () => void save(g.projectId, { name: g.name }));
-    }
-  }
-
-  async function archive(g: ProjectGlance, archived: boolean) {
-    if (!(await save(g.projectId, { archived }))) return;
-    toast(archived ? `${g.name} is archived. Its history stays.` : `${g.name} is back`, 'Undo', () => void save(g.projectId, { archived: !archived }));
-  }
-
-  function menu(g: ProjectGlance): MenuSpec {
-    return {
-      sections: [
-        {
-          items: [
-            { label: 'Rename…', icon: 'edit', act: () => void rename(g) },
-            { label: g.archived ? 'Bring back' : 'Archive', icon: 'archive', act: () => void archive(g, !g.archived) },
-          ],
-        },
-        { head: 'Colour', swatches: { current: g.color, pick: (c) => void save(g.projectId, { color: c }) } },
-        { items: [{ label: 'Timesheet code…', icon: 'sliders', act: settings }] },
-      ],
-    };
   }
 </script>
 
@@ -106,7 +65,9 @@
     {#if archivedCount}
       <label class="arch"><input type="checkbox" bind:checked={showArchived} /> Show archived ({archivedCount})</label>
     {/if}
-    <button type="button" class="btn" onclick={settings}><Icon name="sliders" size={14} /> Timesheet codes</button>
+    {#if hasTimesheet(app.prefs)}
+      <button type="button" class="btn" onclick={codes}><Icon name="sliders" size={14} /> Timesheet codes</button>
+    {/if}
   </header>
 
   <form
@@ -123,11 +84,11 @@
   {#if shown.length}
     <div class="grid">
       {#each shown as g (g.projectId)}
-        <article class="card" class:archived={g.archived} style:--c={g.color ?? 'var(--accent)'} use:paperMenu={() => menu(g)}>
+        <article class="card" class:archived={g.archived} style:--c={g.color ?? 'var(--accent)'} use:paperMenu={() => projectMenu(g.projectId)}>
           <h2>
             <span class="nm">{g.name}</span>{#if g.archived}<span class="tag">Archived</span>{/if}
             <span class="grow"></span>
-            <button type="button" class="btn slim" aria-label="Edit {g.name}" title="Rename, colour or archive" onclick={(e) => openMenu(e.currentTarget, menu(g))}>
+            <button type="button" class="btn slim" aria-label="Edit {g.name}" title="Rename, colour or archive" onclick={(e) => openMenu(e.currentTarget, projectMenu(g.projectId))}>
               <Icon name="edit" size={13} /> Edit
             </button>
           </h2>
@@ -138,10 +99,11 @@
           <p class="sub">
             {g.lastWorked ? `Last worked ${onDay(g.lastWorked, app.today)}` : 'Not worked on yet'}
           </p>
+          <ProjectCode projectId={g.projectId} />
           <div class="acts">
             {#if !phone.on}
               <button type="button" class="btn" onclick={() => openBoard(`project:${g.projectId}`)}>
-                <Icon name="expand" size={14} /> Open its board
+                <Icon name="expand" size={14} /> Open
               </button>
             {/if}
             <button type="button" class="btn" class:warn={g.openTickets > 0} onclick={() => tickets(g.projectId)}>

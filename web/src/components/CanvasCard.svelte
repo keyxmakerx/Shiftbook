@@ -46,7 +46,6 @@
     onlink,
     onattach,
     onpick,
-    onopen,
     onheight,
     z,
     enter,
@@ -78,8 +77,6 @@
     onattach?: () => void;
     /** This card was picked as the other end of a link. */
     onpick?: () => void;
-    /** Opening it (double-click or Enter) does this instead (a board opens notes in its Notebook). */
-    onopen?: () => void;
     /** Its height as laid out (canvas units), so the Desk's lines meet its edge. */
     onheight?: (h: number) => void;
     /** Stacked at this height instead of its own (the fanned-out pile's cards sit above the Desk). */
@@ -203,8 +200,7 @@
 
   // ----- opening -----
   function openCard() {
-    if (onopen) onopen();
-    else if (card.entry) {
+    if (card.entry) {
       closePanel();
       app.drawer = card.entry.id;
     } else if (card.note) {

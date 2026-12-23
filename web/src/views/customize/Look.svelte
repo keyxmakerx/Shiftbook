@@ -172,7 +172,7 @@
         />
       </div>
     {:else}
-      <p class="empty-note">No projects yet. Add them under Projects.</p>
+      <p class="empty-note">No projects yet. Add them on the Projects page.</p>
     {/each}
   </article>
 {/if}

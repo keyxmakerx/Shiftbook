@@ -41,7 +41,7 @@ works the way it does is in `DECISIONS.md`.
   the day (find them on the Done tickets board or with Find). Click the pile to fan
   it out. To put a card away, drop it on the **Archive** button on the left (or right-click →
   Archive); it stays in Find and on the timesheet, and Put back returns it. **Boards** open a project, a meeting series, the Daily notes or the
-  **Archive** full screen, as a Notebook, a Board of its own or a List; links in notes show
+  **Archive** full screen, as a Notebook or a List; links in notes show
   with Copy. See `CANVAS.md`.
 - **The side panel (your day):** the Desk's panel is where you log and look back. From the top:
   the hours against your target for the day and the week's total; **Log work**; Where was I?; the
@@ -185,15 +185,15 @@ works the way it does is in `DECISIONS.md`.
   yourself) and press **Open a sync file** there. You see what is in it before anything
   changes, a safety backup is made first, and where both sides changed the same thing the newer
   edit wins. Find opens it too: press Ctrl+Space and type "phone".
-- **Projects (under Organise):** a card for each project with its hours and open tickets. Anywhere
+- **Projects (under Organise):** a card for each project with its hours, open tickets and
+  timesheet code. **Open** shows the project's own page: its notes, hours, tickets and latest work. Anywhere
   you pick a project there is also **+ New project…**: type a name and it is made and chosen.
-  **Edit** (or a right-click) renames it, changes its colour or archives it. A ticket with no
+  **Edit** (there too, or a right-click) renames it, changes its colour or archives it. A ticket with no
   project of its own shows under the project of the work it was last logged on.
 - **Lists:** shopping, packing or "before we go away" lists. Paste several lines at once; **Reset
   for next time** unticks everything and keeps the items.
 - **Settings:** Look (theme, motion, accent, text size, project colours), Your day (targets,
-  wrap-up), Projects (add, rename, colour,
-  default timesheet code, archive), Timesheet (your codes, category → code, comment format,
+  wrap-up), Timesheet (your codes, category → code, comment format,
   grouping), Responses (saved messages for tickets), Fields (custom fields for entries: text, number, choice, link — link fields for tickets with a ticket prefix
   such as `PROJ-` give matching tickets an ↗ that opens their link in your browser, and a
   “Copy link” option; leave `{ticket}` out of the link for a vendor's portal, the same page

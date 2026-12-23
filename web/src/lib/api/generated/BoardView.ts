@@ -16,25 +16,13 @@ color: string | null,
  */
 trail: Array<CrumbView>, 
 /**
- * It has a canvas of its own (the lists of boards don't).
- */
-hasCanvas: boolean, 
-/**
  * The boards inside it.
  */
 children: Array<ChildView>, 
 /**
- * Its cards, newest first, each with its spot on this board.
+ * Its cards, newest first.
  */
 cards: Array<CardView>, 
-/**
- * For a project: every minute logged against it.
- */
-minutes: number | null, 
-/**
- * For a project: its tickets still open.
- */
-openTickets: number, 
 /**
  * For an archived project.
  */

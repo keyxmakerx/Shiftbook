@@ -2,31 +2,35 @@
   import { todoBoxes } from '../lib/todos';
   // A board's full screen (rounds 8 and 12): step into a project, a meeting series or the
   // Daily notes from the Desk. The tree on the left shows every board; the trail on top walks
-  // back up. Three views of the same things:
+  // back up. Two views of the same things (the third, a canvas of its own, went in round 27):
   //   Notebook: its notes, one open to write in (saves as you type). Links written in a note
-  //             show underneath with Copy. A project also shows its time and tickets.
-  //   Board:    its own canvas. Cards keep their own spots here, apart from the Desk.
+  //             show underneath with Copy. A project also shows its time, tickets and
+  //             timesheet code, and Edit renames, colours or archives it.
   //   List:     the boards inside it, then its cards, with a box to filter them. The
   //             Archive's notes have Bring back.
-  // Esc or ✕ goes back to the Desk.
+  // Esc or ✕ goes back to where it was opened from.
   import { onMount } from 'svelte';
   import { tabIndent } from '../lib/indent';
   import { api } from '../lib/api';
-  import type { BoardChild, BoardData, CanvasCard as Card, Note } from '../lib/api';
+  import type { BoardChild, BoardData, CanvasCard as Card, Note, ProjectGlance } from '../lib/api';
   import { boards, closeBoard, onlyLists, openBoard, type BoardTab } from '../lib/boards.svelte';
   import { fmtMinutes, relativeDay } from '../lib/format';
+  import type { View } from '../lib/keys';
   import { KIND_LABEL, snippet } from '../lib/notes';
-  import { app, attempt, projectById, refresh, refreshProjects } from '../lib/store.svelte';
+  import { app, attempt, projectById, setView } from '../lib/store.svelte';
+  import { openMenu } from '../lib/menu.svelte';
+  import { archiveProject, projectMenu, projectTickets } from '../lib/projectActions';
+  import ProjectCode from './ProjectCode.svelte';
   import { toast } from '../lib/toast.svelte';
   import { openWindow } from '../lib/windows.svelte';
-  import CanvasCard from './CanvasCard.svelte';
   import Icon from './Icon.svelte';
   import WikiLinks from './WikiLinks.svelte';
 
   const SAVE_AFTER_MS = 700;
-  const PAD = 40;
 
   let data = $state<BoardData | null>(null);
+  /** An open project's hours and tickets, the same sums as its card on the Projects page. */
+  let glance = $state<ProjectGlance | null>(null);
   let screen: HTMLElement | undefined = $state();
 
   // ----- loading -----
@@ -35,14 +39,25 @@
     const d = await attempt(() => api.board(app.today, key));
     if (boards.key !== key) return;
     if (!d) return closeBoard();
+    const arrived = data?.key !== d.key;
     data = d;
-    if (!d.cards.some((c) => c.note?.id === current?.id)) choose(notes()[0] ?? null);
+    void loadGlance(key);
+    // Keep the note that's open, or the new one being started.
+    if (arrived || (!fresh && !notes().some((n) => n.id === current?.id))) choose(notes().find((n) => n.id === current?.id) ?? notes()[0] ?? null);
+  }
+
+  async function loadGlance(key: string) {
+    const id = key.startsWith('project:') ? key.slice('project:'.length) : null;
+    const all = id ? await attempt(() => api.projectGlances(app.today)) : null;
+    if (boards.key === key) glance = all?.find((g) => g.projectId === id) ?? null;
   }
 
   const reload = () => (boards.key ? load(boards.key) : Promise.resolve());
 
   $effect(() => {
     void boards.serial;
+    // A project renamed, archived or worked on from here shows at once.
+    void app.changed;
     const key = boards.key;
     if (key) void load(key);
   });
@@ -57,6 +72,17 @@
     screen?.focus();
     return () => void flush();
   });
+
+  /** Step to another board. Projects are listed on their own page, not again here. */
+  function go(key: string) {
+    if (key === 'projects') void leaveFor('projects');
+    else openBoard(key);
+  }
+
+  async function leaveFor(view: View) {
+    await close();
+    setView(view);
+  }
 
   async function close() {
     await flush();
@@ -179,26 +205,6 @@
     }
   }
 
-  // ----- the board's own canvas -----
-  const bounds = $derived.by(() => {
-    const cards = data?.cards ?? [];
-    if (!cards.length) return { x: 0, y: 0, w: 800, h: 500 };
-    const xs = cards.map((c) => c.x);
-    const ys = cards.map((c) => c.y);
-    const x = Math.min(...xs) - PAD;
-    const y = Math.min(...ys) - PAD;
-    return { x, y, w: Math.max(...xs) - x + 220 + PAD * 4, h: Math.max(...ys) - y + 160 + PAD * 4 };
-  });
-
-  async function moved(c: Card, x: number, y: number) {
-    if (!data) return;
-    const key = data.key;
-    const at = { x: x + bounds.x, y: y + bounds.y };
-    const top = Math.max(0, ...data.cards.map((o) => o.z)) + 1;
-    Object.assign(c, at, { z: top, placed: true });
-    await attempt(() => api.boardMove(key, c.kind, c.id, at.x, at.y));
-  }
-
   function openInNotebook(n: Note) {
     choose(n);
     boards.tab = 'notebook';
@@ -220,18 +226,6 @@
     toast('Brought back to the Desk, top left', 'Undo', () => {
       void attempt(() => api.canvasArchive([ref])).then(reload);
     });
-    await reload();
-  }
-
-  async function bringBackProject() {
-    const id = data?.key.slice('project:'.length);
-    const p = projectById(id);
-    if (!p) return;
-    const input = { name: p.name, color: p.color, defaultTimesheetCodeId: p.defaultTimesheetCodeId, archived: false };
-    if (!(await attempt(() => api.updateProject(p.id, input)))) return;
-    await attempt(refreshProjects);
-    void refresh();
-    toast(`${p.name} is back`);
     await reload();
   }
 
@@ -269,10 +263,10 @@
   const work = $derived((data?.cards ?? []).filter((c) => c.entry || c.tray));
   const tabs: { id: BoardTab; label: string }[] = [
     { id: 'notebook', label: 'Notebook' },
-    { id: 'board', label: 'Board' },
     { id: 'list', label: 'List' },
   ];
   const listsOnly = $derived(!data || onlyLists(data.key));
+  const project = $derived(data?.key.startsWith('project:') ? projectById(data.key.slice('project:'.length)) : undefined);
   const tint = $derived(data?.color ?? null);
 
   function keydown(e: KeyboardEvent) {
@@ -292,7 +286,7 @@
         style:--c={b.color ?? 'var(--mut)'}
         style:padding-left="{10 + depth * 14}px"
         aria-current={b.key === data?.key ? 'page' : undefined}
-        onclick={() => openBoard(b.key)}
+        onclick={() => go(b.key)}
       >
         <span class="dot" aria-hidden="true"></span>
         <span class="nm">{b.title}</span>
@@ -317,7 +311,7 @@
 >
   <header class="top">
     <nav class="trail" aria-label="Where you are">
-      <button type="button" class="crumb" onclick={() => void close()} title="Back to the Desk">
+      <button type="button" class="crumb" onclick={() => void leaveFor('desk')} title="Back to the Desk">
         <Icon name="desk" size={14} />Desk
       </button>
       {#each data?.trail.slice(1) ?? [] as c, i (c.key)}
@@ -325,10 +319,16 @@
         {#if i === (data?.trail.length ?? 0) - 2}
           <span class="crumb here" aria-current="page">{c.title}</span>
         {:else}
-          <button type="button" class="crumb" onclick={() => openBoard(c.key)}>{c.title}</button>
+          <button type="button" class="crumb" onclick={() => go(c.key)}>{c.title}</button>
         {/if}
       {/each}
     </nav>
+    {#if project}
+      {@const id = project.id}
+      <button type="button" class="btn slim" title="Rename, colour or archive" onclick={(e) => openMenu(e.currentTarget, projectMenu(id))}>
+        <Icon name="edit" size={13} />Edit
+      </button>
+    {/if}
     {#if !listsOnly}
       <div class="tabs" role="tablist" aria-label="View">
         {#each tabs as t (t.id)}
@@ -343,7 +343,7 @@
         {/each}
       </div>
     {/if}
-    <button type="button" class="close" onclick={() => void close()} aria-label="Close the board" title="Back to the Desk (Esc)">
+    <button type="button" class="close" onclick={() => void close()} aria-label="Close" title="Close (Esc)">
       <Icon name="x" size={16} />
     </button>
   </header>
@@ -363,7 +363,7 @@
         {#if data.archived}
           <p class="banner">
             <Icon name="archive" size={15} />This project is archived. Its history stays.
-            <button type="button" class="btn slim" onclick={() => void bringBackProject()}>Bring back</button>
+            <button type="button" class="btn slim" onclick={() => project && void archiveProject(project, false)}>Bring back</button>
           </p>
         {/if}
 
@@ -374,7 +374,7 @@
               <ul class="rows">
                 {#each data.children as b (b.key)}
                   <li>
-                    <button type="button" class="row board" style:--c={b.color ?? 'var(--mut)'} onclick={() => openBoard(b.key)}>
+                    <button type="button" class="row board" style:--c={b.color ?? 'var(--mut)'} onclick={() => go(b.key)}>
                       <span class="dot" aria-hidden="true"></span>
                       <span class="txt">{b.title}</span>
                       <span class="meta">{b.count} {b.count === 1 ? 'thing' : 'things'}</span>
@@ -432,7 +432,7 @@
               </p>
             {/if}
           </div>
-        {:else if boards.tab === 'notebook'}
+        {:else}
           <div class="notebook" class:with-side={data.key.startsWith('project:')}>
             <div class="pages">
               <button type="button" class="btn new" onclick={() => void newNote()}>
@@ -490,10 +490,23 @@
             </div>
             {#if data.key.startsWith('project:')}
               <aside class="side" aria-label="Time and tickets">
-                <div class="stat"><span class="big">{fmtMinutes(data.minutes ?? 0)}</span><span class="cap">logged in all</span></div>
-                <div class="stat">
-                  <span class="big" class:warn={data.openTickets > 0}>{data.openTickets}</span><span class="cap">tickets still open</span>
-                </div>
+                {#if glance}
+                  {@const g = glance}
+                  <div class="stat"><span class="big">{fmtMinutes(g.minutesWeek)}</span><span class="cap">this week</span></div>
+                  <div class="stat"><span class="big">{fmtMinutes(g.minutesAll)}</span><span class="cap">logged in all</span></div>
+                  <button
+                    type="button"
+                    class="btn"
+                    onclick={() => {
+                      projectTickets(g.projectId);
+                      void leaveFor('items');
+                    }}
+                  >
+                    <Icon name="ticket" size={14} />
+                    {g.openTickets ? `${g.openTickets} ${g.openTickets === 1 ? 'ticket' : 'tickets'} open` : 'Tickets'}
+                  </button>
+                  <ProjectCode projectId={g.projectId} />
+                {/if}
                 <h3 class="lbl">Lately</h3>
                 <ul class="mini">
                   {#each work.slice(0, 12) as c (`${c.kind}:${c.id}`)}
@@ -510,26 +523,6 @@
                 </ul>
               </aside>
             {/if}
-          </div>
-        {:else}
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
-          <div class="plane" aria-label="{data.title} board" ondragstart={(e) => e.preventDefault()}>
-            {#if !data.cards.length}
-              <p class="empty pad">Nothing on this board yet.</p>
-            {/if}
-            <div class="sheet" style:width="{bounds.w}px" style:height="{bounds.h}px">
-              {#each data.cards as c (`${c.kind}:${c.id}`)}
-                <CanvasCard
-                  card={c}
-                  x={c.x - bounds.x}
-                  y={c.y - bounds.y}
-                  zoom={1}
-                  onmove={(x, y) => void moved(c, x, y)}
-                  onchanged={() => void reload()}
-                  onopen={c.note ? () => openInNotebook(c.note!) : undefined}
-                />
-              {/each}
-            </div>
           </div>
         {/if}
       {/if}
@@ -1005,10 +998,6 @@
     font: 700 22px var(--ui);
   }
 
-  .big.warn {
-    color: #e07b1a;
-  }
-
   .cap {
     font-size: 12.5px;
     color: var(--mut);
@@ -1051,19 +1040,6 @@
 
   .mini-row:hover {
     box-shadow: var(--shadow);
-  }
-
-  /* ----- board ----- */
-  .plane {
-    position: absolute;
-    inset: 0;
-    overflow: auto;
-    background-image: radial-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 1px);
-    background-size: 22px 22px;
-  }
-
-  .sheet {
-    position: relative;
   }
 
   @media (max-width: 900px) {
