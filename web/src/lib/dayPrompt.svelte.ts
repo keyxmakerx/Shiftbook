@@ -1,4 +1,4 @@
-// "Pick a day…" (round 15): a small box asking for a date, used by "Bring up…". One at a
+// "Pick a day…" (round 15): a small box asking for a date, used by "Come back on…". One at a
 // time; `askDay` resolves with the ISO date picked, or null when it's closed.
 
 export const dayPrompt = $state({ open: false, title: '', min: '', serial: 0 });

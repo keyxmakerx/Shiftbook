@@ -50,6 +50,10 @@ pub enum CoreError {
     #[error("The last day off is before the first.")]
     TimeOffBackwards,
 
+    /// "Come back on…" asked for a day that has passed (round 25).
+    #[error("Pick today or a later day.")]
+    ComeBackInThePast,
+
     /// Time off asked for more days than one booking takes.
     #[error("That's more than two months. Book it in two parts.")]
     TimeOffTooLong,

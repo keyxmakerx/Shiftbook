@@ -7,6 +7,7 @@ import type {
   AwayList,
   Frequency,
   CaptureLines,
+  ComeBackKind,
   FollowUp,
   LeaveOffer,
   MergeResult,
@@ -324,9 +325,6 @@ export class TauriApi implements DataApi {
   traySetRecurring(id: string, recurringId: string | null): Promise<TrayDay> {
     return call('tray_set_recurring', { id, recurringId });
   }
-  traySnooze(ticket: string, today: IsoDate, until: IsoDate | null, date: IsoDate): Promise<TrayDay> {
-    return call('tray_snooze', { ticket, today, until, date });
-  }
   trayCarry(id: string, date: IsoDate): Promise<TrayDay> {
     return call('tray_carry', { id, date });
   }
@@ -494,7 +492,7 @@ export class TauriApi implements DataApi {
   setNextUp(items: string[]): Promise<NextUpItem[]> {
     return call('set_next_up', { items });
   }
-  bringUp(today: IsoDate, kind: CardKind, id: string, title: string, on?: IsoDate): Promise<NextUpItem> {
+  bringUp(today: IsoDate, kind: ComeBackKind, id: string, title: string, on?: IsoDate): Promise<IsoDate> {
     return call('bring_up', { today, kind, id, title, on: on ?? null });
   }
   pastedTickets(text: string): Promise<string[] | null> {
@@ -515,7 +513,7 @@ export class TauriApi implements DataApi {
   ticketAges(today: IsoDate): Promise<OpenAge[]> {
     return call('ticket_ages', { today });
   }
-  clearFollowUp(kind: CardKind, id: string): Promise<void> {
+  clearFollowUp(kind: ComeBackKind, id: string): Promise<void> {
     return call('clear_follow_up', { kind, id });
   }
   tickNextUp(id: string, done: boolean): Promise<void> {

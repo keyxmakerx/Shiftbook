@@ -1,7 +1,7 @@
 <script lang="ts">
   // The bottom bar (round 12): thin and out of the way. Windows line up from the left like
   // the Windows taskbar (a line under each: accent when open, grey when minimised); pinned
-  // chips (round 14) come next, orange once their follow-up day comes; today's hours and the
+  // chips (round 14) come next, orange once the day they come back is here; today's hours and the
   // bell sit on the right. The shortcut hint lives here too.
   import { bell } from '../lib/bell.svelte';
   import { wrapupDue } from '../lib/wrapupState.svelte';
@@ -40,13 +40,13 @@
 
   function pinTip(p: PinItem): string {
     const when = !p.chaseOn
-      ? 'no follow-up day'
+      ? 'no day to come back'
       : p.chaseOn === app.today
-        ? 'follow up today'
+        ? 'back today'
         : p.due
-          ? `follow up since ${onDay(p.chaseOn, app.today)}`
-          : `follow up ${onDay(p.chaseOn, app.today)}`;
-    return `${p.title} · ${when} · click to open, right-click to follow up or unpin`;
+          ? `back since ${onDay(p.chaseOn, app.today)}`
+          : `comes back ${onDay(p.chaseOn, app.today)}`;
+    return `${p.title} · ${when} · click to open, right-click to pick a day or unpin`;
   }
 
   function menu(e: MouseEvent, w: WindowSpot) {

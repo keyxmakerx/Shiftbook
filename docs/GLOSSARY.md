@@ -24,12 +24,12 @@ had other names in earlier rounds; the old names are listed so `DECISIONS.md` st
 | **Archive** | Where cards and notes go when they are put away. They still count and show in Find. | Drawer | `archive`, `canvas_cards.drawer` |
 | **Board** | A full screen you step into (a project, a meeting series, Daily notes, the Archive) as a Notebook, a Board or a List. | Sub-canvas | `boards` |
 | **Link** | A line between cards that share a ticket or two or more specific words, or one you drew. | | `canvas_links`, `canvas::auto_links` |
-| **Pin** | An entry, ticket or note kept as a chip on the bottom bar, optionally with a day to chase it. | | `pins` |
-| **Bring up** | Ask for something to come up first in Where was I? on the next work day. | | `next_up_items`, `nextup` |
+| **Pin** | An entry, ticket or note kept as a chip on the bottom bar, optionally with a day to come back. | | `pins` |
+| **Come back on…** | Pick a day for something to come back: in the bell, and first in Where was I?. A still-open ticket waits out of the list until then. | Follow up, Snooze, Bring up | `next_up_items`, `ticket_snoozes`, `nextup` |
 | **Next up** | The short "Tomorrow I start with…" list from the wrap-up. | | `next_up_items` |
 | **Where was I?** | The card that offers a way back in after unlocking, a break or a new day. | Resume | `resume` |
 | **Wrap-up** | The optional end-of-day card. | | `WrapUp.svelte` |
-| **Bell** | The panel of meetings about to start, things brought up and tickets still open. | | `bell` |
+| **Bell** | The panel of meetings about to start, things that come back today and tickets still open. | | `bell` |
 | **Window** | A notepad or note popped out to float over Shiftbook. | | `windows` |
 | **Capture / Find** | Ctrl+Space: one line that logs, saves to the Inbox, or searches. | | `capture`, `search` |
 | **Crib sheet** | The Timesheet view: per day, the code, hours and a ready-made comment. | Timesheet grid | `sheet` |

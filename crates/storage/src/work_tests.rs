@@ -496,7 +496,7 @@ fn open_entry_tickets_come_back_in_the_tray() {
             [None, None, None]
         );
         assert!(s
-            .snooze_ticket(me, "TASK1601563", next, Some(next))
+            .snooze_ticket(me, "TASK1601563", next, Some(DAY))
             .await
             .is_err());
         // A new snooze replaces the old one.
@@ -1889,5 +1889,130 @@ fn a_note_put_on_a_ticket_goes_into_its_notepad() {
             .unwrap();
         assert!(s.note_to_ticket(me, mop.id, t).await.is_err());
         assert!(s.get_note(me, mop.id).await.unwrap().archived_at.is_none());
+    });
+}
+
+/// The one day a ticket comes back (round 25): kept by number, for every day's card of it.
+#[test]
+fn a_ticket_comes_back_once_on_its_day() {
+    use shiftbook_core::canvas::CardKind;
+    let dir = TestDir::new("comeback");
+    block_on(async {
+        let (s, me, other) = setup(&dir).await;
+        let next = date!(2026 - 10 - 16);
+        let back = date!(2026 - 10 - 20);
+        s.tray_add(me, DAY, "INC0045678").await.unwrap();
+        let first = *s.tray_day(me, DAY).await.unwrap().items[0].id.as_uuid();
+        assert_eq!(
+            s.open_ticket_of(me, first).await.unwrap().as_deref(),
+            Some("INC0045678")
+        );
+        assert_eq!(s.open_ticket_of(other, first).await.unwrap(), None);
+        s.snooze_ticket(me, "inc0045678", DAY, Some(back))
+            .await
+            .unwrap();
+
+        // It is on the list of things brought up, as the ticket, and only for its owner.
+        let all = s.next_up_all(me).await.unwrap();
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].ticket.as_deref(), Some("INC0045678"));
+        assert_eq!(all[0].show_from, Some(back));
+        assert_eq!(all[0].about, Some((CardKind::Tray, first)));
+        assert!(s.next_up_all(other).await.unwrap().is_empty());
+        assert!(s.next_up(me).await.unwrap().is_empty());
+
+        // Worked on before its day: back in the list early, and the day still stands, for
+        // both days' cards.
+        s.tray_add(me, next, "INC0045678").await.unwrap();
+        let days = s.follow_ups(me).await.unwrap();
+        assert_eq!(days.len(), 2);
+        assert!(days.iter().all(|(_, _, on)| *on == back));
+        let carried = s.tray_carried(me, date!(2026 - 10 - 17)).await.unwrap();
+        assert_eq!(carried[0].snoozed_until, None);
+
+        // Done hides it, and undoing that brings it back.
+        s.tray_set_done(me, shiftbook_core::ids::TrayItemId::from_uuid(first), true)
+            .await
+            .unwrap();
+        assert!(s.ticket_days(me).await.unwrap().is_empty());
+        s.tray_set_done(me, shiftbook_core::ids::TrayItemId::from_uuid(first), false)
+            .await
+            .unwrap();
+        assert_eq!(s.ticket_days(me).await.unwrap().len(), 1);
+
+        // Ticked off, and unticked.
+        let id = all[0].id;
+        s.tick_next_up(other, id, true).await.unwrap_err();
+        s.tick_next_up(me, id, true).await.unwrap();
+        assert!(s.next_up_all(me).await.unwrap().is_empty());
+        s.tick_next_up(me, id, false).await.unwrap();
+        assert_eq!(s.next_up_all(me).await.unwrap().len(), 1);
+
+        // Worked on once it is back: dealt with.
+        s.tray_add(me, back, "INC0045678").await.unwrap();
+        assert!(s.next_up_all(me).await.unwrap().is_empty());
+        assert!(s.follow_ups(me).await.unwrap().is_empty());
+    });
+}
+
+/// Follow-up days that tickets had on their cards and pins (before round 25, or from an older
+/// backup) become the ticket's one day; a done ticket's stays on its card.
+#[test]
+fn old_follow_up_days_join_their_tickets() {
+    use shiftbook_core::canvas::CardKind;
+    let dir = TestDir::new("comeback-join");
+    block_on(async {
+        let (s, me, _) = setup(&dir).await;
+        s.tray_add(me, DAY, "INC0045678 RITM0012345 TASK1601563")
+            .await
+            .unwrap();
+        let items = s.tray_day(me, DAY).await.unwrap().items;
+        let id = |n: &str| {
+            let item = items.iter().find(|i| i.ticket_number == n).unwrap();
+            *item.id.as_uuid()
+        };
+        let far = time::OffsetDateTime::now_utc().date() + time::Duration::days(30);
+        let near = far - time::Duration::days(10);
+        let (inc, ritm, task) = (id("INC0045678"), id("RITM0012345"), id("TASK1601563"));
+        // Snoozed, followed up and pinned with a day: the earliest of the three is kept.
+        s.snooze_ticket(me, "INC0045678", DAY, Some(far))
+            .await
+            .unwrap();
+        s.bring_up(me, "INC0045678", near, Some((CardKind::Tray, inc)))
+            .await
+            .unwrap();
+        s.pin(me, CardKind::Tray, ritm, Some(near)).await.unwrap();
+        s.bring_up(me, "TASK1601563", far, Some((CardKind::Tray, task)))
+            .await
+            .unwrap();
+        s.tray_set_done(me, shiftbook_core::ids::TrayItemId::from_uuid(task), true)
+            .await
+            .unwrap();
+
+        // Twice, as after each unlock: the second time there is nothing left to do.
+        for _ in 0..2 {
+            let mut conn = s.pool.acquire().await.unwrap();
+            crate::comeback::join_ticket_days(&mut conn, me)
+                .await
+                .unwrap();
+            drop(conn);
+            let days: Vec<(String, Date)> = s
+                .ticket_days(me)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|d| (d.ticket, d.day.until))
+                .collect();
+            assert_eq!(days.len(), 2);
+            assert!(days.contains(&("INC0045678".into(), near)));
+            assert!(days.contains(&("RITM0012345".into(), near)));
+        }
+        // The pin stays, without a day of its own; the done ticket keeps its card's day.
+        assert_eq!(s.pins(me).await.unwrap()[0].chase_on, None);
+        let all = s.next_up_all(me).await.unwrap();
+        assert_eq!(all.len(), 3);
+        assert!(all
+            .iter()
+            .any(|i| i.about == Some((CardKind::Tray, task)) && i.ticket.is_none()));
     });
 }

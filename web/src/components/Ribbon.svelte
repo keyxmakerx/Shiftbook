@@ -25,7 +25,7 @@
   const inOrganise = $derived(ORGANISE.includes(app.view));
 
   const ORGANISE_ROWS: Record<string, { icon: IconName; sub: string }> = {
-    items: { icon: 'ticket', sub: 'Open, followed up and done' },
+    items: { icon: 'ticket', sub: 'Open, coming back and done' },
     projects: { icon: 'box', sub: 'Hours, tickets and the board for each' },
     repeating: { icon: 'repeat', sub: 'Renewals, chores and regular events' },
     lists: { icon: 'list', sub: 'Checklists you reset and use again' },

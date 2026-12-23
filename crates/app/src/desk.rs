@@ -728,21 +728,18 @@ pub async fn desk(
         .map(|a| format!("project:{}", a.project))
         .chain(label_boxes.iter().map(|l| format!("label:{}", l.id)))
         .collect();
-    let brought: HashSet<(CardKind, Uuid)> = store
-        .next_up_all(owner)
-        .await?
-        .into_iter()
-        .filter(|i| i.done_at.is_none())
-        .filter_map(|i| i.about)
-        .collect();
+    let mut brought: HashSet<CardRef> = HashSet::new();
+    let mut brought_today: HashSet<CardRef> = HashSet::new();
+    for item in store.next_up_all(owner).await? {
+        let Some(card) = item.about.filter(|_| item.done_at.is_none()) else {
+            continue;
+        };
+        brought.insert(card);
+        if item.show_from.is_some_and(|d| d <= today) {
+            brought_today.insert(card);
+        }
+    }
     let mut members: Vec<Vec<MemberState>> = vec![Vec::new(); boxes.len()];
-    let brought_today: HashSet<(CardKind, Uuid)> = store
-        .next_up_all(owner)
-        .await?
-        .into_iter()
-        .filter(|i| i.done_at.is_none() && i.show_from.is_some_and(|d| d <= today))
-        .filter_map(|i| i.about)
-        .collect();
     let pinned: HashSet<(CardKind, Uuid)> = store
         .pins(owner)
         .await?

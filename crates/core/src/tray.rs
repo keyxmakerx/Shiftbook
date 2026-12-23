@@ -227,39 +227,48 @@ pub fn open_since<S: AsRef<str>>(open: &[(S, Date)], ticket: &str) -> Option<Dat
         .min()
 }
 
-/// A snooze on a still-open ticket (round 21, idea approved 26 October): made on `on`, the
-/// ticket stays out of the tray's "Still open from before" until `until`.
+/// The day a still-open ticket comes back (round 21's snooze and round 15's follow-up day, one
+/// thing since round 25): set on `on`, the ticket stays out of the tray's "Still open from
+/// before" until `until`, and is brought up from then on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Snooze {
-    /// The day the snooze was made.
+    /// The day it was set.
     pub on: Date,
     /// The day the ticket comes back.
     pub until: Date,
 }
 
-/// The longest a ticket can be snoozed, in days.
-pub const MAX_SNOOZE_DAYS: i64 = 366;
-
-/// Check a snooze made on `on`: it ends on a later day, at most a year on.
+/// Check a day set on `on`: that day ("Later today") or a later one.
 pub fn check_snooze(on: Date, until: Date) -> Result<Snooze, CoreError> {
-    let days = (until - on).whole_days();
-    if !(1..=MAX_SNOOZE_DAYS).contains(&days) {
-        return Err(CoreError::OutOfRange {
-            field: "Days to snooze",
-            min: 1,
-            max: MAX_SNOOZE_DAYS,
-        });
+    if until < on {
+        return Err(CoreError::ComeBackInThePast);
     }
     Ok(Snooze { on, until })
 }
 
-/// The day a snoozed ticket comes back, while it is still snoozed on `day`. It is awake once
-/// `day` reaches the snooze's end, and also when it was worked on after the snooze was made
-/// (`last_worked` later than the snooze's day): picking a ticket up again wakes it.
+/// The day a ticket comes back, while it is still kept out of the list on `day`. It is back
+/// once `day` reaches it, and also when it was worked on after the day was set (`last_worked`
+/// later than that): picking a ticket up again brings it back.
 pub fn snoozed_until(snooze: Option<Snooze>, last_worked: Date, day: Date) -> Option<Date> {
     snooze
         .filter(|s| day < s.until && last_worked <= s.on)
         .map(|s| s.until)
+}
+
+/// Whether a still-open ticket's day still counts. Working on the ticket before its day
+/// doesn't use it up (you asked for that day), but working on it on the day or later does.
+pub fn comes_back(snooze: Snooze, last_worked: Date) -> bool {
+    last_worked < snooze.until || last_worked <= snooze.on
+}
+
+/// The one day to keep when a ticket had several: the earliest from `today` on, else the
+/// latest that has passed.
+pub fn one_come_back_day(days: &[Snooze], today: Date) -> Option<Snooze> {
+    days.iter()
+        .filter(|s| s.until >= today)
+        .min_by_key(|s| s.until)
+        .or_else(|| days.iter().max_by_key(|s| s.until))
+        .copied()
 }
 
 /// How long a still-open ticket has been open (round 21, idea approved 26 October).
@@ -502,9 +511,35 @@ mod tests {
         // Worked on the day it was snoozed (before snoozing): still snoozed.
         assert_eq!(snoozed_until(Some(snooze), d(18), d(19)), Some(d(23)));
         assert_eq!(snoozed_until(None, d(17), d(19)), None);
-        // A snooze ends on a later day, within a year.
-        assert!(check_snooze(d(18), d(18)).is_err());
+        // The same day is "Later today"; an earlier one is refused.
+        assert!(check_snooze(d(18), d(18)).is_ok());
         assert!(check_snooze(d(18), d(17)).is_err());
-        assert!(check_snooze(d(18), d(18) + time::Duration::days(367)).is_err());
+    }
+
+    #[test]
+    fn a_tickets_day_counts_until_it_is_worked_on_then() {
+        let d = |day: u8| Date::from_calendar_date(2026, time::Month::November, day).unwrap();
+        let day = check_snooze(d(18), d(23)).unwrap();
+        // Not touched, or worked on before its day: it still comes back.
+        assert!(comes_back(day, d(17)));
+        assert!(comes_back(day, d(20)));
+        // Worked on that day or later: dealt with.
+        assert!(!comes_back(day, d(23)));
+        assert!(!comes_back(day, d(25)));
+        // Later today, on a ticket already worked on today.
+        let today = check_snooze(d(18), d(18)).unwrap();
+        assert!(comes_back(today, d(18)));
+        assert!(!comes_back(today, d(19)));
+    }
+
+    #[test]
+    fn of_several_days_the_next_one_is_kept() {
+        let d = |day: u8| Date::from_calendar_date(2026, time::Month::November, day).unwrap();
+        let on = |day: u8| check_snooze(d(1), d(day)).unwrap();
+        let days = [on(5), on(25), on(20)];
+        assert_eq!(one_come_back_day(&days, d(10)), Some(on(20)));
+        assert_eq!(one_come_back_day(&days, d(20)), Some(on(20)));
+        assert_eq!(one_come_back_day(&days, d(28)), Some(on(25)));
+        assert_eq!(one_come_back_day(&[], d(10)), None);
     }
 }

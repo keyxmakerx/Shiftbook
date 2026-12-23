@@ -74,7 +74,9 @@ pub enum BellAbout {
         card: Option<String>,
         /// The brought-up list item, if there is one (Done ticks it off).
         next_up: Option<String>,
-        /// The day it was due to be followed up.
+        /// The ticket, when it is a still-open ticket that comes back (round 25).
+        ticket: Option<String>,
+        /// The day it was due to come back.
         on: String,
     },
     /// A repeating thing that needs attention (round 15). Its fields go out in camelCase like
@@ -195,12 +197,24 @@ pub const JUST_FINISHED_MINUTES: u32 = 30;
 /// A pin to chase: its title, `kind:id` and chase date.
 pub type ChasePin = (String, String, Date);
 
-/// One thing up for following up: the day it was due, its title, its card
-/// (`kind:id`) and its next-up id when it came from a next-up line.
-pub type BroughtUp = (Date, String, Option<String>, Option<String>);
+/// One thing whose day to come back has come.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BroughtUp {
+    /// The day it was due.
+    pub on: Date,
+    /// Its title.
+    pub title: String,
+    /// Its card (`kind:id`), if it came from one.
+    pub card: Option<String>,
+    /// Its next-up id, when it came from a next-up line.
+    pub next_up: Option<String>,
+    /// The ticket, when it is a still-open ticket that comes back.
+    pub ticket: Option<String>,
+}
 
 /// What is brought up by `today`: next-up lines whose day has come, and pins due to chase,
-/// merged by card (the earlier day wins), longest waiting first.
+/// merged by card (the earlier day wins), longest waiting first. A ticket stays apart from
+/// the entry it is on.
 pub fn brought_up(next_up: &[NextUpItem], pins: &[ChasePin], today: Date) -> Vec<BroughtUp> {
     let mut follow: Vec<BroughtUp> = Vec::new();
     let mut brought: Vec<&NextUpItem> = next_up
@@ -212,21 +226,36 @@ pub fn brought_up(next_up: &[NextUpItem], pins: &[ChasePin], today: Date) -> Vec
     for i in brought {
         let card = i.about.map(|(k, id)| format!("{}:{id}", k.as_str()));
         let on = i.show_from.unwrap_or(today);
-        match follow.iter_mut().find(|f| card.is_some() && f.2 == card) {
-            Some(f) => f.0 = f.0.min(on),
-            None => follow.push((on, i.text.clone(), card, Some(i.id.to_string()))),
+        match follow
+            .iter_mut()
+            .find(|f| card.is_some() && f.card == card && f.ticket == i.ticket)
+        {
+            Some(f) => f.on = f.on.min(on),
+            None => follow.push(BroughtUp {
+                on,
+                title: i.text.clone(),
+                card,
+                next_up: Some(i.id.to_string()),
+                ticket: i.ticket.clone(),
+            }),
         }
     }
     for (title, card, on) in pins.iter().filter(|(_, _, on)| *on <= today) {
         match follow
             .iter_mut()
-            .find(|f| f.2.as_deref() == Some(card.as_str()))
+            .find(|f| f.ticket.is_none() && f.card.as_deref() == Some(card.as_str()))
         {
-            Some(f) => f.0 = f.0.min(*on),
-            None => follow.push((*on, title.clone(), Some(card.clone()), None)),
+            Some(f) => f.on = f.on.min(*on),
+            None => follow.push(BroughtUp {
+                on: *on,
+                title: title.clone(),
+                card: Some(card.clone()),
+                next_up: None,
+                ticket: None,
+            }),
         }
     }
-    follow.sort_by_key(|f| f.0);
+    follow.sort_by_key(|f| f.on);
     follow
 }
 
@@ -292,21 +321,29 @@ pub fn bell_items(
         });
     }
     let follow = brought_up(next_up, pins, today);
-    for (on, title, card, id) in &follow {
+    for f in &follow {
         items.push(BellItem {
             when: BellWhen::Today,
-            title: title.clone(),
+            title: f.title.clone(),
             about: BellAbout::FollowUp {
-                card: card.clone(),
-                next_up: id.clone(),
-                on: crate::dates::format_date(*on),
+                card: f.card.clone(),
+                next_up: f.next_up.clone(),
+                ticket: f.ticket.clone(),
+                on: format_date(f.on),
             },
         });
     }
-    // A ticket already shown to follow up isn't counted again as still open.
+    // A ticket already shown as back isn't counted again as still open.
     let open_tickets: Vec<String> = open_tickets
         .iter()
-        .filter(|t| !follow.iter().any(|f| f.1.trim().eq_ignore_ascii_case(t)))
+        .filter(|t| {
+            !follow.iter().any(|f| {
+                f.ticket
+                    .as_deref()
+                    .unwrap_or(f.title.trim())
+                    .eq_ignore_ascii_case(t)
+            })
+        })
         .cloned()
         .collect();
     if !open_tickets.is_empty() {
@@ -466,6 +503,7 @@ mod tests {
             text: text.into(),
             show_from: Some(from),
             about: None,
+            ticket: None,
             done_at: None,
             created_at: datetime!(2026-10-16 17:00 UTC),
             updated_at: datetime!(2026-10-16 17:00 UTC),
@@ -680,6 +718,7 @@ mod tests {
             BellAbout::FollowUp {
                 card: Some("note:a".into()),
                 next_up: None,
+                ticket: None,
                 on: "2026-10-19".into()
             }
         );
@@ -704,9 +743,26 @@ mod tests {
             BellAbout::FollowUp {
                 card: Some(format!("tray:{card}")),
                 next_up: Some(up.id.to_string()),
+                ticket: None,
                 on: "2026-10-15".into()
             }
         );
+    }
+
+    #[test]
+    fn a_ticket_that_comes_back_shows_apart_from_its_entry() {
+        let entry = Uuid::now_v7();
+        let mut ticket = brought("INC0045678 · asked Sam", MON);
+        ticket.about = Some((CardKind::Entry, entry));
+        ticket.ticket = Some("INC0045678".into());
+        let mut own = brought("Switch replacement", MON);
+        own.about = Some((CardKind::Entry, entry));
+        let open = vec!["inc0045678".to_string()];
+        let items = bell_items(&[], &[ticket, own], &[], &open, MON, 600);
+        let titles: Vec<&str> = items.iter().map(|i| i.title.as_str()).collect();
+        assert_eq!(titles.len(), 2);
+        assert!(titles.contains(&"INC0045678 · asked Sam"));
+        assert!(titles.contains(&"Switch replacement"));
     }
 
     #[test]

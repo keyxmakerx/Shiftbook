@@ -1,18 +1,18 @@
 <script lang="ts">
   // "Needs you" (round 23): the things waiting that aren't on the day yet, in one card. Repeating
   // things that are late or due now come first (crates/core decides which: `on_desk_today`), then
-  // the tickets still open from before: the first few, with the rest behind Show. Snoozed ones
-  // wait under a fold.
+  // the tickets still open from before: the first few, with the rest behind Show. Ones that
+  // come back on a later day wait under a fold.
   import type { CarriedItem } from '../lib/api';
   import { ageOf, ageWords } from '../lib/age';
-  import { followWords } from '../lib/bringUp';
+  import { clearFollowUp, comeBackWords } from '../lib/bringUp';
   import { deskPanel } from '../lib/deskPanel.svelte';
   import { dayMonth, weekdayShort } from '../lib/format';
   import { paperMenu } from '../lib/menu.svelte';
   import { closePanel, openNotepad, panel, panelOpenAt, togglePanel } from '../lib/panel.svelte';
   import { markDone, openRepeating, refreshRepeating, repeating, startWork } from '../lib/repeating.svelte';
   import { app } from '../lib/store.svelte';
-  import { carriedMenu, carryCarried, setCarriedDone, snoozeTicket } from '../lib/trayActions';
+  import { carriedMenu, carryCarried, setCarriedDone } from '../lib/trayActions';
   import Icon from './Icon.svelte';
   import ItemPanel from './ItemPanel.svelte';
   import TicketChip from './TicketChip.svelte';
@@ -120,10 +120,10 @@
       </button>
     {/if}
     {#if asleep.length}
-      <button type="button" class="fold" aria-expanded={deskPanel.snoozed} onclick={() => (deskPanel.snoozed = !deskPanel.snoozed)}>
-        {asleep.length} snoozed <b>{deskPanel.snoozed ? 'Hide' : 'Show'}</b>
+      <button type="button" class="fold" aria-expanded={deskPanel.waiting} onclick={() => (deskPanel.waiting = !deskPanel.waiting)}>
+        {asleep.length} coming back later <b>{deskPanel.waiting ? 'Hide' : 'Show'}</b>
       </button>
-      {#if deskPanel.snoozed}
+      {#if deskPanel.waiting}
         <ul>
           {#each asleep as item (item.id)}
             <li class="zz" use:paperMenu={() => menuFor(item)}>
@@ -131,11 +131,11 @@
               <span class="what">
                 <TicketChip number={item.ticket} links={item.links} color="var(--mut)" />
                 <small title="It still counts as open">
-                  <span>back {followWords(item.snoozedUntil ?? '', app.today)}</span>
+                  <span>{comeBackWords(item.snoozedUntil ?? app.today, app.today)}</span>
                   {#if about(item)}<span class="note">{about(item)}</span>{/if}
                 </small>
               </span>
-              <button type="button" class="today" title="Bring it back now" onclick={() => void snoozeTicket(item.ticket, null, item.snoozedUntil)}>Wake</button>
+              <button type="button" class="today" title="Put it back with your open tickets now" onclick={() => void clearFollowUp('ticket', item.ticket, item.ticket)}>Bring back</button>
             </li>
           {/each}
         </ul>

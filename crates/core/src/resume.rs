@@ -104,6 +104,7 @@ mod tests {
             text: text.into(),
             show_from: None,
             about: None,
+            ticket: None,
             done_at: done.then_some(datetime!(2026-10-16 09:00 UTC)),
             created_at: datetime!(2026-10-15 17:00 UTC),
             updated_at: datetime!(2026-10-15 17:00 UTC),

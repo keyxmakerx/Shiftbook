@@ -2,6 +2,24 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## Round 25 — 22 Dec 2026 (one "Come back on…")
+From the feature audit (round 23), agreed the same way:
+- **Follow up and Snooze are one thing, "Come back on…"** (changes rounds 15 and 21). Pick a day
+  and the thing comes back then: in the bell, and first in Where was I?. The days offered are the
+  same as before, and a day off moves to the next work day (Snooze used to land on it).
+- **A still-open ticket has one day**, whichever day or entry it is picked from. Until then it waits
+  out of "Still open from before", under "coming back later", and still counts as open. Bring back
+  puts it in the list now. Before, a follow-up day left it in the list, and a snooze didn't tell you
+  when it ended.
+- **Working on it early** puts it back in the list, and the day still stands. Working on it on that
+  day or later, ticking it done, or Done in the bell ends it (`shiftbook_core::tray::comes_back`).
+  A done ticket no longer offers a day.
+- **Entries, notes and pins** keep their own day, as before.
+- **Days already set are kept.** A ticket that had several (snoozed, followed up, or on two cards)
+  keeps the next one. Snoozes that had already ended don't ring. An older backup or sync file is
+  put right the same way (migration `0028_one_day_to_come_back.sql`, `storage::comeback`).
+- In Tickets, the Follow up tab is **Coming back**.
+
 ## Round 24 — 22 Dec 2026 (the timer, the Planner and the Desk's extra ways to sort go)
 The cuts from the feature audit (round 23), agreed the same way:
 - **The timer is gone** (changes rounds 7 and 15), and so are its tick on the helpers screen, its
@@ -47,8 +65,8 @@ what you think is best", so these skipped the sign-off sheet. Built first:
   A custom field only offers places where it can be filled in. On a day with nothing logged the
   wrap-up waits under Log work.
 
-Still to build from the audit: Follow up and Snooze as one, Inbox scraps as jots, one project
-page, and cutting a project's Board layout. The other cuts were made in round 24.
+Still to build from the audit: Inbox scraps as jots, one project page, and cutting a project's
+Board layout. Rounds 24 and 25 did the rest.
 
 ## Backups and restore — 21 Dec 2026 (from the data safety audit)
 How the audit's backup part was built. Choices made while building:

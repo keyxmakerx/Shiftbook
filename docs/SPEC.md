@@ -40,15 +40,16 @@ data: codes, categories and lists are the user's own.
 - Pasting multiple lines or comma-separated values creates multiple chips at once.
 - Chips are removable (×) and clickable to copy. Optional per-ticket note.
 - The **Items** view (round 15) lists every ticket once, however many days and entries it's on,
-  with its time so far, last day worked, project and follow-up day, plus the repeating chores:
-  Open / Follow up / Done, filtered by project and kind, with a find box. Ticking a ticket there
+  with its time so far, last day worked, project and the day it comes back, plus the repeating chores:
+  Open / Coming back / Done, filtered by project and kind, with a find box. Ticking a ticket there
   finishes it everywhere. It replaces the Done tickets board.
 - A pasted ticket Shiftbook has seen (Log work or the Tickets tray) shows since when it's been
   worked, the time so far, its project and the first line of its notepad.
-- **Follow up** (round 15): any entry, ticket or note can be given one follow-up day (Later
-  today, the next work day, in 3 days, next week, or a picked day; No follow-up clears it). A
-  pin's chase day is the same day. The bell lists each thing to follow up once, with Open,
-  Tomorrow and Done, and a ticket shown there is not counted again as still open.
+- **Come back on…** (round 25; Follow up and Snooze before): any entry, note or still-open ticket
+  can be given one day to come back (Later today, the next work day, in 3 days, next week, or a
+  picked day; No day clears it). A pin's day is the same day. A ticket waits out of "Still open
+  from before" until then. The bell lists each thing that is back once, with Open, Tomorrow and
+  Done, and a ticket shown there is not counted again as still open.
 
 ### 2.4 Tasks (task manager)
 - Fields: title, notes, project or recurring task (optional link), status, priority, due date,

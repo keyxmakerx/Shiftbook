@@ -3,13 +3,13 @@
   import { todoBoxes } from '../lib/todos';
   // The slide-out under an entry or a ticket (round 12): one click on a row on Day, a card on
   // the Desk or a ticket in the tray opens it right underneath. It holds the everyday things:
-  // the notepad (saved as you type), the entry's tickets, the project, Follow up, done
+  // the notepad (saved as you type), the entry's tickets, the project, Come back on, done
   // or still open (tickets), more time and, only when the timer is turned on, Start. The full
   // menu stays on right-click and on "More". Esc folds it away.
   import { onMount } from 'svelte';
   import { api } from '../lib/api';
   import type { Entry, TrayItem } from '../lib/api';
-  import { bringUpSection, followWords } from '../lib/bringUp';
+  import { bringUpSection, comeBackDay, comeBackWords } from '../lib/bringUp';
   import { addEntryTime, moveEntryTo, moveEntryToRepeating } from '../lib/entryActions';
   import { openMenu, type MenuSpec } from '../lib/menu.svelte';
   import { newProjectChoice } from '../lib/newProject';
@@ -72,7 +72,7 @@
   const projectId = $derived(entry ? entry.projectId : (tray?.projectId ?? null));
   const project = $derived(projectById(projectId));
   const followDay = $derived(
-    entry ? (app.followUps[`entry:${entry.id}`] ?? null) : tray ? (app.followUps[`tray:${tray.id}`] ?? null) : null,
+    entry ? comeBackDay('entry', entry.id) : tray ? comeBackDay('tray', tray.id) : null,
   );
   const recurringId = $derived(entry ? entry.recurringId : (tray?.recurringId ?? null));
   const thing = $derived(recurringId ? (repeating.items.find((r) => r.id === recurringId) ?? null) : null);
@@ -294,23 +294,27 @@
         {run ? `MOP · ${STATUS_WORD[run.status]}` : 'Use a template'}
       </button>
     {/if}
-    <button
-      type="button"
-      class="act"
-      class:open={!!followDay}
-      aria-haspopup="menu"
-      onclick={(e) => {
-        const section = entry
-          ? bringUpSection('entry', entry.id, entry.description)
-          : tray
-            ? bringUpSection('tray', tray.id, tray.note ? `${tray.ticket}: ${tray.note}` : tray.ticket)
-            : null;
-        if (section) openMenu(e.currentTarget as HTMLElement, { sections: [section] });
-      }}
-    >
-      <Icon name="sun" size={15} />
-      {followDay ? `Follow up ${followWords(followDay, app.today)}` : 'Follow up…'}
-    </button>
+    {#if !tray?.done || followDay}
+      <button
+        type="button"
+        class="act"
+        class:open={!!followDay}
+        aria-haspopup="menu"
+        onclick={(e) => {
+          const section = entry
+            ? bringUpSection('entry', entry.id, entry.description)
+            : tray
+              ? tray.done
+                ? bringUpSection('tray', tray.id, tray.ticket)
+                : bringUpSection('ticket', tray.ticket, tray.ticket)
+              : null;
+          if (section) openMenu(e.currentTarget as HTMLElement, { sections: [section] });
+        }}
+      >
+        <Icon name="sun" size={15} />
+        {followDay ? comeBackWords(followDay, app.today) : 'Come back on…'}
+      </button>
+    {/if}
     {#if entry && !entry.isTray}
       <span class="time" role="group" aria-label="Add time">
         <button type="button" onclick={() => void addEntryTime(entry, 15)}>+15m</button>

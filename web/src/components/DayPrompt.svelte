@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Pick a day…" (round 15): a date box over everything, for "Bring up…".
+  // "Pick a day…" (round 15): a date box over everything, for "Come back on…".
   import { answerDay, dayPrompt } from '../lib/dayPrompt.svelte';
   import { focusNow } from '../lib/focus';
   import { longDay } from '../lib/format';
@@ -41,7 +41,7 @@
     <p class="hint">{valid ? longDay(day) : 'Pick a day after today.'} A day off moves to your next work day.</p>
     <div class="row">
       <button type="button" class="btn" onclick={() => answerDay(null)}>Cancel</button>
-      <button type="button" class="btn primary" disabled={!valid} onclick={ok}>Follow up then</button>
+      <button type="button" class="btn primary" disabled={!valid} onclick={ok}>Come back then</button>
     </div>
   </div>
 {/if}

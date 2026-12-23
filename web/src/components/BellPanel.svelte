@@ -1,14 +1,14 @@
 <script lang="ts">
   // The bell's panel (round 12): slides in from the right over the work area. Now first
   // (meetings about to start, and since round 15 one that just finished, offering to log its
-  // time), then Today (later meetings, things to follow up, each once with Open, Tomorrow and
+  // time), then Today (later meetings, things that come back today, each once with Open, Tomorrow and
   // Done, repeating things that need doing, tickets still open). Each line has the button that does
   // the obvious thing. Click outside or press Esc to close it.
   // After a day or more away it opens by itself as "While you were away" (round 15), on just
   // what came due meanwhile; Got it shows the usual panel.
   import { fly } from 'svelte/transition';
   import { api } from '../lib/api';
-  import type { BellItem, CardKind } from '../lib/api';
+  import type { BellItem, CardKind, ComeBackKind } from '../lib/api';
   import { bell, nowMinutes, refreshBell, snoozeHour, snoozeSheet } from '../lib/bell.svelte';
   import { addDays, fmtMinutes, onDay } from '../lib/format';
   import { openMenu } from '../lib/menu.svelte';
@@ -86,17 +86,22 @@
     toast('Skipped. Nothing logged.', 'Undo', () => void attempt(() => api.skipMeeting(series, day, false)).then(refreshBell));
   }
 
-  type Follow = { card: string | null; nextUp: string | null };
+  type Follow = { card: string | null; nextUp: string | null; ticket: string | null };
 
   function cardOf(f: Follow): [CardKind, string] | null {
     return f.card ? (f.card.split(':') as [CardKind, string]) : null;
   }
 
-  /** Done: it's followed up, so it leaves the bell (a pin stays on the bar). */
+  /** What its day belongs to: the ticket, or its card. */
+  function targetOf(f: Follow): [ComeBackKind, string] | null {
+    return f.ticket ? ['ticket', f.ticket] : cardOf(f);
+  }
+
+  /** Done: it's dealt with, so it leaves the bell (a pin stays on the bar). */
   async function followDone(f: Follow) {
-    const card = cardOf(f);
+    const it = targetOf(f);
     const ok = await attempt(() =>
-      Promise.all([card ? api.clearFollowUp(card[0], card[1]) : null, f.nextUp ? api.tickNextUp(f.nextUp, true) : null]).then(() => true),
+      Promise.all([it ? api.clearFollowUp(it[0], it[1]) : null, f.nextUp ? api.tickNextUp(f.nextUp, true) : null]).then(() => true),
     );
     if (ok) await refreshBell();
   }
@@ -116,8 +121,8 @@
   }
 
   async function followTomorrow(f: Follow, title: string) {
-    const card = cardOf(f);
-    if (card) await bringUp(card[0], card[1], title, app.bringUpDays[0] ?? addDays(app.today, 1));
+    const it = targetOf(f);
+    if (it) await bringUp(it[0], it[1], title, app.bringUpDays[0] ?? addDays(app.today, 1));
   }
 
   const KIND_WORD: Record<CardKind, string> = { entry: 'Work', tray: 'Ticket', note: 'Note', inbox: 'Scrap' };
@@ -174,8 +179,8 @@
         return i.about.state.state === 'later' ? 'Your meeting note opens from here' : 'Open your meeting note';
       case 'follow_up': {
         const card = cardOf(i.about);
-        const what = card ? `${KIND_WORD[card[0]]} · ` : '';
-        return what + (i.about.on === app.today ? 'follow up today' : `follow up since ${onDay(i.about.on, app.today)}`);
+        const what = i.about.ticket ? 'Ticket · ' : card ? `${KIND_WORD[card[0]]} · ` : '';
+        return what + (i.about.on === app.today ? 'back today' : `back since ${onDay(i.about.on, app.today)}`);
       }
       case 'due':
         return i.about.state === 'renewed' ? 'Renewed, but the expiry date is still the old one' : `Repeating · due ${onDay(i.about.nextDue, app.today)}`;
@@ -252,7 +257,7 @@
                   {@const title = i.title}
                   {#if f.card}
                     <button type="button" class="btn primary" onclick={() => followOpen(f)}>Open</button>
-                    <button type="button" class="btn" title="Follow it up tomorrow" onclick={() => void followTomorrow(f, title)}>Tomorrow</button>
+                    <button type="button" class="btn" title="Have it come back tomorrow" onclick={() => void followTomorrow(f, title)}>Tomorrow</button>
                   {/if}
                   <button type="button" class="btn" onclick={() => void followDone(f)}><Icon name="check" size={13} /> Done</button>
                 {:else if i.about.kind === 'due'}
@@ -297,7 +302,7 @@
       {#if bell.items.length === 0}
         <p class="empty">
           Nothing coming up. {words().meetings} you add show here before they start, along with repeating things that are due,
-          things to follow up today and {words().tickets.toLowerCase()} still open.
+          things that come back today and {words().tickets.toLowerCase()} still open.
         </p>
       {/if}
       <button type="button" class="link" onclick={meetings}><Icon name="meeting" size={14} /> Your {words().meetings.toLowerCase()}</button>

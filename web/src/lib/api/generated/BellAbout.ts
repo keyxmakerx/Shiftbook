@@ -62,7 +62,11 @@ card: string | null,
  */
 nextUp: string | null, 
 /**
- * The day it was due to be followed up.
+ * The ticket, when it is a still-open ticket that comes back (round 25).
+ */
+ticket: string | null, 
+/**
+ * The day it was due to come back.
  */
 on: string, } | { "kind": "due", 
 /**

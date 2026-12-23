@@ -1,6 +1,6 @@
 // Pins (round 14): entries, tickets and notes kept in view as chips on the bottom bar, each
 // with an optional day to follow it up (rules in crates/core/src/pins.rs; the day is the
-// card's one Follow up day since round 15, see bringUp.ts). Loaded after unlock,
+// card's one "Come back on…" day, see bringUp.ts). Loaded after unlock,
 // each minute with the bell, and after every change.
 import { api } from './api';
 import type { CardKind, PinItem } from './api';
@@ -33,7 +33,7 @@ async function changed() {
 export async function pin(kind: CardKind, id: string): Promise<void> {
   if (!(await attempt(() => api.pin(kind, id, null).then(() => true)))) return;
   await changed();
-  toast('Pinned to the bottom bar. Right-click its chip to pick a day to follow it up.', 'Undo', () => void unpin(kind, id, false));
+  toast('Pinned to the bottom bar. Right-click its chip to have it come back on a day.', 'Undo', () => void unpin(kind, id, false));
 }
 
 /** Take a chip off the bar, with Undo (which keeps its chase date). */

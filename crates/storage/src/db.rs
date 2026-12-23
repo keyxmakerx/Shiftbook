@@ -144,6 +144,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "hand-made piles and drawers go",
         include_str!("../migrations/0027_piles_and_drawers_go.sql"),
     ),
+    (
+        28,
+        "one day for a ticket to come back",
+        include_str!("../migrations/0028_one_day_to_come_back.sql"),
+    ),
 ];
 
 fn migrator() -> Migrator {

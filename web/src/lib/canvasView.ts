@@ -81,7 +81,7 @@ const FIRST_CARD = { x: START.x + 40, y: START.y + 40 };
 
 /**
  * The view the Desk opens with (the daily-use review, 10 Nov): 100% on today's cards
- * (`today`: from today, still open, followed up for today or pinned). When they fit they sit
+ * (`today`: from today, still open, back today or pinned). When they fit they sit
  * in the middle; when they don't, the view starts at their top left corner where the start
  * view puts the first card, so the first of them can be read. With nothing for today it does
  * the same with every card (`all`); with nothing on the Desk, the start view.

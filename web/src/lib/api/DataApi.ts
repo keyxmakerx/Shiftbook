@@ -341,10 +341,13 @@ export interface ItemSummary {
   cards: string[];
 }
 
-/** A card's follow-up day: brought up for that day, or a pin's chase day. */
+/** What can come back on a day: a card, or a ticket (its id is the number). */
+export type ComeBackKind = CardKind | 'ticket';
+
+/** The day one thing comes back. */
 export interface FollowUp {
-  kind: CardKind;
-  id: string;
+  /** `kind:id` for a card, or `ticket:` and the number in capitals for a still-open ticket. */
+  key: string;
   on: IsoDate;
 }
 
@@ -367,7 +370,7 @@ export interface BellItem {
     | { kind: 'meeting'; series: string; at: number; state: MeetingToday }
     | { kind: 'meeting_done'; series: string; name: string; minutes: number; project: string | null; just: boolean }
     | { kind: 'timesheet'; weekStart: IsoDate; hours: string; uncoded: number }
-    | { kind: 'follow_up'; card: string | null; nextUp: string | null; on: IsoDate }
+    | { kind: 'follow_up'; card: string | null; nextUp: string | null; ticket: string | null; on: IsoDate }
     | { kind: 'due'; id: string; state: RecurringState; nextDue: IsoDate; warn: number }
     | { kind: 'change_window'; mop: string; ticket: string; on: IsoDate; at: number; status: MopStatus }
     | { kind: 'todos'; card: string; count: number; words: string }
@@ -666,7 +669,7 @@ export interface CarriedItem extends TrayItem {
   entryId: string | null;
   /** That entry's title. */
   entryTitle: string | null;
-  /** The day it comes back, while it is snoozed on the tray's day (round 21). */
+  /** The day it comes back, while it waits for it on the tray's day. */
   snoozedUntil: IsoDate | null;
 }
 
@@ -1442,11 +1445,6 @@ export interface DataApi {
   traySetRecurring(id: string, recurringId: string | null): Promise<TrayDay>;
   /** Work on a still-open ticket again on `date`: it joins that day's tray. */
   trayCarry(id: string, date: IsoDate): Promise<TrayDay>;
-  /**
-   * Keep a still-open ticket out of "Still open from before" until `until` (round 21), or wake
-   * it now with null. `today` is the day it is done on; `date`'s tray comes back. Tauri: `tray_snooze`.
-   */
-  traySnooze(ticket: string, today: IsoDate, until: IsoDate | null, date: IsoDate): Promise<TrayDay>;
   /** One tray ticket, or null when it was taken out (for a window showing its notepad). */
   trayItem(id: string): Promise<TrayItem | null>;
 
@@ -1560,24 +1558,25 @@ export interface DataApi {
   /** The wrap-up's "next up" list, in order. */
   nextUp(): Promise<NextUpItem[]>;
   /**
-   * "Bring up…": the card comes up first on `on` (moved to the next work day if it isn't
-   * one), or without `on` on the next work day after `today`.
+   * "Come back on…": it comes back on `on` (moved to the next work day if it isn't one), or
+   * without `on` on the next work day after `today`. A still-open ticket has one day whichever
+   * card is picked, and waits out of "Still open from before" until then. Gives the day.
    */
-  bringUp(today: IsoDate, kind: CardKind, id: string, title: string, on?: IsoDate): Promise<NextUpItem>;
+  bringUp(today: IsoDate, kind: ComeBackKind, id: string, title: string, on?: IsoDate): Promise<IsoDate>;
   /** The tickets in text pasted on the Desk, or null when it isn't only tickets. */
   pastedTickets(text: string): Promise<string[] | null>;
   /** The day Find's text names ("fri", "last friday", "12 oct"), or null. */
   findDay(text: string, today: IsoDate): Promise<IsoDate | null>;
   /** "Copy for stand-up": the last day with work, then what you start with today. */
   standup(today: IsoDate): Promise<string>;
-  /** The days "Bring up…" offers from `today`: a few work days and next week's first. */
+  /** The days "Come back on…" offers from `today`: a few work days and next week's first. */
   bringUpDays(today: IsoDate): Promise<IsoDate[]>;
-  /** Every card with a follow-up day (round 15). Tauri: `follow_ups`. */
+  /** Every card and still-open ticket with a day to come back. Tauri: `follow_ups`. */
   followUps(): Promise<FollowUp[]>;
   /** How long each still-open ticket has been open, longest first (round 21). Tauri: `ticket_ages`. */
   ticketAges(today: IsoDate): Promise<OpenAge[]>;
-  /** "No follow-up" on a card. Tauri: `clear_follow_up`. */
-  clearFollowUp(kind: CardKind, id: string): Promise<void>;
+  /** Take its day away. Tauri: `clear_follow_up`. */
+  clearFollowUp(kind: ComeBackKind, id: string): Promise<void>;
   /** Replace the list (blank lines dropped, at most 7); an empty list clears it. */
   setNextUp(items: string[]): Promise<NextUpItem[]>;
   tickNextUp(id: string, done: boolean): Promise<void>;
