@@ -1,13 +1,12 @@
 //! Boards (rounds 8 and 12): places to step into from the Desk. Each has a full screen with
 //! three views of the same things: Notebook (its notes), Board (its own canvas) and List.
 //! Shiftbook makes **Projects** (a board per project), **Meetings** (a board per meeting
-//! series) and **Daily notes**; each folder in the cabinet is a board too, and the
-//! **Archive** sits at the bottom of the tree. (Round 18 took the Done tickets board out: the
+//! series) and **Daily notes**, and the **Archive** sits at the bottom of the tree. (Round 18 took the Done tickets board out: the
 //! Tickets page's Done tab lists them.)
 
 use uuid::Uuid;
 
-use crate::canvas::{CardKind, Drawer};
+use crate::canvas::CardKind;
 use crate::notes::NoteKind;
 
 /// How far back a project's board reaches for entries and tickets (notes always show).
@@ -28,8 +27,6 @@ pub enum Board {
     Series(Uuid),
     /// The Daily notes.
     Daily,
-    /// A folder from the cabinet: what's filed in it.
-    Folder(Uuid),
     /// Archived things, with Bring back.
     Archive,
 }
@@ -44,7 +41,6 @@ impl Board {
             Board::Meetings => "meetings".into(),
             Board::Series(id) => format!("series:{id}"),
             Board::Daily => "daily".into(),
-            Board::Folder(id) => format!("folder:{id}"),
             Board::Archive => "archive".into(),
         }
     }
@@ -65,7 +61,6 @@ impl Board {
         match kind {
             "project" => Some(Board::Project(id)),
             "series" => Some(Board::Series(id)),
-            "folder" => Some(Board::Folder(id)),
             _ => None,
         }
     }
@@ -76,11 +71,7 @@ impl Board {
             Board::Desk => None,
             Board::Project(_) => Some(Board::Projects),
             Board::Series(_) => Some(Board::Meetings),
-            Board::Projects
-            | Board::Meetings
-            | Board::Daily
-            | Board::Folder(_)
-            | Board::Archive => Some(Board::Desk),
+            Board::Projects | Board::Meetings | Board::Daily | Board::Archive => Some(Board::Desk),
         }
     }
 
@@ -96,10 +87,7 @@ impl Board {
 
     /// True for boards that have a canvas of their own (the lists of boards don't).
     pub fn has_canvas(self) -> bool {
-        matches!(
-            self,
-            Board::Project(_) | Board::Series(_) | Board::Daily | Board::Folder(_)
-        )
+        matches!(self, Board::Project(_) | Board::Series(_) | Board::Daily)
     }
 }
 
@@ -145,12 +133,12 @@ pub struct Facts<'a> {
     pub archived: bool,
     /// For tray tickets: ticked done.
     pub done: bool,
-    /// The drawer it's filed in on the Desk, if any.
-    pub drawer: Option<Drawer>,
+    /// Put away in the Archive as a card.
+    pub put_away: bool,
 }
 
 /// The boards a record shows on, given the meeting series (id, name). An archived note
-/// shows only in the Archive; a filed card shows in its drawer's board as well as its others.
+/// shows only in the Archive; a card put away there shows on its other boards as well.
 pub fn boards_for(facts: Facts<'_>, series: &[(Uuid, &str)]) -> Vec<Board> {
     if facts.kind == CardKind::Note && facts.archived {
         return vec![Board::Archive];
@@ -170,11 +158,8 @@ pub fn boards_for(facts: Facts<'_>, series: &[(Uuid, &str)]) -> Vec<Board> {
                 .map(|(id, _)| Board::Series(*id)),
         );
     }
-    match facts.drawer {
-        Some(Drawer::Folder(f)) => out.push(Board::Folder(f)),
-        Some(Drawer::Project(d)) if facts.project != Some(d) => out.push(Board::Project(d)),
-        Some(Drawer::Archive) => out.push(Board::Archive),
-        _ => {}
+    if facts.put_away {
+        out.push(Board::Archive);
     }
     out
 }
@@ -193,12 +178,13 @@ mod tests {
             Board::Meetings,
             Board::Series(id),
             Board::Daily,
-            Board::Folder(id),
             Board::Archive,
         ] {
             assert_eq!(Board::parse(&b.key()), Some(b));
         }
         assert_eq!(Board::parse("shelf"), None);
+        // Folders went in round 24.
+        assert_eq!(Board::parse(&format!("folder:{id}")), None);
         assert_eq!(Board::parse("project:nope"), None);
     }
 
@@ -228,7 +214,7 @@ mod tests {
 
     #[test]
     fn records_show_on_the_boards_they_belong_to() {
-        let (p, s, f) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+        let (p, s) = (Uuid::now_v7(), Uuid::now_v7());
         let series = [(s, "Weekly ops")];
         let note = |kind, title, archived| Facts {
             kind: CardKind::Note,
@@ -237,7 +223,7 @@ mod tests {
             title,
             archived,
             done: false,
-            drawer: None,
+            put_away: false,
         };
         assert_eq!(
             boards_for(note(NoteKind::Meeting, "Weekly ops · Mon", false), &series),
@@ -258,34 +244,26 @@ mod tests {
             title: "Weekly ops · Mon",
             archived: false,
             done: false,
-            drawer: Some(Drawer::Folder(f)),
+            put_away: false,
         };
-        assert_eq!(boards_for(ticket, &series), [Board::Folder(f)]);
+        assert!(boards_for(ticket, &series).is_empty());
         let finished = Facts {
             done: true,
-            drawer: None,
             ..ticket
         };
         // Done tickets have no board of their own any more (round 18).
         assert!(boards_for(finished, &series).is_empty());
         assert_eq!(Board::parse("done"), None);
-        let scrap = Facts {
-            kind: CardKind::Inbox,
-            drawer: Some(Drawer::Project(p)),
-            ..ticket
-        };
-        assert_eq!(boards_for(scrap, &series), [Board::Project(p)]);
-        let loose = Facts {
-            drawer: None,
-            ..scrap
-        };
-        assert!(boards_for(loose, &series).is_empty());
         let put_away = Facts {
             kind: CardKind::Entry,
-            drawer: Some(Drawer::Archive),
-            ..scrap
+            project: Some(p),
+            put_away: true,
+            ..ticket
         };
-        assert_eq!(boards_for(put_away, &series), [Board::Archive]);
+        assert_eq!(
+            boards_for(put_away, &series),
+            [Board::Project(p), Board::Archive]
+        );
     }
 
     #[test]

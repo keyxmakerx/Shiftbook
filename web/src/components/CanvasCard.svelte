@@ -35,10 +35,8 @@
     x = card.x,
     y = card.y,
     zoom,
-    locked = false,
     linking = false,
     selected = false,
-    dropping = false,
     faded = false,
     extra,
     ondrag,
@@ -59,20 +57,16 @@
     onmove: (x: number, y: number, at: { cx: number; cy: number }) => void;
     /** Something about the record changed; reload the Desk. */
     onchanged: () => void;
-    /** Shown where (the timeline puts cards elsewhere); defaults to the card's own spot. */
+    /** Shown where (fanned out of the pile, say); defaults to the card's own spot. */
     x?: number;
     y?: number;
-    /** Can't be dragged (the timeline). */
-    locked?: boolean;
     /** Picking the other end of a new link: a click picks this card. */
     linking?: boolean;
     /** Part of the selection (they move together). */
     selected?: boolean;
     /** "Just today" is on and this card isn't from today: it fades back. */
     faded?: boolean;
-    /** Something is being dragged onto it (it would make a pile). */
-    dropping?: boolean;
-    /** More menu rows from the Desk (filing in a drawer, archiving). */
+    /** More menu rows from the Desk (putting a note on a ticket, archiving). */
     extra?: () => MenuItem[];
     /** Being dragged this far (canvas units), with the pointer's screen point. */
     ondrag?: (dx: number, dy: number, at: { cx: number; cy: number }) => void;
@@ -88,9 +82,9 @@
     onopen?: () => void;
     /** Its height as laid out (canvas units), so the Desk's lines meet its edge. */
     onheight?: (h: number) => void;
-    /** Stacked at this height instead of its own (a fanned-out pile's cards sit above the Desk). */
+    /** Stacked at this height instead of its own (the fanned-out pile's cards sit above the Desk). */
     z?: number;
-    /** It comes out of a pile: slides in from this far away (canvas units), the `i`th card. */
+    /** It comes out of the pile: slides in from this far away (canvas units), the `i`th card. */
     enter?: { dx: number; dy: number; i: number };
   } = $props();
 
@@ -169,10 +163,6 @@
     e.preventDefault();
     window.getSelection()?.removeAllRanges();
     el?.focus({ preventScroll: true });
-    if (locked) {
-      if (left) clicked();
-      return;
-    }
     e.stopPropagation();
     const start = { x: e.clientX, y: e.clientY };
     let moved = false;
@@ -348,10 +338,8 @@
   class="card paper"
   class:scrap={!!card.inbox}
   class:lifted={!!drag}
-  class:locked
   class:picking={linking}
   class:selected
-  class:dropping
   class:faded
   class:opened={open}
   bind:this={el}
@@ -402,15 +390,13 @@
     {:else}
       <span class="named">
         <span class="title">{e.description || 'Untitled'}</span>
-        {#if !locked}
-          <button
-            type="button"
-            class="pen"
-            title="Rename (F2)"
-            aria-label="Rename"
-            onclick={(ev) => { ev.stopPropagation(); startRename(e.id, 'card'); }}
-          >✎</button>
-        {/if}
+        <button
+          type="button"
+          class="pen"
+          title="Rename (F2)"
+          aria-label="Rename"
+          onclick={(ev) => { ev.stopPropagation(); startRename(e.id, 'card'); }}
+        >✎</button>
       </span>
     {/if}
     <span class="sub">{projectById(e.projectId)?.name ?? 'No project'}</span>
@@ -502,7 +488,7 @@
     cursor: grab;
     user-select: none;
     touch-action: none;
-    /* Cards glide to and from the timeline. */
+    /* Cards glide to a new spot. */
     transition:
       box-shadow 0.2s,
       transform 0.25s var(--spring),
@@ -514,7 +500,7 @@
     box-shadow: var(--lift);
   }
 
-  /* Out of a pile being fanned: each card slides from the pile to its spot, one after another. */
+  /* Out of the pile being fanned: each card slides from the pile to its spot, one after another. */
   .card.fan-in {
     animation: fan-in calc(0.32s * var(--m)) var(--ease) backwards;
     animation-delay: calc(min(var(--fi, 0), 12) * 22ms * var(--m));
@@ -530,10 +516,6 @@
   .card:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-  }
-
-  .card.locked {
-    cursor: default;
   }
 
   .card.picking {
@@ -648,13 +630,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  .card.dropping {
-    box-shadow:
-      0 0 0 3px var(--accent),
-      var(--lift);
-    transform: scale(1.02);
   }
 
   .card.selected {

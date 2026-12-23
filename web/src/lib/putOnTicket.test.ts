@@ -3,7 +3,7 @@ import type { CanvasCard, CanvasLink } from './api';
 import { MAX_TICKET_CHOICES, moreLines, ticketChoices } from './putOnTicket';
 
 const base = {
-  x: 0, y: 0, z: 0, placed: false, timelineX: 0, timelineY: 0, inBox: null, stack: null,
+  x: 0, y: 0, z: 0, placed: false, inBox: null, donePile: false,
   entry: null, note: null, inbox: null, work: [], workMinutes: null, folded: [], justToday: true,
 };
 const ticket = (id: string, date: string, done = false): CanvasCard => ({

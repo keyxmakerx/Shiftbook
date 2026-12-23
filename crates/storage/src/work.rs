@@ -2350,7 +2350,7 @@ impl SqliteStore {
         }
         if done {
             // A ticket ticked done joins the Desk's "Done today" pile, so it gives up the spot
-            // it had (unless it's filed in a drawer).
+            // it had (unless it's in the Archive).
             sqlx::query(
                 "UPDATE canvas_cards SET deleted_at = $1, updated_at = $1 \
                  WHERE owner_id = $2 AND record_kind = 'tray' AND record_id = $3 \

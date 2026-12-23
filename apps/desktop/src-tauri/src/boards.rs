@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 use shiftbook_core::boards::{boards_for, Board, Facts, BOARD_DAYS};
-use shiftbook_core::canvas::{auto_place, CardKind, Drawer, ROW_CARDS};
+use shiftbook_core::canvas::{auto_place, CardKind, ROW_CARDS};
 use shiftbook_core::model::EntryTarget;
 use shiftbook_core::notes::NoteKind;
 use shiftbook_storage::SqliteStore;
@@ -87,7 +87,6 @@ struct Boards {
     records: Vec<(Pending, Vec<Board>)>,
     projects: Vec<shiftbook_core::model::Project>,
     series: Vec<(Uuid, String)>,
-    folders: Vec<(Uuid, String)>,
 }
 
 impl Boards {
@@ -112,7 +111,6 @@ impl Boards {
                 .name
                 .clone(),
             Board::Series(id) => self.series.iter().find(|(s, _)| *s == id)?.1.clone(),
-            Board::Folder(id) => self.folders.iter().find(|(f, _)| *f == id)?.1.clone(),
         })
     }
 
@@ -158,7 +156,6 @@ impl Boards {
             Board::Desk => {
                 let mut out = vec![inner(Board::Projects), inner(Board::Meetings)];
                 out.push(inner(Board::Daily));
-                out.extend(self.folders.iter().map(|(f, _)| inner(Board::Folder(*f))));
                 out.push(inner(Board::Archive));
                 out
             }
@@ -179,7 +176,7 @@ impl Boards {
                 .filter(|p| p.archived)
                 .map(|p| inner(Board::Project(*p.id.as_uuid())))
                 .collect(),
-            Board::Project(_) | Board::Series(_) | Board::Daily | Board::Folder(_) => Vec::new(),
+            Board::Project(_) | Board::Series(_) | Board::Daily => Vec::new(),
         }
     }
 }
@@ -201,18 +198,8 @@ async fn load(
         .into_iter()
         .map(|s| (*s.id.as_uuid(), s.name))
         .collect();
-    let folders: Vec<(Uuid, String)> = store
-        .canvas_folders(owner)
-        .await?
-        .into_iter()
-        .map(|f| (f.id, f.name))
-        .collect();
-    let drawers: HashMap<(CardKind, Uuid), Drawer> = store
-        .canvas_spots(owner)
-        .await?
-        .into_iter()
-        .filter_map(|s| s.drawer.map(|d| ((s.kind, s.record_id), d)))
-        .collect();
+    let put_away: HashSet<(CardKind, Uuid)> =
+        store.archived_cards(owner).await?.into_iter().collect();
 
     let mut found: Vec<(Pending, NoteFacts)> = Vec::new();
     for rec in store.list_entries(owner, from, today).await? {
@@ -234,9 +221,9 @@ async fn load(
     for scrap in store.list_inbox(owner).await? {
         found.push((inbox_card(scrap), NoteFacts::default()));
     }
-    // Older entries and tickets that were filed still show in their drawer's board.
+    // Older entries and tickets that were put away still show in the Archive.
     let have: HashSet<(CardKind, Uuid)> = found.iter().map(|(p, _)| (p.kind, p.id)).collect();
-    for &(kind, id) in drawers.keys() {
+    for &(kind, id) in &put_away {
         if !have.contains(&(kind, id)) {
             if let Some(p) = card_for(store, owner, kind, id, &fields, now, after).await? {
                 found.push((p, NoteFacts::default()));
@@ -256,7 +243,7 @@ async fn load(
                     title: &n.title,
                     archived: n.archived,
                     done: p.kind == CardKind::Tray && !p.open,
-                    drawer: drawers.get(&(p.kind, p.id)).copied(),
+                    put_away: put_away.contains(&(p.kind, p.id)),
                 },
                 &names,
             );
@@ -267,12 +254,11 @@ async fn load(
         records,
         projects,
         series,
-        folders,
     })
 }
 
 /// Maps to `DataApi.board()`: one board's full screen. Entries and tickets from the last
-/// [`BOARD_DAYS`] days show (older ones once filed); notes always do.
+/// [`BOARD_DAYS`] days show (older ones only in the Archive); notes always do.
 #[tauri::command]
 pub async fn board(s: State<'_, VaultSession>, today: String, key: String) -> Res<BoardView> {
     let (store, owner) = s.data().await?;

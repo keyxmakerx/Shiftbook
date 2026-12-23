@@ -1,4 +1,4 @@
-// What the Desk knows: its cards, boxes, piles, drawers and links, where you're looking, and
+// What the Desk knows: its cards, boxes, the Done today pile and links, where you're looking, and
 // what's being dragged.
 import {
   START,
@@ -20,10 +20,9 @@ import {
   api,
   type CanvasArea,
   type CanvasCard as Card,
-  type CanvasDrawer,
   type CanvasLabel,
   type CanvasLink,
-  type CanvasStack,
+  type DonePile,
   type TrayItem,
 } from '../api';
 import { canMerge } from '../entryActions';
@@ -41,7 +40,6 @@ let lastView: CanvasView = START;
 let linksShown = false;
 let lastTool: 'hand' | 'select' | 'box' = 'hand';
 let toolboxOpen = true;
-let cabinetShown = false;
 /** The Desk has opened on what's on it once since the app started. */
 let opened = false;
 
@@ -52,29 +50,26 @@ export class Desk {
   cards = $state<Card[]>([]);
   areas = $state<CanvasArea[]>([]);
   labels = $state<CanvasLabel[]>([]);
-  stacks = $state<CanvasStack[]>([]);
-  drawers = $state<CanvasDrawer[]>([]);
-  /** The pile spread out beside itself, if any. */
-  fanned = $state<string | null>(null);
-  /** The drawer or the card something is being dragged over. */
-  hoverDrawer = $state<string | null>(null);
-  hoverCard = $state<string | null>(null);
-  openDrawer = $state<string | null>(null);
-  renamingPile = $state<string | null>(null);
-  cabinet = $state(cabinetShown);
-  /** A card or pile is being dragged: the cabinet slides open to take it. */
+  /** The Done today pile, when a ticket is in it. */
+  donePile = $state<DonePile | null>(null);
+  /** The Done today pile is spread out beside itself. */
+  fanned = $state(false);
+  /** How many things are in the Archive. */
+  archived = $state(0);
+  /** The Archive's panel is open. */
+  archiveOpen = $state(false);
+  /** Something is being dragged over the Archive. */
+  overArchive = $state(false);
+  /** A card or the pile is being dragged. */
   dragging = $state(false);
-  /** Where the open drawer's panel was dragged to (kept while the app is open). */
-  drawerShift = $state({ x: 0, y: 0 });
+  /** Where the Archive's panel was dragged to (kept while the app is open). */
+  archiveShift = $state({ x: 0, y: 0 });
   links = $state<CanvasLink[]>([]);
-  axis = $state<{ date: string; x: number }[]>([]);
-  mode = $state<'free' | 'timeline'>('free');
-  viewBeforeTimeline: CanvasView | null = null;
   showLinks = $state(linksShown);
   linkFrom = $state<Card | null>(null);
   /** What picking the other card does: draw a line, or add the ticket to the entry picked. */
   linkMode = $state<'line' | 'ticket'>('line');
-  areaDrag = $state<{ index: number; dx: number; dy: number; members: Set<string>; piles: Set<string> } | null>(null);
+  areaDrag = $state<{ index: number; dx: number; dy: number; members: Set<string>; pile: boolean } | null>(null);
   tool = $state(lastTool);
   toolbox = $state(toolboxOpen);
   /** Cards picked with Select; dragging one moves them all. */
@@ -122,24 +117,22 @@ export class Desk {
     if (desk) {
       // A card that has just appeared and that nobody has placed: the newest is the last.
       const had = this.seen;
-      const fresh = had ? desk.cards.filter((c) => !c.placed && !c.stack && !had.has(`${c.kind}:${c.id}`)) : [];
+      const fresh = had ? desk.cards.filter((c) => !c.placed && !c.donePile && !had.has(`${c.kind}:${c.id}`)) : [];
       this.seen = new Set(desk.cards.map((c) => `${c.kind}:${c.id}`));
       this.laidOutFor = width;
       this.cards = desk.cards;
       this.areas = desk.areas;
       this.labels = desk.labels;
-      this.stacks = desk.stacks;
-      this.drawers = desk.drawers;
-      if (this.fanned && !this.stacks.some((st) => st.id === this.fanned)) this.fanned = null;
-      if (this.openDrawer && !this.drawers.some((d) => d.key === this.openDrawer)) this.openDrawer = null;
+      this.donePile = desk.donePile;
+      this.archived = desk.archived;
+      if (!this.donePile) this.fanned = false;
       this.links = desk.links;
-      this.axis = desk.axis;
       if (!opened && this.board && this.board.clientWidth > 0) {
         // The first time the Desk shows after starting, it opens at 100% on today's cards
         // (the daily-use review, 10 Nov) rather than wherever the paper's corner happens to be.
         opened = true;
         this.view = openingView(todaysSpots(this), everything(this), this.board.clientWidth, this.board.clientHeight);
-      } else if (fresh.length && this.board && this.mode === 'free') {
+      } else if (fresh.length && this.board) {
         // A new card that landed outside what the Desk is showing: slide just far enough to
         // show it (round 19: new cards start where you can see them).
         const card = fresh[fresh.length - 1]!;
@@ -150,11 +143,10 @@ export class Desk {
     this.loaded = true;
   };
 
-  /** Where a card shows: its own spot, its timeline spot, and moved along with an area being
+  /** Where a card shows: its own spot, or moved along with an area being
    *  dragged or the selected card being dragged. */
   readonly pos = (c: Card): { x: number; y: number } => {
-    if (this.mode === 'timeline') return { x: c.timelineX, y: c.timelineY };
-    if (c.stack && c.stack === this.fanned && this.fan) return this.fan.spots[this.fan.members.indexOf(c)] ?? { x: c.x, y: c.y };
+    if (c.donePile && this.fan) return this.fan.spots[this.fan.members.indexOf(c)] ?? { x: c.x, y: c.y };
     if (this.areaDrag?.members.has(keyOf(c))) return { x: c.x + this.areaDrag.dx, y: c.y + this.areaDrag.dy };
     const k = keyOf(c);
     if (this.groupDrag && this.groupDrag.key !== k && this.selected.has(k)) return { x: c.x + this.groupDrag.dx, y: c.y + this.groupDrag.dy };
@@ -164,35 +156,27 @@ export class Desk {
   readonly boxes = $derived(deskBoxes(this.areas, this.labels));
   /** The box a card sits in now (as it shows, so moves count straight away). */
   readonly boxOf = (c: Card): DeskBox | undefined => this.boxes[areaAt(this.boxes, c.x, c.y)];
-  /** Cards in a folded box don't show, nor cards in a pile unless it's fanned out (the timeline
-   *  shows everything). */
-  readonly shown = $derived(
-    this.mode === 'timeline' ? this.cards : this.cards.filter((c) => !this.boxOf(c)?.collapsed && (!c.stack || c.stack === this.fanned)),
-  );
-  /** A pile's cards, bottom first (the last is on top). */
-  readonly pileMembers = (id: string) => this.cards.filter((c) => c.stack === id).sort((a, b) => a.z - b.z);
-  readonly piles = $derived(this.mode === 'timeline' ? [] : this.stacks.filter((st) => !this.boxes[areaAt(this.boxes, st.x, st.y)]?.collapsed));
-  readonly pileAt = (st: CanvasStack) =>
-    this.areaDrag && this.areaDrag.piles.has(st.id) ? { ...st, x: st.x + this.areaDrag.dx, y: st.y + this.areaDrag.dy } : st;
-  /** A pile's face is this tall (CanvasPile's .pile). */
+  /** Cards in a folded box don't show, nor cards in the Done today pile unless it's fanned out. */
+  readonly shown = $derived(this.cards.filter((c) => !this.boxOf(c)?.collapsed && (!c.donePile || this.fanned)));
+  /** The Done today pile's cards, bottom first (the last is on top). */
+  readonly pileCards = $derived(this.cards.filter((c) => c.donePile).sort((a, b) => a.z - b.z));
+  /** The Done today pile where it shows: moved along with a box being dragged, and not at all
+   *  in a folded box. */
+  readonly pile = $derived.by(() => {
+    const p = this.donePile;
+    if (!p || this.boxes[areaAt(this.boxes, p.x, p.y)]?.collapsed) return null;
+    return this.areaDrag?.pile ? { ...p, x: p.x + this.areaDrag.dx, y: p.y + this.areaDrag.dy } : p;
+  });
+  /** A pile's face is this tall (DonePile's .pile). */
   readonly PILE_H = 96;
-  /** The fanned-out pile: its cards, where each shows, the sheet behind them, and the tickets
-   *  on it that are still open (they can all be ticked done at once). */
+  /** The fanned-out pile: its cards, where each shows and the sheet behind them. */
   readonly fan = $derived.by(() => {
-    const st = this.fanned ? this.piles.find((p) => p.id === this.fanned) : undefined;
-    if (!st) return null;
-    const p = this.pileAt(st);
-    const members = this.pileMembers(st.id);
+    const p = this.fanned ? this.pile : null;
+    if (!p) return null;
+    const members = this.pileCards;
     const hs = members.map((c) => this.heights[keyOf(c)]);
     const spots = fanSpots(p.x, p.y, members.length, undefined, hs);
-    return {
-      st,
-      at: { x: p.x, y: p.y },
-      members,
-      spots,
-      sheet: fanSheet(p.x, p.y, this.PILE_H, spots, hs),
-      open: members.filter((c) => c.tray && !c.tray.item.done),
-    };
+    return { at: { x: p.x, y: p.y }, members, spots, sheet: fanSheet(p.x, p.y, this.PILE_H, spots, hs) };
   });
   /** The two entries picked, when they can be merged (the same day, neither the Tickets entry). */
   readonly pickedPair = $derived.by(() => {
@@ -215,7 +199,7 @@ export class Desk {
   tidyChoice = $state<'today' | 'week' | 'picked'>('today');
   readonly tidyList = $derived(this.tidyChoice === 'today' ? this.beforeToday : this.tidyChoice === 'week' ? this.beforeWeek : this.picked);
 
-  // Cards that show have lines, and a card in a pile that isn't fanned out has its lines go to
+  // Cards that show have lines, and a card in the pile while it isn't fanned out has its lines go to
   // the pile, so fanning it doesn't make a bunch of lines appear at once. A folded box hides
   // its cards' lines. Lines meet each card's edge at its real height and follow a card while
   // it's being dragged.
@@ -225,12 +209,11 @@ export class Desk {
   liveDrag = $state<{ key: string; dx: number; dy: number } | null>(null);
   readonly cardRects = $derived.by(() => {
     const at = new Map<string, Rect>();
-    for (const st of this.piles) {
-      if (st.id === this.fanned) continue;
-      const p = this.pileAt(st);
-      const top = this.pileMembers(st.id).at(-1);
+    if (this.pile && !this.fanned) {
+      const { x, y } = this.pile;
+      const top = this.pileCards.at(-1);
       const h = (top && this.heights[keyOf(top)]) || CARD_H;
-      for (const c of this.pileMembers(st.id)) at.set(keyOf(c), { x: p.x, y: p.y, w: CARD_W, h });
+      for (const c of this.pileCards) at.set(keyOf(c), { x, y, w: CARD_W, h });
     }
     for (const c of this.shown) {
       const k = keyOf(c);
@@ -241,7 +224,7 @@ export class Desk {
     return at;
   });
 
-  // A card's lines show while you point at it (or a pile, or tab to one), solid. With "Show all
+  // A card's lines show while you point at it (or the pile, or tab to one), solid. With "Show all
   // link lines" on, the others show too, faint, and fade back further while you point
   // (sign-off r16-desk-lines, look C).
   pointed = $state<string | null>(null);
@@ -268,6 +251,5 @@ export function rememberDesk(desk: Desk) {
   $effect(() => {
     lastTool = desk.tool;
     toolboxOpen = desk.toolbox;
-    cabinetShown = desk.cabinet;
   });
 }

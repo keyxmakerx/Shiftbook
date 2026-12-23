@@ -1,7 +1,7 @@
 # Using Shiftbook
 
 A tour of everything the alpha does, one area at a time. Words that have a special meaning in
-Shiftbook (entry, jot, pile, drawer, board…) are explained in `GLOSSARY.md`. Why each thing
+Shiftbook (entry, jot, box, board…) are explained in `GLOSSARY.md`. Why each thing
 works the way it does is in `DECISIONS.md`.
 
 - **Lock and protect:** a master password (and a recovery key) encrypts everything; Lock now,
@@ -22,14 +22,13 @@ works the way it does is in `DECISIONS.md`.
   you can move; full screen is a button on it); double-click empty paper to jot. Enter keeps
   the jot, and so does Esc when it has words in it (with Undo); Esc on an empty one closes it.
   Right-click anything for its paper menu: about a dozen rows, where a row with ▾ (Follow up,
-  Project, Time, File in a drawer, More…) opens its choices in place. The bottom bar has zoom,
-  Fit and **View** (Timeline, Show all link lines, Boards, Tidy into stacks, Clear old cards…).
+  Project, Time, More…) opens its choices in place. The bottom bar has zoom,
+  Fit and **View** (Show all link lines, Boards, Clear old cards…).
   The side panel is your day (below). **Project areas**
   (right-click empty paper) give cards dropped into them that project; **links** join cards
   that share a ticket, or two or more specific words no other card uses (everyday words such
   as "because" or "really" never count), and you can draw your own (a card's lines show while
-  you point at it; View → Show all link lines shows them all); **Timeline** lays the Desk out
-  by day and Back to my layout puts it back. The **toolbox** on the left has Move,
+  you point at it; View → Show all link lines shows them all). The **toolbox** on the left has Move,
   Select (drag around cards to move them together) and Box: draw a box (or Shift + drag on
   empty paper) and make it a project's area, a new project or just a label. **Shift + drag a
   card** to line it up: red lines show it matching other cards, a box's edges or middle, or the
@@ -39,11 +38,9 @@ works the way it does is in `DECISIONS.md`.
   **Pin** an entry, ticket or note (right-click → Pin to the bottom bar) to keep it in view as
   a chip on the bottom bar; right-click the chip to pick a day to chase it, and from that day
   it turns orange and shows in the bell. Tickets ticked done today gather in a **Done today** pile and leave the Desk at the end of
-  the day (find them on the Done tickets board or with Find). Drop a card on a card to make a
-  **pile** (click it to fan out); **Tidy into stacks** piles
-  loose cards by project. The **drawers** (one per project plus your folders) slide out when
-  you drag something: drop it on one to file it off the Desk; it stays in Find and on the
-  timesheet. **Boards** open a project, a meeting series, the Daily notes, a folder or the
+  the day (find them on the Done tickets board or with Find). Click the pile to fan
+  it out. To put a card away, drop it on the **Archive** button on the left (or right-click →
+  Archive); it stays in Find and on the timesheet, and Put back returns it. **Boards** open a project, a meeting series, the Daily notes or the
   **Archive** full screen, as a Notebook, a Board of its own or a List; links in notes show
   with Copy. See `CANVAS.md`.
 - **The side panel (your day):** the Desk's panel is where you log and look back. From the top:
@@ -112,10 +109,6 @@ works the way it does is in `DECISIONS.md`.
   it's done (Other time… puts it in Log work), Switch to go back, and the rest of your list
   kept underneath with its ticks. Logging it ticks it off and the next one comes up.
   **Later** hides it until the next unlock.
-- **Timer (optional, off by default):** turn it on in Settings → Your day. ▶ Start on one of
-  today's entries runs a small clock under the top bar; ■ Stop offers to add the time rounded
-  to 15 minutes, and to leave out stretches of 5 minutes or more away from the keyboard. Only
-  minutes are saved. Locking pauses it.
 - **Details drawer:** click an entry to change its title, hours, project, category, tickets
   (paste several at once), notes and your own custom fields.
 - **Capture:** Ctrl+Space anywhere in the app, then one line such as
@@ -176,8 +169,8 @@ works the way it does is in `DECISIONS.md`.
   week (tab-separated), tick-offs that are remembered, an ENTERED stamp, effort per project and
   warnings (no code yet, a weekday with nothing logged, a day over 12 h).
 - **Work, Home or Both:** the first run asks what Shiftbook is for (Settings → Look changes it).
-  Then **A few helpers** offers the end-of-day wrap-up (ticked, at 5 pm), the timer, “I fill in
-  a timesheet” and the days you work; Skip changes nothing, and all four are in Settings → Your
+  Then **A few helpers** offers the end-of-day wrap-up (ticked, at 5 pm), “I fill in
+  a timesheet” and the days you work; Skip changes nothing, and all three are in Settings → Your
   day. With “I fill in a timesheet” off, the Timesheet tab, its settings and the “needs a code”
   reminders are hidden (your entries and codes stay as they are).
   Home turns the hours targets off, hides the Timesheet, uses everyday words and gives Log work a
@@ -198,7 +191,7 @@ works the way it does is in `DECISIONS.md`.
 - **Lists:** shopping, packing or "before we go away" lists. Paste several lines at once; **Reset
   for next time** unticks everything and keeps the items.
 - **Settings:** Look (theme, motion, accent, text size, project colours), Your day (targets,
-  wrap-up, timer), Projects (add, rename, colour,
+  wrap-up), Projects (add, rename, colour,
   default timesheet code, archive), Timesheet (your codes, category → code, comment format,
   grouping), Responses (saved messages for tickets), Fields (custom fields for entries: text, number, choice, link — link fields for tickets with a ticket prefix
   such as `PROJ-` give matching tickets an ↗ that opens their link in your browser, and a
@@ -222,6 +215,6 @@ works the way it does is in `DECISIONS.md`.
   (**Jump back to something you had open…**), where the list waits for ↑ ↓ and Enter or a
   click. The list is kept in memory only and starts again each time you unlock.
 
-Not in the alpha yet: Planner, pictures in notes, the meeting canvas, Word (.docx) MOP import, OneNote import, the notes map, a global (outside the app)
+Not in the alpha yet: pictures in notes, the meeting canvas, Word (.docx) MOP import, OneNote import, the notes map, a global (outside the app)
 capture shortcut, export/import, the picture editor, bundled fonts and signed installers.
 See “Known gaps in alpha” in `ROADMAP.md`.

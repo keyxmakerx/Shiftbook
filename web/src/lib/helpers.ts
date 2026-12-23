@@ -6,8 +6,6 @@ export interface HelperChoice {
   /** End-of-day wrap-up, and its time `HH:MM`. */
   wrapup: boolean;
   wrapupAt: string;
-  /** The ▶ Start timer on entries. */
-  timer: boolean;
   /** "I fill in a timesheet". */
   timesheet: boolean;
   /** The days worked, Monday first. */
@@ -19,7 +17,7 @@ export const HELPER_DAY_MINUTES = 480;
 
 /** What the screen starts with: wrap-up on at five, Monday to Friday. */
 export function helperDefaults(): HelperChoice {
-  return { wrapup: true, wrapupAt: '17:00', timer: false, timesheet: false, days: [true, true, true, true, true, false, false] };
+  return { wrapup: true, wrapupAt: '17:00', timesheet: false, days: [true, true, true, true, true, false, false] };
 }
 
 /** True when Shiftbook is for home only: no Timesheet and no hours to fill, so those two
@@ -32,7 +30,6 @@ export function homeOnly(mode: UseMode): boolean {
 export function helperPrefs(choice: HelperChoice, mode: UseMode): [PrefKey, string][] {
   const out: [PrefKey, string][] = [
     ['day.wrapup_at', choice.wrapup && /^\d\d:\d\d$/.test(choice.wrapupAt) ? choice.wrapupAt : ''],
-    ['day.timer', choice.timer ? 'true' : 'false'],
   ];
   if (!homeOnly(mode)) {
     out.push(['timesheet.use', choice.timesheet ? 'true' : 'false']);

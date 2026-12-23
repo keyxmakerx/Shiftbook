@@ -1143,7 +1143,7 @@ fn open_tickets_come_back_until_ticked() {
 
 #[test]
 fn ticking_done_gives_up_the_desk_spot() {
-    use shiftbook_core::canvas::{CardKind, Drawer};
+    use shiftbook_core::canvas::CardKind;
     let dir = TestDir::new("done-spot");
     block_on(async {
         let (s, me, _) = setup(&dir).await;
@@ -1158,15 +1158,10 @@ fn ticking_done_gives_up_the_desk_spot() {
                 .await
                 .unwrap();
         }
-        // A filed ticket stays in its drawer.
-        let folder = s.save_folder(me, None, "Reference").await.unwrap();
-        s.file_card(
-            me,
-            (CardKind::Tray, *b.as_uuid()),
-            Drawer::Folder(folder.id),
-        )
-        .await
-        .unwrap();
+        // A ticket in the Archive stays there.
+        s.archive_cards(me, &[(CardKind::Tray, *b.as_uuid())])
+            .await
+            .unwrap();
         s.tray_set_done(me, a, true).await.unwrap();
         s.tray_set_done(me, b, true).await.unwrap();
         let spots = s.canvas_spots(me).await.unwrap();

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { todoBoxes } from '../lib/todos';
-  // A board's full screen (rounds 8 and 12): step into a project, a meeting series, the Daily
-  // notes or a folder from the Desk. The tree on the left shows every board; the trail on top
-  // walks back up. Three views of the same things:
+  // A board's full screen (rounds 8 and 12): step into a project, a meeting series or the
+  // Daily notes from the Desk. The tree on the left shows every board; the trail on top walks
+  // back up. Three views of the same things:
   //   Notebook: its notes, one open to write in (saves as you type). Links written in a note
   //             show underneath with Copy. A project also shows its time and tickets.
   //   Board:    its own canvas. Cards keep their own spots here, apart from the Desk.
@@ -131,10 +131,6 @@
     } else if (key.startsWith('project:')) {
       const projectId = key.slice('project:'.length);
       made = await attempt(() => api.createNote({ kind: 'page', title, body, projectId, tags: '' }));
-    } else if (key.startsWith('folder:')) {
-      made = await attempt(() => api.createNote({ kind: 'jot', title, body, projectId: null, tags: '' }));
-      const n = made;
-      if (n) await attempt(() => api.canvasFile({ kind: 'note', id: n.id }, key));
     }
     status = made ? 'saved' : '';
     if (!made) return;
@@ -144,7 +140,7 @@
     await reload();
   }
 
-  /** New note: a page for a project, today's note for Daily or a meeting, a jot in a folder. */
+  /** New note: a page for a project, today's note for Daily or a meeting. */
   async function newNote() {
     await flush();
     const key = data?.key ?? '';
@@ -217,12 +213,12 @@
     await reload();
   }
 
-  /** A card put away in the Archive drawer (round 15) goes back on the Desk, top left. */
+  /** A card put away in the Archive (round 15) goes back on the Desk, top left. */
   async function bringBackCard(c: Card) {
     const ref = { kind: c.kind, id: c.id };
-    if (!(await attempt(() => api.canvasUnfile(ref, 40, 40).then(() => true)))) return;
+    if (!(await attempt(() => api.canvasUnarchive(ref, { x: 40, y: 40 }).then(() => true)))) return;
     toast('Brought back to the Desk, top left', 'Undo', () => {
-      void attempt(() => api.canvasFile(ref, 'archive')).then(reload);
+      void attempt(() => api.canvasArchive([ref])).then(reload);
     });
     await reload();
   }
@@ -414,7 +410,7 @@
                       <button type="button" class="btn slim" onclick={() => void bringBack(n)}>
                         <Icon name="undo" size={13} />Bring back
                       </button>
-                    {:else if data.key === 'archive' && (c.entry || c.tray)}
+                    {:else if data.key === 'archive'}
                       <button type="button" class="btn slim" onclick={() => void bringBackCard(c)}>
                         <Icon name="undo" size={13} />Bring back
                       </button>

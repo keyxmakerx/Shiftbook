@@ -2180,23 +2180,16 @@ pub async fn where_was_i(
     Ok(Some(view))
 }
 
-// ---------- timer ----------
+// ---------- time an old timer was holding ----------
 
-/// Maps to `DataApi.timerOffer()`: what Stop offers to add for `seconds` counted, given
-/// the quiet stretches (seconds) noticed while it ran. Needs no data, only the rule.
+/// Maps to `DataApi.timerOffer()`: what to offer for the `seconds` a timer was holding when
+/// it was taken out, given the quiet stretches (seconds) noticed while it ran.
 #[tauri::command]
 pub fn timer_offer(seconds: u64, quiet: Vec<u64>) -> Res<TimerOffer> {
     if quiet.len() > MAX_QUIET_STRETCHES {
         return Err(CommandError::InvalidInput);
     }
     Ok(shiftbook_core::timer::timer_offer(seconds, &quiet))
-}
-
-/// Maps to `DataApi.timerAwayQuestion()`: after time in the background with the timer
-/// running (phone), the minutes to ask about, or null when it's short enough to just count.
-#[tauri::command]
-pub fn timer_away_question(seconds: u64) -> Option<Minutes> {
-    shiftbook_core::timer::away_question(seconds)
 }
 
 #[cfg(test)]

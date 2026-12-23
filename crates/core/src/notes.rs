@@ -317,7 +317,7 @@ pub fn is_daily_note_for(kind: NoteKind, title: &str, date: time::Date) -> bool 
 /// True when a note gets a card of its own on the Desk (the daily-use review, 10 Nov):
 /// jots, daily notes, meeting notes and a MOP that isn't on a ticket yet. Wiki pages and
 /// templates live in the wiki, and a MOP on a ticket shows as the chip on that ticket's
-/// card, so none of those is a second card. Drawers and boards still show what's filed there.
+/// card, so none of those is a second card. The Archive and boards still show them.
 pub fn shows_on_desk(kind: NoteKind, template: bool, on_ticket: bool) -> bool {
     !template && kind != NoteKind::Page && !(kind == NoteKind::Mop && on_ticket)
 }

@@ -53,12 +53,12 @@ export function zoomBy(desk: Desk, factor: number) {
 /** Today's cards that show (from today, still open, followed up for today or pinned: the ones
  *  "Just today" keeps bright) and the Done today pile, as card-sized spots. */
 export function todaysSpots(desk: Desk) {
-  return [...desk.shown.filter((c) => c.justToday).map(desk.pos), ...desk.piles.filter((st) => st.done).map((st) => ({ x: st.x, y: st.y }))];
+  return [...desk.shown.filter((c) => c.justToday).map(desk.pos), ...(desk.pile ? [{ x: desk.pile.x, y: desk.pile.y }] : [])];
 }
 
 /** Every card and box that shows, as card-sized spots (boxes by their corners). */
 export function everything(desk: Desk) {
-  return [...desk.shown.map(desk.pos), ...(desk.mode === 'free' ? desk.boxes.flatMap((a) => [{ x: a.x, y: a.y }, { x: a.x + a.w - CARD_W, y: a.y + a.h - CARD_H }]) : [])];
+  return [...desk.shown.map(desk.pos), ...desk.boxes.flatMap((a) => [{ x: a.x, y: a.y }, { x: a.x + a.w - CARD_W, y: a.y + a.h - CARD_H }])];
 }
 
 export function goToBox(desk: Desk, b: DeskBox) {
@@ -69,7 +69,7 @@ export function goToBox(desk: Desk, b: DeskBox) {
 
 export const boxName = (b: DeskBox) => (b.projectId ? (projectById(b.projectId)?.name ?? 'Project') : b.label);
 
-/** Where a card put back from a drawer lands: the middle of what you're looking at. */
+/** Where a card put back from the Archive lands: the middle of what you're looking at. */
 export function middle(desk: Desk) {
   const at = toCanvas(desk.view, (desk.board?.clientWidth ?? 800) / 2, (desk.board?.clientHeight ?? 600) / 2);
   return { x: Math.round(at.x - CARD_W / 2), y: Math.round(at.y - CARD_H / 2) };
@@ -77,14 +77,14 @@ export function middle(desk: Desk) {
 
 export function panStart(desk: Desk, e: PointerEvent) {
   if (!dragButton(e) || !desk.board) return;
-  if ((e.target as HTMLElement).closest('.tools, .jot, .rail, .selbar, .drawer-at')) return;
+  if ((e.target as HTMLElement).closest('.tools, .jot, .rail, .selbar, .archive-at')) return;
   if (e.button === 2) {
     rightPan(desk, e);
     return;
   }
-  desk.fanned = null;
+  desk.fanned = false;
   closePanel();
-  if (desk.mode === 'free' && (desk.tool === 'box' || desk.tool === 'select' || e.shiftKey)) {
+  if (desk.tool === 'box' || desk.tool === 'select' || e.shiftKey) {
     bandStart(desk, e, desk.tool === 'box' || e.shiftKey);
     return;
   }
@@ -126,7 +126,7 @@ function rightPan(desk: Desk, e: PointerEvent) {
     if (!desk.panning) {
       if (Math.hypot(m.clientX - start.x, m.clientY - start.y) < DRAG_SLOP_PX) return;
       desk.panning = true;
-      desk.fanned = null;
+      desk.fanned = false;
       closePanel();
       window.getSelection()?.removeAllRanges();
     }

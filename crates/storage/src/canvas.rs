@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use shiftbook_core::canvas::{clamp_spot, clean_label, Area, CardKind, Drawer};
+use shiftbook_core::canvas::{clamp_spot, clean_label, Area, CardKind, ARCHIVE};
 use shiftbook_core::dates::format_date;
 use sqlx::sqlite::{SqliteConnection, SqliteRow};
 use sqlx::Row;
@@ -28,11 +28,9 @@ pub struct CanvasSpot {
     pub y: i32,
     /// Stacking order: higher is on top.
     pub z: i64,
-    /// The pile it's in, if any (it shows at the pile's spot).
-    pub stack: Option<Uuid>,
-    /// The drawer it's filed in, if any (it's off the Desk).
-    pub drawer: Option<Drawer>,
-    /// The (UTC) day it was last moved, filed or taken out: a card brought back from a drawer
+    /// Put away in the Archive (it's off the Desk).
+    pub archived: bool,
+    /// The (UTC) day it was last moved, put away or taken out: a card brought back from the Archive
     /// counts from then, so it doesn't leave the Desk straight away (round 15).
     pub touched: Option<time::Date>,
 }
@@ -47,13 +45,7 @@ fn spot_from_row(row: &SqliteRow) -> Result<CanvasSpot> {
         x: i32::try_from(row.try_get::<i64, _>("x")?).map_err(|_| corrupt(()))?,
         y: i32::try_from(row.try_get::<i64, _>("y")?).map_err(|_| corrupt(()))?,
         z: row.try_get("z")?,
-        stack: row
-            .try_get::<Option<String>, _>("stack_id")?
-            .map(|s| Uuid::parse_str(&s).map_err(|_| corrupt(())))
-            .transpose()?,
-        drawer: row
-            .try_get::<Option<String>, _>("drawer")?
-            .and_then(|d| Drawer::parse(&d)),
+        archived: row.try_get::<Option<String>, _>("drawer")?.as_deref() == Some(ARCHIVE),
         touched: row
             .try_get::<Option<String>, _>("updated_at")?
             .and_then(|t| crate::repo::parse_ts(&t).ok())
@@ -61,9 +53,9 @@ fn spot_from_row(row: &SqliteRow) -> Result<CanvasSpot> {
     })
 }
 
-/// Give the card `to` the spot `from` has on the Desk (its place, height and pile), for a
+/// Give the card `to` the spot `from` has on the Desk (its place and height), for a
 /// record that turns into another one (a jot logged as an entry): the new card shows where
-/// the old one was. Does nothing when `from` has no spot of its own or is filed in a drawer,
+/// the old one was. Does nothing when `from` has no spot of its own or is in the Archive,
 /// or when `to` already has one.
 pub(crate) async fn copy_spot(
     conn: &mut SqliteConnection,
@@ -74,8 +66,8 @@ pub(crate) async fn copy_spot(
     let now = now_text();
     sqlx::query(
         "INSERT INTO canvas_cards \
-         (id, owner_id, record_kind, record_id, x, y, z, stack_id, drawer, created_at, updated_at, deleted_at) \
-         SELECT $1, owner_id, $2, $3, x, y, z, stack_id, NULL, $4, $4, NULL FROM canvas_cards \
+         (id, owner_id, record_kind, record_id, x, y, z, created_at, updated_at, deleted_at) \
+         SELECT $1, owner_id, $2, $3, x, y, z, $4, $4, NULL FROM canvas_cards \
          WHERE owner_id = $5 AND record_kind = $6 AND record_id = $7 AND deleted_at IS NULL \
          AND drawer IS NULL AND NOT EXISTS (SELECT 1 FROM canvas_cards \
          WHERE owner_id = $5 AND record_kind = $2 AND record_id = $3 AND deleted_at IS NULL)",
@@ -93,12 +85,12 @@ pub(crate) async fn copy_spot(
 }
 
 impl SqliteStore {
-    /// Every live card filed in a drawer, as kind, record and drawer. It loads no records, so
-    /// it stays quick however much the drawers hold.
-    pub async fn filed_cards(&self, owner: OwnerId) -> Result<Vec<(CardKind, Uuid, Drawer)>> {
+    /// Every live card in the Archive. It loads no records, so it stays quick however much the
+    /// Archive holds.
+    pub async fn archived_cards(&self, owner: OwnerId) -> Result<Vec<CardRef>> {
         let rows = sqlx::query(
-            "SELECT c.record_kind, c.record_id, c.drawer FROM canvas_cards c \
-             WHERE c.owner_id = $1 AND c.deleted_at IS NULL AND c.drawer IS NOT NULL AND ( \
+            "SELECT c.record_kind, c.record_id FROM canvas_cards c \
+             WHERE c.owner_id = $1 AND c.deleted_at IS NULL AND c.drawer = $2 AND ( \
              (c.record_kind = 'entry' AND EXISTS (SELECT 1 FROM time_entries r \
               WHERE r.id = c.record_id AND r.owner_id = $1 AND r.deleted_at IS NULL \
               AND COALESCE(r.source, '') <> 'tray')) \
@@ -110,23 +102,20 @@ impl SqliteStore {
               WHERE r.id = c.record_id AND r.owner_id = $1 AND r.deleted_at IS NULL)))",
         )
         .bind(owner.to_string())
+        .bind(ARCHIVE)
         .fetch_all(&self.pool)
         .await?;
-        let mut filed = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let kind: String = row.try_get("record_kind")?;
-            let id: String = row.try_get("record_id")?;
-            let drawer: String = row.try_get("drawer")?;
-            let corrupt = || StorageError::Corrupt("canvas card");
-            if let Some(drawer) = Drawer::parse(&drawer) {
-                filed.push((
+        rows.iter()
+            .map(|row| {
+                let kind: String = row.try_get("record_kind")?;
+                let id: String = row.try_get("record_id")?;
+                let corrupt = || StorageError::Corrupt("canvas card");
+                Ok((
                     kind.parse().map_err(|_| corrupt())?,
                     Uuid::parse_str(&id).map_err(|_| corrupt())?,
-                    drawer,
-                ));
-            }
-        }
-        Ok(filed)
+                ))
+            })
+            .collect()
     }
 
     /// The tray tickets a spot of their own keeps on the Desk at any age: still open, or from
@@ -148,7 +137,7 @@ impl SqliteStore {
     /// Every moved card's spot.
     pub async fn canvas_spots(&self, owner: OwnerId) -> Result<Vec<CanvasSpot>> {
         let rows = sqlx::query(
-            "SELECT record_kind, record_id, x, y, z, stack_id, drawer, updated_at FROM canvas_cards \
+            "SELECT record_kind, record_id, x, y, z, drawer, updated_at FROM canvas_cards \
              WHERE owner_id = $1 AND deleted_at IS NULL ORDER BY z",
         )
         .bind(owner.to_string())
@@ -157,8 +146,7 @@ impl SqliteStore {
         rows.iter().map(spot_from_row).collect()
     }
 
-    /// Put a card at `x`, `y` and on top of the others. A card moved on its own leaves its
-    /// pile.
+    /// Put a card at `x`, `y` and on top of the others.
     pub async fn move_card(
         &self,
         owner: OwnerId,
@@ -207,7 +195,6 @@ impl SqliteStore {
             .execute(&mut *tx)
             .await?;
         }
-        crate::piles::loosen(&mut tx, owner, (kind, record_id)).await?;
         tx.commit().await?;
         Ok(CanvasSpot {
             kind,
@@ -215,8 +202,7 @@ impl SqliteStore {
             x,
             y,
             z,
-            stack: None,
-            drawer: None,
+            archived: false,
             touched: Some(time::OffsetDateTime::now_utc().date()),
         })
     }

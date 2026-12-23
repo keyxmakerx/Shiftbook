@@ -46,13 +46,6 @@
       {/if}
     </div>
 
-    <div class="helper" class:on={choice.timer}>
-      <label class="tick">
-        <input type="checkbox" bind:checked={choice.timer} />
-        <span><b>Timer</b><small>A ▶ Start button on entries, if you'd rather time things than guess. Nothing is added unless you choose it.</small></span>
-      </label>
-    </div>
-
     {#if !home}
       <div class="helper" class:on={choice.timesheet}>
         <label class="tick">

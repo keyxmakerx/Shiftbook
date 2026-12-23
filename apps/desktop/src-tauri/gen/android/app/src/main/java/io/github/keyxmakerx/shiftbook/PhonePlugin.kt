@@ -2,12 +2,9 @@ package io.github.keyxmakerx.shiftbook
 
 import android.Manifest
 import android.app.Activity
-import android.content.ComponentName
 import android.net.Uri
 import android.os.Build
-import android.os.SystemClock
 import android.provider.OpenableColumns
-import android.service.quicksettings.TileService
 import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import app.tauri.annotation.Command
@@ -20,7 +17,7 @@ import java.io.File
 /**
  * Shiftbook's own bits of Android (round 15), called from Rust (src/phone.rs), never from the
  * page. Screenshot blocking, copying backups to and from the files the user picks, why the
- * app was opened, time in the background, the timer notification and tile, and nudges.
+ * app was opened, and nudges.
  */
 @TauriPlugin
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
@@ -86,7 +83,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(ret)
     }
 
-    /** Why Shiftbook was opened (shared text, a shortcut, the tile, a nudge), once. */
+    /** Why Shiftbook was opened (shared text, a shortcut, a nudge), once. */
     @Command
     fun takeLaunch(invoke: Invoke) {
         val ret = JSObject()
@@ -95,35 +92,6 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
             if (text != null) ret.put("text", text)
         }
         invoke.resolve(ret)
-    }
-
-    /** Seconds in the background since the timer went into the notification. */
-    @Command
-    fun takeAway(invoke: Invoke) {
-        val ret = JSObject()
-        ret.put("seconds", PhoneState.takeAwaySeconds())
-        invoke.resolve(ret)
-    }
-
-    /** Show (or take away) the running timer in the notification and the tile. */
-    @Command
-    fun timerAway(invoke: Invoke) {
-        val args = invoke.getArgs()
-        val on = args.getBoolean("on")
-        val seconds = args.getLong("seconds")
-        if (on) {
-            PhoneState.startAway()
-            PhoneState.timerBase = SystemClock.elapsedRealtime() - seconds * 1000
-            Nudges.showTimer(activity, seconds)
-        } else {
-            PhoneState.timerBase = 0
-            Nudges.hideTimer(activity)
-        }
-        try {
-            TileService.requestListeningState(activity, ComponentName(activity, TimerTile::class.java))
-        } catch (_: Exception) {
-        }
-        invoke.resolve()
     }
 
     /** May Shiftbook notify? From Android 13 this asks the user the first time. */

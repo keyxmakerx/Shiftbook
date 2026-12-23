@@ -2,13 +2,13 @@
 
 /**
  * Why Shiftbook was opened, when it wasn't just its icon: text shared into it, a
- * long-press shortcut, the timer tile or a nudge. Taken once.
+ * long-press shortcut or a nudge. Taken once.
  */
 export type Launch = { 
 /**
- * `share`, `log`, `timer`, `jot`, `due` or `wrapup`.
+ * `share`, `log`, `jot`, `due` or `wrapup`.
  */
-kind: 'share' | 'log' | 'timer' | 'jot' | 'due' | 'wrapup', 
+kind: 'share' | 'log' | 'jot' | 'due' | 'wrapup', 
 /**
  * The shared text, for `share`.
  */

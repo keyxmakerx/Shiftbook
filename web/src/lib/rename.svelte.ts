@@ -12,7 +12,7 @@ export const renaming = $state<{ id: string | null; from: PanelFrom; shown: bool
   shown: false,
 });
 
-/** Rename in place; when the entry isn't on screen as a row or card (in a pile, say), open its
+/** Rename in place; when the entry isn't on screen as a row or card (in the Done today pile, say), open its
  *  details, whose Name box is focused. */
 export function startRename(id: string, from: PanelFrom): void {
   renaming.id = id;

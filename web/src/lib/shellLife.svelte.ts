@@ -8,7 +8,7 @@ import { errorMessage } from './messages';
 import { refreshPins } from './pins.svelte';
 import { installCopyGuard } from './protection.svelte';
 import { noticeReturn } from './resume';
-import { restoreTimer, timerActivity } from './timer.svelte';
+import { findHeldTime } from './heldTime.svelte';
 import { app, checkResume, loadAll, rollDay } from './store.svelte';
 import { loadWindows } from './windows.svelte';
 import { refreshMops } from './mops.svelte';
@@ -21,7 +21,7 @@ export function startShell(onProblem: (message: string) => void): () => void {
       loadWindows();
       void refreshMops();
       void refreshOldNumbers();
-      return Promise.all([checkResume('unlocked').then(openAway), restoreTimer(), refreshBell(), refreshPins()]);
+      return Promise.all([checkResume('unlocked').then(openAway), findHeldTime(), refreshBell(), refreshPins()]);
     })
     .catch((e: unknown) => onProblem(errorMessage(e)));
   const unguard = installCopyGuard();
@@ -29,7 +29,6 @@ export function startShell(onProblem: (message: string) => void): () => void {
   // "Where was I?" after a quiet stretch or when the day changes while open.
   let last = Date.now();
   const onActivity = () => {
-    timerActivity();
     const seen = noticeReturn(last, Date.now());
     last = seen.lastActivity;
     if (seen.awayMinutes !== null && app.ready) void checkResume('break', seen.awayMinutes);

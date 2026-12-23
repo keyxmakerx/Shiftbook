@@ -2,11 +2,11 @@
   // One entry in the day's list: hours, title, project, tickets and quick +time buttons.
   // Click slides out its notepad and options underneath (round 12); double-click or Enter
   // opens the details drawer; right-click opens its paper menu with everything.
-  // On a phone (round 15): swipe right for +15 minutes, left for Timer and Delete.
+  // On a phone (round 15): swipe right for +15 minutes, left for Delete.
   import { api } from '../lib/api';
   import { fmtMinutes } from '../lib/format';
   import type { Entry } from '../lib/api';
-  import { addEntryTime, canTime as canTimeEntry, entryMenu, removeEntry } from '../lib/entryActions';
+  import { addEntryTime, entryMenu, removeEntry } from '../lib/entryActions';
   import { phone } from '../lib/phone.svelte';
   import { isSideways, slide, SWIPE_DONE_PX, SWIPE_MAX_PX, SWIPE_START_PX, swipeEnd } from '../lib/swipe';
   import { paperMenu } from '../lib/menu.svelte';
@@ -14,7 +14,6 @@
   import { app, attempt, projectById, projectColor, putEntry, refresh, words } from '../lib/store.svelte';
   import { hasWork } from '../lib/words';
   import { toast } from '../lib/toast.svelte';
-  import { startTimer, stopTimer, timer } from '../lib/timer.svelte';
   import { renaming, startRename } from '../lib/rename.svelte';
   import ItemPanel from './ItemPanel.svelte';
   import RenameBox from './RenameBox.svelte';
@@ -25,9 +24,6 @@
   let row: HTMLElement | undefined = $state();
   const project = $derived(projectById(entry.projectId));
   const color = $derived(projectColor(entry.projectId));
-  // The optional timer (Settings → Your day) runs on today's entries only.
-  const canTime = $derived(canTimeEntry(entry));
-  const timing = $derived(timer.running && timer.target?.entryId === entry.id);
 
   $effect(() => {
     if (app.flash.id !== entry.id || !row) return;
@@ -104,15 +100,6 @@
     <span class="add" class:ready={dx >= SWIPE_DONE_PX}>+15 min</span>
     {#if revealed}
       <span class="acts">
-        {#if canTime}
-          <button
-            type="button"
-            onclick={() => {
-              revealed = false;
-              void (timing ? stopTimer() : startTimer(entry));
-            }}>{timing ? 'Stop' : 'Timer'}</button
-          >
-        {/if}
         <button
           type="button"
           class="del"
@@ -151,7 +138,7 @@
       return;
     }
     if (revealed) {
-      // A tap closes the Timer and Delete buttons.
+      // A tap closes the Delete button.
       revealed = false;
       return;
     }
@@ -216,15 +203,6 @@
     {/each}
   </span>
   <span class="plus">
-    {#if canTime}
-      <button
-        type="button"
-        class="go"
-        class:on={timing}
-        aria-label={timing ? 'Stop the timer' : 'Start the timer'}
-        onclick={(e) => { e.stopPropagation(); void (timing ? stopTimer() : startTimer(entry)); }}
-      >{timing ? '■ Stop' : '▶ Start'}</button>
-    {/if}
     {#if !entry.isTray}
       <button type="button" onclick={(e) => { e.stopPropagation(); void addTime(15); }}>+15m</button>
       <button type="button" onclick={(e) => { e.stopPropagation(); void addTime(30); }}>+30m</button>
@@ -413,14 +391,8 @@
   }
 
   .row:hover .plus,
-  .row:focus-within .plus,
-  .plus:has(.on) {
+  .row:focus-within .plus {
     opacity: 1;
-  }
-
-  .go.on {
-    color: var(--accent);
-    font-weight: 650;
   }
 
   .plus button {
@@ -492,8 +464,7 @@
     }
 
     .row:hover .plus,
-    .row:focus-within .plus,
-    .plus:has(.on) {
+    .row:focus-within .plus {
       pointer-events: auto;
     }
   }

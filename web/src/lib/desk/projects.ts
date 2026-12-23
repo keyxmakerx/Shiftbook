@@ -1,4 +1,4 @@
-// Giving cards a project, by a box, a drawer or a drop.
+// Giving cards a project, by a box or a drop.
 import { api, type CanvasCard as Card } from '../api';
 import { input as entryInput, moveEntryTo } from '../entryActions';
 import { sameWork } from '../sameWork';

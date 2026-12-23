@@ -15,20 +15,10 @@ class MainActivity : TauriActivity() {
     if (savedInstanceState == null) PhoneState.noteIntent(intent)
   }
 
-  // Shared text, a long-press shortcut, the timer tile or a nudge, while already open.
+  // Shared text, a long-press shortcut or a nudge, while already open.
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
     PhoneState.noteIntent(intent)
-  }
-
-  override fun onPause() {
-    PhoneState.paused()
-    super.onPause()
-  }
-
-  override fun onResume() {
-    super.onResume()
-    PhoneState.resumed()
   }
 }

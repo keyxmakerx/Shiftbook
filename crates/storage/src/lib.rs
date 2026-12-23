@@ -18,6 +18,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod archive;
 pub mod backup;
 pub mod boards;
 pub mod canvas;
@@ -32,7 +33,6 @@ pub mod items;
 pub mod lists;
 pub mod meetings;
 pub mod notes;
-pub mod piles;
 pub mod pins;
 pub mod recovery;
 pub mod recurring;

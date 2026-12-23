@@ -7,7 +7,7 @@ import { attempt, projectById, refresh, refreshProjects } from '../store.svelte'
 import { toast } from '../toast.svelte';
 import { keyOf } from './refs';
 import { giveProject } from './projects';
-import { movePile } from './piles';
+import { savePile } from './donePile';
 import type { Desk } from './desk.svelte';
 
 /** Save a box where it is now (a project's area or a labelled box). */
@@ -25,9 +25,9 @@ function putBox(desk: Desk, b: DeskBox) {
 
 export function areaMove(desk: Desk, index: number, dx: number, dy: number, done: boolean) {
   if (!desk.areaDrag) {
-    const members = new Set(desk.cards.filter((c) => !c.stack && areaAt(desk.boxes, c.x, c.y) === index).map(keyOf));
-    const inside = new Set(desk.stacks.filter((st) => areaAt(desk.boxes, st.x, st.y) === index).map((st) => st.id));
-    desk.areaDrag = { index, dx, dy, members, piles: inside };
+    const members = new Set(desk.cards.filter((c) => !c.donePile && areaAt(desk.boxes, c.x, c.y) === index).map(keyOf));
+    const pile = !!desk.donePile && areaAt(desk.boxes, desk.donePile.x, desk.donePile.y) === index;
+    desk.areaDrag = { index, dx, dy, members, pile };
   } else desk.areaDrag = { ...desk.areaDrag, dx, dy };
   if (!done) return;
   const drag = desk.areaDrag;
@@ -37,13 +37,14 @@ export function areaMove(desk: Desk, index: number, dx: number, dy: number, done
   const moved = { ...b, x: b.x + drag.dx, y: b.y + drag.dy };
   putBox(desk, moved);
   desk.cards = desk.cards.map((c) => (drag.members.has(keyOf(c)) ? { ...c, x: c.x + drag.dx, y: c.y + drag.dy, placed: true } : c));
-  desk.stacks = desk.stacks.map((st) => (drag.piles.has(st.id) ? { ...st, x: st.x + drag.dx, y: st.y + drag.dy } : st));
+  const pile = drag.pile && desk.donePile ? { ...desk.donePile, x: desk.donePile.x + drag.dx, y: desk.donePile.y + drag.dy } : null;
+  if (pile) desk.donePile = pile;
   void (async () => {
     await attempt(() => saveBox(moved));
     for (const c of desk.cards.filter((c) => drag.members.has(keyOf(c)))) {
       await attempt(() => api.canvasMove(c.kind, c.id, c.x, c.y));
     }
-    for (const st of desk.stacks.filter((st) => drag.piles.has(st.id))) await movePile(st, st.x, st.y);
+    if (pile) await savePile(pile.x, pile.y);
     await desk.load();
   })();
 }

@@ -1,9 +1,7 @@
 <script lang="ts">
-  // The sheet behind a fanned-out pile (round 19), with its name and its buttons. The cards on
+  // The sheet behind the Done today pile when it's fanned out (round 19), with its name and Put back. The cards on
   // it are drawn by the Desk.
   import type { Desk } from '../lib/desk/desk.svelte';
-  import { closeTickets } from '../lib/desk/cards';
-  import Icon from './Icon.svelte';
 
   let { desk }: { desk: Desk } = $props();
 
@@ -11,7 +9,7 @@
 </script>
 
 {#if fan}
-  <!-- The rest of the Desk dims while a pile is fanned out; a click on it puts the pile back. -->
+  <!-- The rest of the Desk dims while the pile is fanned out; a click on it puts the pile back. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="fan-dim"
@@ -19,13 +17,12 @@
     onpointerdown={(e) => {
       if (e.button !== 0) return;
       e.stopPropagation();
-      desk.fanned = null;
+      desk.fanned = false;
     }}
   ></div>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="fan-sheet"
-    class:done={fan.st.done}
     style:left="{fan.sheet.x}px"
     style:top="{fan.sheet.y}px"
     style:width="{fan.sheet.w}px"
@@ -33,16 +30,10 @@
     onpointerdown={(e) => e.stopPropagation()}
   >
     <div class="fan-head" role="toolbar" aria-label="Pile">
-      <span class="fan-name">{fan.st.done ? 'Done today' : (fan.st.name ?? 'Pile')}</span>
+      <span class="fan-name">Done today</span>
       <span class="fan-count">{fan.members.length} {fan.members.length === 1 ? 'card' : 'cards'}</span>
       <span class="fan-gap"></span>
-      {#if fan.open.length}
-        <button type="button" class="btn" onclick={() => void closeTickets(desk, fan.open)}>
-          <Icon name="check" size={13} />
-          {fan.open.length === 1 ? 'Tick the ticket done' : `Tick all ${fan.open.length} tickets done`}
-        </button>
-      {/if}
-      <button type="button" class="btn" title="Esc" onclick={() => (desk.fanned = null)}>Put back</button>
+      <button type="button" class="btn" title="Esc" onclick={() => (desk.fanned = false)}>Put back</button>
     </div>
   </div>
 {/if}
@@ -65,14 +56,10 @@
     z-index: 49995;
     border-radius: 12px;
     background: color-mix(in srgb, var(--paper) 55%, var(--bg, #000));
-    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent);
     box-shadow: var(--lift);
     animation: fan-grow calc(0.26s * var(--m)) var(--ease) both;
     transform-origin: 0 0;
-  }
-
-  .fan-sheet.done {
-    border-color: color-mix(in srgb, var(--ok) 45%, transparent);
   }
 
   .fan-head {

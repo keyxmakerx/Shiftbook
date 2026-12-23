@@ -32,7 +32,7 @@ data: codes, categories and lists are the user's own.
 - Filter by project/task, category, status, ticket text. Free-text search.
 - No manual archive in the Time Log: older weeks are simply filtered out of the default view.
   On the Desk, entry cards leave on their own after 1, 3, 7 (default) or 14 days, and can be
-  **put away** sooner into the Archive drawer, one at a time or with **Tidy up** (round 15).
+  **put away** sooner into the Archive, one at a time or with **Clear old cards** (round 15).
   Putting away never deletes: hours, tickets and notes stay on their day, the Timesheet, Items and Find.
 
 ### 2.3 Tickets (behaviour inside entries)

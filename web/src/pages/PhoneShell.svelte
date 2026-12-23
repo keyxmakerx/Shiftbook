@@ -17,7 +17,7 @@
   import Drawer from '../components/Drawer.svelte';
   import Icon from '../components/Icon.svelte';
   import PaperMenu from '../components/PaperMenu.svelte';
-  import TimerBar from '../components/TimerBar.svelte';
+  import HeldTime from '../components/HeldTime.svelte';
   import AskText from '../components/AskText.svelte';
   import Toast from '../components/Toast.svelte';
   import WindowLayer from '../components/WindowLayer.svelte';
@@ -131,7 +131,7 @@
       <Icon name="lock" size={20} />
     </button>
   </header>
-  <TimerBar />
+  <HeldTime />
 
   {#if app.view === 'day' && app.ready}
     <div class="strip" bind:this={strip} aria-label="Pick a day">

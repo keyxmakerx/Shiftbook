@@ -1,7 +1,7 @@
 <script lang="ts">
   import { refreshBell } from '../../lib/bell.svelte';
   // Settings → Your day: the Day ring's target for each weekday, the optional
-  // end-of-day wrap-up (round 7), the optional timer (off by default) and the headings of
+  // end-of-day wrap-up (round 7) and the headings of
   // "Copy for stand-up" and your own time buttons (round 15).
   import { api } from '../../lib/api';
   import { MAX_TIME_BUTTONS } from '../../lib/api/generated/constants';
@@ -193,23 +193,6 @@
         onchange={(e) => void setStaleDays(e.currentTarget as HTMLInputElement)}
       />
       days open
-    </label>
-  </article>
-
-  <article class="paper cz-card">
-    <h3>Timer</h3>
-    <p class="sub">
-      Adds a ▶ Start button to today's entries. A small clock runs under the top bar, and Stop
-      offers to add the time, rounded to 15 minutes. Nothing is added unless you choose it. Off
-      unless you turn it on.
-    </p>
-    <label class="check-row">
-      <input
-        type="checkbox"
-        checked={prefs.timer}
-        onchange={(e) => savePref('day.timer', (e.currentTarget as HTMLInputElement).checked ? 'true' : 'false')}
-      />
-      Show the timer
     </label>
   </article>
 

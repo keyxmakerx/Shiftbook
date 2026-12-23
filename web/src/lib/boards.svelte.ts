@@ -15,7 +15,7 @@ export function onlyLists(key: string): boolean {
   return key === 'desk' || key === 'projects' || key === 'meetings' || key === 'archive';
 }
 
-/** Step into a board (from the Desk, a box, a drawer or the tree). */
+/** Step into a board (from the Desk, a box or the tree). */
 export function openBoard(key: string, tab?: BoardTab): void {
   boards.key = key;
   boards.tab = onlyLists(key) ? 'list' : (tab ?? (boards.tab === 'list' ? 'notebook' : boards.tab));

@@ -73,7 +73,7 @@ export const app = $state({
   /** "Just today" on the Desk (round 15): cards from other days fade. */
   justToday: false,
   /** Something Find asked the Desk to do once it shows. */
-  deskAsk: null as 'fit' | 'tidy' | 'timeline' | null,
+  deskAsk: null as 'fit' | null,
   /** Entry to flash after it changed. */
   flash: { id: '', serial: 0 },
   /**

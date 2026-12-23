@@ -1,9 +1,7 @@
-// Putting cards away (round 15): off the Desk into the Archive drawer, with their hours,
+// Putting cards away (round 15): off the Desk into the Archive, with their hours,
 // tickets and notes kept. Entries and done tickets can be put away; notes have their own
 // Archive, and open tickets and pinned cards stay put.
 import type { CanvasCard, CardRef } from './api';
-
-export const ARCHIVE = 'archive';
 
 /** True when a card can be put away. */
 export function canPutAway(card: Pick<CanvasCard, 'kind' | 'tray'>): boolean {

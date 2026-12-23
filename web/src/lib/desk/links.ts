@@ -8,10 +8,13 @@ import { toast } from '../toast.svelte';
 import { keyOf, refOf, titleOf } from './refs';
 import type { Desk } from './desk.svelte';
 
+/** What `desk.pointed` holds while the Done today pile is pointed at. */
+const PILE = 'pile';
+
 export function linkLine(desk: Desk, l: CanvasLink) {
   const a = desk.cardRects.get(keyOf(l.a));
   const b = desk.cardRects.get(keyOf(l.b));
-  // Two cards in the same pile need no line.
+  // Two cards in the Done today pile need no line.
   if (!a || !b || (a.x === b.x && a.y === b.y)) return null;
   return linkCurve(a, b);
 }
@@ -21,8 +24,7 @@ export function pointAt(desk: Desk, e: Event) {
   // Moving from a card onto one of its lines keeps them showing, so a line can be clicked.
   if (t?.closest('.links')) return;
   const c = t?.closest('[data-card]')?.getAttribute('data-card');
-  const p = t?.closest('[data-pile]')?.getAttribute('data-pile');
-  const next = c ?? (p ? `pile:${p}` : null);
+  const next = c ?? (t?.closest('[data-pile]') ? PILE : null);
   if (next !== desk.pointed) desk.pointed = next;
 }
 
@@ -30,7 +32,7 @@ export function pointAt(desk: Desk, e: Event) {
 export function lit(desk: Desk, l: CanvasLink): boolean {
   if (!desk.pointed) return false;
   const ends = [l.a, l.b].map((r) => desk.cards.find((c) => c.kind === r.kind && c.id === r.id));
-  return ends.some((c) => c && (keyOf(c) === desk.pointed || (c.stack && c.stack !== desk.fanned && `pile:${c.stack}` === desk.pointed)));
+  return ends.some((c) => c && (keyOf(c) === desk.pointed || (c.donePile && !desk.fanned && desk.pointed === PILE)));
 }
 
 export function why(l: CanvasLink): string {

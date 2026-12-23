@@ -5,28 +5,25 @@ describe('the few helpers screen', () => {
   it('starts with the wrap-up on and Monday to Friday', () => {
     const d = helperDefaults();
     expect(d.wrapup).toBe(true);
-    expect(d.timer).toBe(false);
     expect(daysSummary(d.days)).toBe('Mon–Fri');
   });
 
   it('saves each tick as an ordinary setting', () => {
     expect(helperPrefs(helperDefaults(), 'work')).toEqual([
       ['day.wrapup_at', '17:00'],
-      ['day.timer', 'false'],
       ['timesheet.use', 'false'],
       ['day.targets', '480,480,480,480,480,0,0'],
     ]);
-    const mine = { ...helperDefaults(), wrapup: false, timer: true, timesheet: true, days: [true, false, true, false, true, true, false] };
+    const mine = { ...helperDefaults(), wrapup: false, timesheet: true, days: [true, false, true, false, true, true, false] };
     expect(helperPrefs(mine, 'both')).toEqual([
       ['day.wrapup_at', ''],
-      ['day.timer', 'true'],
       ['timesheet.use', 'true'],
       ['day.targets', '480,0,480,0,480,480,0'],
     ]);
   });
 
   it('leaves the timesheet and the hours alone at home', () => {
-    expect(helperPrefs(helperDefaults(), 'home').map(([k]) => k)).toEqual(['day.wrapup_at', 'day.timer']);
+    expect(helperPrefs(helperDefaults(), 'home').map(([k]) => k)).toEqual(['day.wrapup_at']);
   });
 
   it('turns the wrap-up off when its time is not a time', () => {

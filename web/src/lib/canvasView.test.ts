@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { panToShow, areaAt, boxAround, cardUnder, fanPerRow, fanSheet, fanSpots, FAN_GAP, FAN_PAD, CARD_H, CARD_W, cardIn, deskBoxes, fitAll, linkCurve, BOX_INSET, HOME, LINE_UP_GAP, lineUp, lineUpWith, MAX_ZOOM, MIN_ZOOM, FIT_MIN_ZOOM, fitReadable, openingView, rectFrom, START, toCanvas, zoomAt } from './canvasView';
+import { panToShow, areaAt, boxAround, fanPerRow, fanSheet, fanSpots, FAN_GAP, FAN_PAD, CARD_H, CARD_W, cardIn, deskBoxes, fitAll, linkCurve, BOX_INSET, HOME, LINE_UP_GAP, lineUp, lineUpWith, MAX_ZOOM, MIN_ZOOM, FIT_MIN_ZOOM, fitReadable, openingView, rectFrom, START, toCanvas, zoomAt } from './canvasView';
 
 describe('canvas view', () => {
   it('maps screen points to canvas units', () => {
@@ -157,18 +157,7 @@ describe('boxes and selections', () => {
   });
 });
 
-describe('piles', () => {
-  it('drops on the top card under the centre, never itself', () => {
-    const spots = [
-      { x: 0, y: 0 },
-      { x: 100, y: 50 },
-      { x: 1000, y: 1000 },
-    ];
-    expect(cardUnder(spots, 60, 40, 2)).toBe(1);
-    expect(cardUnder(spots, -150, 0, 2)).toBe(-1);
-    expect(cardUnder(spots, 1000, 1000, 2)).toBe(-1);
-  });
-
+describe('the Done today pile and lining up', () => {
   it('fans a pile out in rows to its right', () => {
     const f = fanSpots(0, 0, 5, 4);
     expect(f[0]).toEqual({ x: CARD_W + FAN_GAP, y: 0 });

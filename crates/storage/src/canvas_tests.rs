@@ -218,131 +218,158 @@ fn boxes_fold_up_and_labelled_boxes_are_kept() {
 }
 
 #[test]
-fn cards_pile_up_and_come_apart() {
-    let dir = TestDir::new("canvas-piles");
-    block_on(async {
-        let (s, me, _) = setup(&dir).await;
-        let (a, b, c) = (
-            (CardKind::Entry, Uuid::now_v7()),
-            (CardKind::Note, Uuid::now_v7()),
-            (CardKind::Tray, Uuid::now_v7()),
-        );
-        // b was never moved: the pile starts where b showed.
-        let pile = s.stack_cards(me, a, b, (300, 200)).await.unwrap();
-        let piles = s.canvas_stacks(me).await.unwrap();
-        assert_eq!((piles.len(), piles[0].x, piles[0].y), (1, 300, 200));
-        assert!(s.stack_cards(me, a, a, (0, 0)).await.is_err());
-        // c joins by being dropped on a pile member.
-        assert_eq!(s.stack_cards(me, c, a, (0, 0)).await.unwrap(), pile);
-        let spots = s.canvas_spots(me).await.unwrap();
-        assert!(spots.iter().all(|sp| sp.stack == Some(pile)));
-
-        s.rename_stack(me, pile, " Printers ").await.unwrap();
-        assert_eq!(
-            s.canvas_stacks(me).await.unwrap()[0].name.as_deref(),
-            Some("Printers")
-        );
-        s.rename_stack(me, pile, " ").await.unwrap();
-        assert_eq!(s.canvas_stacks(me).await.unwrap()[0].name, None);
-        s.move_stack(me, pile, 500, 600).await.unwrap();
-
-        // Taking cards off: with one left the pile comes apart where it was.
-        s.move_card(me, c.0, c.1, 50, 60).await.unwrap();
-        assert_eq!(s.canvas_stacks(me).await.unwrap().len(), 1);
-        s.move_card(me, a.0, a.1, 10, 10).await.unwrap();
-        assert!(s.canvas_stacks(me).await.unwrap().is_empty());
-        let spots = s.canvas_spots(me).await.unwrap();
-        let left = spots.iter().find(|sp| sp.record_id == b.1).unwrap();
-        assert_eq!((left.x, left.y, left.stack), (500, 600, None));
-
-        // Taking a pile apart spreads its cards out.
-        let pile = s.stack_cards(me, a, b, (100, 100)).await.unwrap();
-        s.dissolve_stack(me, pile).await.unwrap();
-        assert!(s.canvas_stacks(me).await.unwrap().is_empty());
-        assert!(s
-            .canvas_spots(me)
-            .await
-            .unwrap()
-            .iter()
-            .all(|sp| sp.stack.is_none()));
-    });
-}
-
-#[test]
-fn cards_and_piles_are_filed_in_drawers() {
-    let dir = TestDir::new("canvas-drawers");
-    block_on(async {
-        let (s, me, other) = setup(&dir).await;
-        let folder = s.save_folder(me, None, " Reference ").await.unwrap();
-        assert_eq!(folder.name, "Reference");
-        let drawer = shiftbook_core::canvas::Drawer::Folder(folder.id);
-        let (a, b, c) = (
-            (CardKind::Entry, Uuid::now_v7()),
-            (CardKind::Note, Uuid::now_v7()),
-            (CardKind::Note, Uuid::now_v7()),
-        );
-        s.file_card(me, a, drawer).await.unwrap();
-        let pile = s.stack_cards(me, b, c, (0, 0)).await.unwrap();
-        assert_eq!(s.file_stack(me, pile, drawer).await.unwrap().len(), 2);
-        assert!(s.canvas_stacks(me).await.unwrap().is_empty());
-        let spots = s.canvas_spots(me).await.unwrap();
-        assert_eq!(
-            spots.iter().filter(|sp| sp.drawer == Some(drawer)).count(),
-            3
-        );
-
-        s.unfile_card(me, a, 40, 40).await.unwrap();
-        let back = s.canvas_spots(me).await.unwrap();
-        let a_spot = back.iter().find(|sp| sp.record_id == a.1).unwrap();
-        assert_eq!((a_spot.drawer, a_spot.x), (None, 40));
-
-        s.save_folder(me, Some(folder.id), "Old stuff")
-            .await
-            .unwrap();
-        assert_eq!(s.canvas_folders(me).await.unwrap()[0].name, "Old stuff");
-        assert!(s.canvas_folders(other).await.unwrap().is_empty());
-        assert!(s.save_folder(other, Some(folder.id), "Mine").await.is_err());
-        assert!(s.save_folder(me, None, "  ").await.is_err());
-        s.set_folder_deleted(me, folder.id, true).await.unwrap();
-        assert!(s.canvas_folders(me).await.unwrap().is_empty());
-        s.set_folder_deleted(me, folder.id, false).await.unwrap();
-        assert_eq!(s.canvas_folders(me).await.unwrap().len(), 1);
-    });
-}
-
-#[test]
 fn cards_are_put_away_in_the_archive_together() {
     let dir = TestDir::new("canvas-archive");
     block_on(async {
         let (s, me, other) = setup(&dir).await;
-        let archive = shiftbook_core::canvas::Drawer::Archive;
         let (a, b, c) = (
             (CardKind::Entry, Uuid::now_v7()),
             (CardKind::Entry, Uuid::now_v7()),
             (CardKind::Entry, Uuid::now_v7()),
         );
-        let pile = s.stack_cards(me, b, c, (0, 0)).await.unwrap();
-        s.file_cards(me, &[a, b], archive).await.unwrap();
+        s.move_card(me, c.0, c.1, 10, 10).await.unwrap();
+        s.archive_cards(me, &[a, b]).await.unwrap();
         let spots = s.canvas_spots(me).await.unwrap();
-        let in_archive = |id: Uuid| {
+        let archived = |id: Uuid| spots.iter().any(|sp| sp.record_id == id && sp.archived);
+        assert!(archived(a.1) && archived(b.1) && !archived(c.1));
+        assert!(s.canvas_spots(other).await.unwrap().is_empty());
+        s.unarchive_card(me, a, Some((40, 50))).await.unwrap();
+        let back = s.canvas_spots(me).await.unwrap();
+        let a_spot = back.iter().find(|sp| sp.record_id == a.1).unwrap();
+        assert_eq!((a_spot.archived, a_spot.x, a_spot.y), (false, 40, 50));
+        // With no spot given, the Desk places it as if it had never been moved.
+        s.unarchive_card(me, b, None).await.unwrap();
+        let back = s.canvas_spots(me).await.unwrap();
+        assert!(back.iter().all(|sp| sp.record_id != b.1));
+    });
+}
+
+/// A canvas row as it was before migration 27.
+async fn old_row(
+    s: &SqliteStore,
+    me: OwnerId,
+    card: (&str, Uuid),
+    spot: (i64, i64, i64),
+    stack: Option<Uuid>,
+    drawer: Option<String>,
+) {
+    sqlx::query(
+        "INSERT INTO canvas_cards (id, owner_id, record_kind, record_id, x, y, z, stack_id, \
+         drawer, created_at, updated_at, deleted_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, '2026-12-01T00:00:00Z', \
+         '2026-12-01T00:00:00Z', NULL)",
+    )
+    .bind(Uuid::now_v7().to_string())
+    .bind(me.to_string())
+    .bind(card.0)
+    .bind(card.1.to_string())
+    .bind(spot.0)
+    .bind(spot.1)
+    .bind(spot.2)
+    .bind(stack.map(|s| s.to_string()))
+    .bind(drawer)
+    .execute(s.pool())
+    .await
+    .unwrap();
+}
+
+async fn put_back(s: &SqliteStore) {
+    let mut conn = s.pool().acquire().await.unwrap();
+    crate::archive::put_back_old_layout(&mut conn)
+        .await
+        .unwrap();
+}
+
+/// What was in a hand-made pile or a drawer is on the Desk or in the Archive afterwards
+/// (migration 27), and doing it again changes nothing.
+#[test]
+fn old_piles_and_drawers_are_put_back() {
+    let dir = TestDir::new("canvas-old-layout");
+    block_on(async {
+        let (s, me, _) = setup(&dir).await;
+        let day = date!(2026 - 12 - 01);
+        s.tray_add(me, day, "INC0000001").await.unwrap();
+        s.tray_add(me, day, "INC0000002").await.unwrap();
+        let tray = s.tray_add(me, day, "INC0000003").await.unwrap().items;
+        for (i, item) in tray.iter().enumerate() {
+            s.tray_set_done(me, item.id, i == 2).await.unwrap();
+        }
+        let ticket = |i: usize| ("tray", *tray[i].id.as_uuid());
+        let project = s.create_project(me, "Network", None).await.unwrap().id;
+        let (pile, folder, gone) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+        let when = "2026-12-01T00:00:00Z";
+        sqlx::query(
+            "INSERT INTO canvas_stacks (id, owner_id, name, x, y, created_at, updated_at) \
+             VALUES ($1, $2, 'Printers', 300, 200, $3, $3)",
+        )
+        .bind(pile.to_string())
+        .bind(me.to_string())
+        .bind(when)
+        .execute(s.pool())
+        .await
+        .unwrap();
+        for (id, deleted) in [(folder, None), (gone, Some(when))] {
+            sqlx::query(
+                "INSERT INTO canvas_folders (id, owner_id, name, created_at, updated_at, \
+                 deleted_at) VALUES ($1, $2, 'Reference', $3, $3, $4)",
+            )
+            .bind(id.to_string())
+            .bind(me.to_string())
+            .bind(when)
+            .bind(deleted)
+            .execute(s.pool())
+            .await
+            .unwrap();
+        }
+        let in_folder = || Some(format!("folder:{folder}"));
+        let in_project = || Some(format!("project:{project}"));
+        let new = Uuid::now_v7;
+        let (top, bottom, loose, filed, kept, away) = (
+            ("note", new()),
+            ("entry", new()),
+            ("entry", new()),
+            ("entry", new()),
+            ("entry", new()),
+            ("entry", new()),
+        );
+        let note = ("note", new());
+        old_row(&s, me, top, (300, 200, 9), Some(pile), None).await;
+        old_row(&s, me, bottom, (300, 200, 4), Some(pile), None).await;
+        old_row(&s, me, loose, (7, 8, 1), None, None).await;
+        old_row(&s, me, filed, (0, 0, 2), None, in_project()).await;
+        old_row(&s, me, note, (0, 0, 3), None, in_folder()).await;
+        old_row(&s, me, ticket(0), (50, 60, 5), None, in_folder()).await;
+        old_row(&s, me, ticket(1), (50, 60, 6), None, in_project()).await;
+        old_row(&s, me, ticket(2), (50, 60, 7), None, in_project()).await;
+        let removed = Some(format!("folder:{gone}"));
+        old_row(&s, me, kept, (90, 90, 8), None, removed).await;
+        old_row(&s, me, away, (1, 1, 10), None, Some("archive".into())).await;
+
+        put_back(&s).await;
+        let spots = s.canvas_spots(me).await.unwrap();
+        let at = |card: (&str, Uuid)| {
             spots
                 .iter()
-                .any(|sp| sp.record_id == id && sp.drawer == Some(archive))
+                .find(|sp| sp.record_id == card.1)
+                .map(|sp| (sp.x, sp.y, sp.archived))
         };
-        assert!(in_archive(a.1) && in_archive(b.1) && !in_archive(c.1));
-        // A pile left with one card goes away.
-        assert!(s
-            .canvas_stacks(me)
-            .await
-            .unwrap()
-            .iter()
-            .all(|st| st.id != pile));
-        assert!(s.canvas_spots(other).await.unwrap().is_empty());
-        s.unfile_card(me, a, 40, 40).await.unwrap();
-        let back = s.canvas_spots(me).await.unwrap();
-        assert_eq!(
-            back.iter().find(|sp| sp.record_id == a.1).unwrap().drawer,
-            None
-        );
+        // The pile comes apart from where it was, bottom card first.
+        assert_eq!(at(bottom), Some((300, 200, false)));
+        assert_eq!(at(top), Some((328, 228, false)));
+        assert_eq!(at(loose), Some((7, 8, false)));
+        // Finished things in a drawer are archived; open tickets are back, in a
+        // row below every card that was moved.
+        assert!(at(filed).unwrap().2);
+        assert!(at(ticket(2)).unwrap().2);
+        assert_eq!(at(ticket(0)), Some((40, 372, false)));
+        assert_eq!(at(ticket(1)), Some((284, 372, false)));
+        // A note is back with no spot of its own, so the Desk finds it a free one.
+        assert_eq!(at(note), None);
+        // Its folder was removed before, so it was on the Desk already.
+        assert_eq!(at(kept), Some((90, 90, false)));
+        assert!(at(away).unwrap().2);
+
+        put_back(&s).await;
+        assert_eq!(s.canvas_spots(me).await.unwrap(), spots);
     });
 }

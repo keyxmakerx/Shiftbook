@@ -44,7 +44,6 @@
   import { openRecent } from '../lib/recent.svelte';
   import { reopenWrapup } from '../lib/wrapupState.svelte';
   import { askTimeOff, bookDayOff } from '../lib/timeOffPrompt.svelte';
-  import { startTimer, stopTimer, timer as running } from '../lib/timer.svelte';
   import { changes, toast, undoBack } from '../lib/toast.svelte';
   import { agoText, type Change } from '../lib/undoHistory';
   import { trapTab } from '../lib/trap';
@@ -91,7 +90,7 @@
 
   const SETTINGS: { id: SettingsSection; label: string; words: string }[] = [
     { id: 'look', label: 'Look', words: 'theme colour color dark light text size motion' },
-    { id: 'day', label: 'Your day', words: 'target hours wrap-up timer stand-up time buttons' },
+    { id: 'day', label: 'Your day', words: 'target hours wrap-up stand-up time buttons' },
     { id: 'projects', label: 'Projects', words: 'colours archive' },
     { id: 'timesheet', label: 'Timesheet', words: 'codes grouping' },
     { id: 'notes', label: 'Notes', words: 'kinds templates' },
@@ -105,9 +104,9 @@
 
   let series = $state<MeetingSeries[]>([]);
 
-  function onDesk(ask: 'fit' | 'tidy' | 'timeline') {
+  function fitDesk() {
     setView('desk');
-    app.deskAsk = ask;
+    app.deskAsk = 'fit';
   }
 
   function settings(id: SettingsSection) {
@@ -125,17 +124,6 @@
     app.wrapupNow = app.today;
     if (!onDayView()) setView('desk');
     void selectDay(app.today);
-  }
-
-  async function timerCommand() {
-    if (running.target) {
-      await stopTimer();
-      return;
-    }
-    const today = (await attempt(() => api.listEntries(app.today, app.today))) ?? [];
-    const last = today.filter((e) => !e.isTray).pop();
-    if (last) await startTimer(last);
-    else toast('Log something today first, then the timer can run on it.');
   }
 
   const commands = $derived.by((): Command[] => [
@@ -166,9 +154,7 @@
     { label: 'Wrap up the day', group: 'Do', words: 'end of day wrap-up', run: wrapUp },
     { label: 'Back up now', group: 'Do', words: 'backup save', run: backupNow },
     { label: 'Copy for stand-up', group: 'Do', words: 'yesterday standup clipboard', run: copyStandup },
-    { label: 'Fit the Desk', group: 'Do', desk: true, words: 'fit everything zoom', run: () => onDesk('fit') },
-    { label: 'Tidy into stacks', group: 'Do', desk: true, words: 'tidy the desk pile loose cards by project', run: () => onDesk('tidy') },
-    { label: 'Timeline', group: 'Do', desk: true, words: 'desk lay out', run: () => onDesk('timeline') },
+    { label: 'Fit the Desk', group: 'Do', desk: true, words: 'fit everything zoom', run: fitDesk },
     {
       label: app.justToday ? 'Show every card again' : 'Just today on the Desk',
       group: 'Do',
@@ -179,9 +165,6 @@
         app.justToday = !app.justToday;
       },
     },
-    ...(app.prefs?.timer
-      ? [{ label: running.target ? 'Stop the timer' : 'Start the timer', group: 'Do' as const, words: 'clock', run: timerCommand }]
-      : []),
     {
       label: 'Jump back to something you had open…',
       group: 'Go to',
@@ -291,8 +274,6 @@
       });
       queueMicrotask(() => input?.focus());
       void api.meetingSeries().then((list) => (series = list), () => {});
-    } else if (change === 'off') {
-      launch.timerCapture = false;
     }
   });
 
@@ -436,26 +417,9 @@
     }
   }
 
-  /** Phone: capture opened from "Start the timer": log the line with no time and time it. */
-  async function startOn(line: string) {
-    const parsed = seen ?? (await api.parseCapture(line, app.today).catch(() => null));
-    const did = await attempt(() => api.captureLog(parsed?.minutes == null ? `${line} 0m` : line, app.today));
-    if (!did) return;
-    const { entry } = did;
-    close();
-    setView('desk');
-    await refresh();
-    if (entry.date === app.selected) flashEntry(entry.id);
-    if (entry.date === app.today) await startTimer(entry);
-  }
-
   async function submit(toInboxAnyway: boolean) {
     const line = text.trim();
     if (!line) return;
-    if (launch.timerCapture && !toInboxAnyway) {
-      await startOn(line);
-      return;
-    }
     // "undo" and "help" are words for Find, not something to keep.
     if (!toInboxAnyway && hits.length === 0 && ['undo', 'help'].includes(line.toLowerCase())) return;
     if (!toInboxAnyway && !logging && hits[sel]) {
@@ -561,9 +525,7 @@
     aria-controls="capture-hits"
     aria-activedescendant={!logging && hits[sel] ? `hit-${sel}` : undefined}
     enterkeyhint="done"
-    placeholder={launch.timerCapture
-      ? 'What are you starting? e.g. printer INC0045678'
-      : phone.on
+    placeholder={phone.on
       ? 'What did you do? e.g. printer INC0045678'
       : 'Log “1.5h printer INC0045678”, or find a ticket, a word or a command'}
   />
@@ -682,13 +644,7 @@
       <div class="row acts">
         <button type="button" class="btn" tabindex={app.captureOpen ? 0 : -1} disabled={!text.trim()} onclick={() => void submit(true)}>Save as scrap</button>
         <button type="button" class="btn primary" tabindex={app.captureOpen ? 0 : -1} disabled={!text.trim()} onclick={() => void submit(false)}>
-          {launch.timerCapture
-            ? 'Start the timer'
-            : logging
-              ? `Log ${fmtMinutes(seen?.minutes ?? 0)}`
-              : hits.length
-                ? 'Open'
-                : 'Save'}
+          {logging ? `Log ${fmtMinutes(seen?.minutes ?? 0)}` : hits.length ? 'Open' : 'Save'}
         </button>
       </div>
     </div>

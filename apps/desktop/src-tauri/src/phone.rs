@@ -113,22 +113,22 @@ pub fn display_name<R: Runtime>(app: &AppHandle<R>, uri: &str) -> Option<String>
     }
 }
 
-// ---------- launches, time away, the timer notification and nudges (round 15, ideas C–G) ----------
+// ---------- launches and nudges (round 15, ideas C–G) ----------
 
 /// Longest shared text taken in; more is cut.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))] // Used on Android; tested everywhere.
 pub const MAX_SHARED_CHARS: usize = 10_000;
 
 /// Why Shiftbook was opened, when it wasn't just its icon: text shared into it, a
-/// long-press shortcut, the timer tile or a nudge. Taken once.
+/// long-press shortcut or a nudge. Taken once.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct Launch {
-    /// `share`, `log`, `timer`, `jot`, `due` or `wrapup`.
+    /// `share`, `log`, `jot`, `due` or `wrapup`.
     #[cfg_attr(
         feature = "ts",
-        ts(type = "'share' | 'log' | 'timer' | 'jot' | 'due' | 'wrapup'")
+        ts(type = "'share' | 'log' | 'jot' | 'due' | 'wrapup'")
     )]
     pub kind: String,
     /// The shared text, for `share`.
@@ -136,7 +136,7 @@ pub struct Launch {
 }
 
 #[cfg_attr(not(target_os = "android"), allow(dead_code))] // Used on Android; tested everywhere.
-const LAUNCH_KINDS: [&str; 6] = ["share", "log", "timer", "jot", "due", "wrapup"];
+const LAUNCH_KINDS: [&str; 5] = ["share", "log", "jot", "due", "wrapup"];
 
 /// Check what Android handed over: a known kind, and text only with `share`.
 #[cfg_attr(not(target_os = "android"), allow(dead_code))] // Used on Android; tested everywhere.
@@ -172,44 +172,6 @@ pub fn phone_launch<R: Runtime>(app: AppHandle<R>) -> Option<Launch> {
     {
         let _ = app;
         None
-    }
-}
-
-/// Maps to `DataApi.phoneAwaySeconds()`: seconds since Shiftbook last went to the
-/// background, measured by Android, then forgotten. 0 when it hasn't been away.
-#[tauri::command]
-pub fn phone_away_seconds<R: Runtime>(app: AppHandle<R>) -> u64 {
-    #[cfg(target_os = "android")]
-    {
-        call(&app, "takeAway", serde_json::json!({}))
-            .ok()
-            .and_then(|v| v.get("seconds").and_then(|s| s.as_u64()))
-            .unwrap_or(0)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = app;
-        0
-    }
-}
-
-/// Maps to `DataApi.phoneTimerAway()`: while Shiftbook is in the background with the timer
-/// running, a quiet notification and the timer tile show it runs and for how long (never
-/// what it's on). `on: false` takes them away.
-#[tauri::command]
-pub fn phone_timer_away<R: Runtime>(app: AppHandle<R>, on: bool, seconds: u64) {
-    #[cfg(target_os = "android")]
-    {
-        let seconds = seconds.min(shiftbook_core::timer::MAX_TIMER_SECONDS);
-        let _ = call(
-            &app,
-            "timerAway",
-            serde_json::json!({ "on": on, "seconds": seconds }),
-        );
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = (app, on, seconds);
     }
 }
 
@@ -385,6 +347,8 @@ mod tests {
             })
         );
         assert_eq!(launch_from("other", None), None);
+        // A timer shortcut left on a home screen just opens the app.
+        assert_eq!(launch_from("timer", None), None);
         assert_eq!(launch_from("share", None), None);
         assert_eq!(launch_from("share", Some("  ")), None);
         let long = "x".repeat(MAX_SHARED_CHARS + 5);

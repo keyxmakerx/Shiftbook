@@ -1,10 +1,6 @@
-//! The optional "Now doing" timer (off unless turned on in Settings → Your day).
-//!
-//! Only minutes are ever saved: the timer counts seconds while it runs, and on Stop
-//! offers to add them to the entry, rounded to [`ROUND_TO_MINUTES`]. Quiet stretches of
-//! [`AWAY_AFTER_SECONDS`] or more while it ran are offered to be left out. When the app
-//! locks, the running count is kept as a paused timer (an entry and counts of seconds,
-//! never a start or end time).
+//! What is left of the "Now doing" timer, taken out in round 24: rounding measured time to
+//! [`ROUND_TO_MINUTES`] (also used for how long a finished run took), and reading the time a
+//! timer paused by locking was still holding, so it can be offered once instead of lost.
 
 use serde::Serialize;
 
@@ -30,7 +26,7 @@ pub fn round_timer(seconds: u64) -> Minutes {
     Minutes(u32::try_from(quarters * ROUND_TO_MINUTES).unwrap_or(u32::MAX))
 }
 
-/// What Stop offers to add.
+/// What to offer to add.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -59,14 +55,6 @@ pub fn timer_offer(seconds: u64, quiet: &[u64]) -> TimerOffer {
         without_away: (away > 0 && without != minutes).then_some(without),
         away_minutes: Minutes(u32::try_from(away / 60).unwrap_or(0)),
     }
-}
-
-/// Phone (round 15): Shiftbook was in the background for `seconds` while the timer ran.
-/// A short time away is simply counted; from [`AWAY_AFTER_SECONDS`] on, the timer asks
-/// whether to count it, and this is the whole minutes to ask about.
-pub fn away_question(seconds: u64) -> Option<Minutes> {
-    let seconds = seconds.min(MAX_TIMER_SECONDS);
-    (seconds >= AWAY_AFTER_SECONDS).then(|| Minutes(u32::try_from(seconds / 60).unwrap_or(0)))
 }
 
 /// A timer paused by locking: which entry, and what it had counted so far.
@@ -122,15 +110,6 @@ mod tests {
     use super::*;
 
     const MIN: u64 = 60;
-
-    #[test]
-    fn away_asks_only_when_long() {
-        assert_eq!(away_question(0), None);
-        assert_eq!(away_question(4 * MIN + 59), None);
-        assert_eq!(away_question(5 * MIN), Some(Minutes(5)));
-        assert_eq!(away_question(25 * MIN + 30), Some(Minutes(25)));
-        assert_eq!(away_question(u64::MAX), Some(Minutes(24 * 60)));
-    }
 
     #[test]
     fn rounds_to_the_nearest_quarter_hour() {
