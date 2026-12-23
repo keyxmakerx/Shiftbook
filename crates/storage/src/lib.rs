@@ -39,6 +39,7 @@ pub mod pins;
 pub mod recovery;
 pub mod recurring;
 pub mod repo;
+mod scraps;
 pub mod sync;
 pub mod vault;
 pub mod wiki;

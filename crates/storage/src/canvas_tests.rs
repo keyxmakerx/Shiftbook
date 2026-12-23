@@ -51,7 +51,7 @@ fn moving_cards_saves_spots_on_top() {
         assert_eq!((spots[1].x, spots[1].y), (300, 50));
 
         // The same id as another kind is a different card; other owners see nothing.
-        s.move_card(me, CardKind::Inbox, a, 0, 0).await.unwrap();
+        s.move_card(me, CardKind::Entry, a, 0, 0).await.unwrap();
         assert_eq!(s.canvas_spots(me).await.unwrap().len(), 3);
         assert!(s.canvas_spots(other).await.unwrap().is_empty());
 
@@ -371,5 +371,102 @@ fn old_piles_and_drawers_are_put_back() {
 
         put_back(&s).await;
         assert_eq!(s.canvas_spots(me).await.unwrap(), spots);
+    });
+}
+
+/// Inbox scraps from before round 26 (or an older backup or sync file) become jots, with their
+/// words, their place on the Desk and their links.
+#[test]
+fn scraps_become_jots_where_they_were() {
+    use shiftbook_core::notes::NoteKind;
+    let dir = TestDir::new("canvas-scraps");
+    block_on(async {
+        let (s, me, _) = setup(&dir).await;
+        let old = "2026-01-05T09:00:00Z";
+        let (live, gone, ticket) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+        let long = format!("Ask facilities about the second PDU {}", "word ".repeat(60));
+        let mut conn = s.pool.acquire().await.unwrap();
+        for (id, text, deleted) in [(live, long.as_str(), None), (gone, "removed", Some(old))] {
+            sqlx::query(
+                "INSERT INTO inbox_items (id, owner_id, text, created_at, updated_at, deleted_at) \
+                 VALUES ($1, $2, $3, $4, $4, $5)",
+            )
+            .bind(id.to_string())
+            .bind(me.to_string())
+            .bind(text)
+            .bind(old)
+            .bind(deleted)
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        }
+        sqlx::query(
+            "INSERT INTO canvas_cards (id, owner_id, record_kind, record_id, x, y, z, \
+             created_at, updated_at) VALUES ('spot', $1, 'inbox', $2, 120, -40, 3, $3, $3)",
+        )
+        .bind(me.to_string())
+        .bind(live.to_string())
+        .bind(old)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        // "inbox" sorts before "tray" and so does "note", but not before "entry": use both.
+        let entry = Uuid::now_v7();
+        for (link, a, b) in [
+            ("l1", ("inbox", live), ("tray", ticket)),
+            ("l2", ("entry", entry), ("inbox", live)),
+        ] {
+            sqlx::query(
+                "INSERT INTO canvas_links (id, owner_id, a_kind, a_id, b_kind, b_id, drawn, \
+                 created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)",
+            )
+            .bind(link)
+            .bind(me.to_string())
+            .bind(a.0)
+            .bind(a.1.to_string())
+            .bind(b.0)
+            .bind(b.1.to_string())
+            .bind(old)
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        }
+
+        // Twice, as on each unlock: the second time there is nothing left to do.
+        for _ in 0..2 {
+            crate::scraps::scraps_to_jots(&mut conn, me).await.unwrap();
+        }
+        drop(conn);
+        let notes = s.list_notes(me, true).await.unwrap();
+        assert_eq!(notes.len(), 1);
+        let jot = &notes[0];
+        assert_eq!(*jot.id.as_uuid(), live);
+        assert_eq!(jot.kind, NoteKind::Jot);
+        assert_eq!(jot.body, long);
+        assert!(jot.title.starts_with("Ask facilities"));
+        // Made when the scrap was, but counted as changed at the move, so it isn't archived.
+        assert_eq!(jot.created_at.date(), date!(2026 - 01 - 05));
+        assert_eq!(jot.updated_at.date(), date!(2026 - 12 - 23));
+        let spots = s.canvas_spots(me).await.unwrap();
+        assert_eq!(spots.len(), 1);
+        assert_eq!((spots[0].kind, spots[0].record_id), (CardKind::Note, live));
+        assert_eq!((spots[0].x, spots[0].y), (120, -40));
+        let links = s.canvas_links(me).await.unwrap();
+        for other in [(CardKind::Tray, ticket), (CardKind::Entry, entry)] {
+            let (a, b) = crate::canvas::pair((CardKind::Note, live), other);
+            assert!(links.iter().any(|l| l.a == a && l.b == b && l.drawn));
+        }
+
+        // A jot removed since doesn't come back when the scrap turns up again in a sync.
+        s.set_note_deleted(me, jot.id, true).await.unwrap();
+        let mut conn = s.pool.acquire().await.unwrap();
+        sqlx::query("UPDATE inbox_items SET deleted_at = NULL WHERE id = $1")
+            .bind(live.to_string())
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        crate::scraps::scraps_to_jots(&mut conn, me).await.unwrap();
+        drop(conn);
+        assert!(s.list_notes(me, true).await.unwrap().is_empty());
     });
 }

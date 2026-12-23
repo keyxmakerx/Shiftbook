@@ -38,7 +38,7 @@ pub const ARCHIVE_WARN_DAYS: u32 = 7;
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "snake_case")]
 pub enum NoteKind {
-    /// A quick scrap.
+    /// A quick thought, or a line kept from Capture.
     Jot,
     /// The note for one day.
     Daily,

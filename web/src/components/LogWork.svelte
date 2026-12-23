@@ -32,8 +32,6 @@
   // this session (by title), so it is asked once.
   let ask = $state<{ minutes: number; line: string; same: SameWork } | null>(null);
   const answered = new Map<string, boolean>();
-  /** The Desk spot of the scrap being logged: the entry it makes takes its place. */
-  let spot: { x: number; y: number } | null = null;
 
   // The week before the selected day, for "Same as yesterday".
   $effect(() => {
@@ -72,7 +70,6 @@
     const serial = app.logFocus.serial;
     if (serial === 0) return;
     untrack(() => {
-      spot = app.logFocus.spot;
       if (app.logFocus.text) {
         text = app.logFocus.text;
         recognise();
@@ -97,7 +94,6 @@
     const now = text;
     if (!now.trim()) {
       seen = null;
-      spot = null;
       // The line that was handed over is gone, so nothing waits on it any more.
       afterLog = null;
       return;
@@ -259,14 +255,6 @@
     const did = await attempt(() => api.quickLog(app.selected, line, minutes, addTo ?? null));
     working = false;
     if (!did) return;
-    const { entry } = did;
-    // A new entry from a scrap on the Desk shows where the scrap was.
-    const fresh = did.lines[0];
-    if (spot && (fresh ? fresh.before === null : did.made)) {
-      const at = spot;
-      await attempt(() => (fresh ? api.canvasMove('tray', fresh.id, at.x, at.y) : api.canvasMove('entry', entry.id, at.x, at.y)));
-    }
-    spot = null;
     text = '';
     seen = null;
     const after = afterLog;

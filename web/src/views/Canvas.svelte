@@ -1,6 +1,6 @@
 <script lang="ts">
   // The Desk: the Canvas where the day happens (round 9). Your entries, Done tickets, notes
-  // and Inbox scraps as cards you arrange; only where they sit is new. The
+  // as cards you arrange; only where they sit is new. The
   // panel beside them, where the day is logged, is DeskPanel.
   // Step 2 adds project areas (drop a card in to give it the project) and links between cards
   // (automatic and drawn). Step 3 (round 12) adds the toolbox: the hand pans, Select rubber-bands

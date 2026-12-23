@@ -34,7 +34,7 @@ newProjects: number,
  */
 changedProjects: number, 
 /**
- * Everything else new or changed (tickets, the tray, scraps, codes…).
+ * Everything else new or changed (tickets, the tray, codes…).
  */
 other: number, 
 /**

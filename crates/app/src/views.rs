@@ -7,8 +7,7 @@ use shiftbook_core::dates::{format_date, format_timestamp};
 use shiftbook_core::fields::{build_link, may_open, ticket_matches_prefix};
 use shiftbook_core::hours::format_hours;
 use shiftbook_core::ids::{
-    InboxItemId, NoteId, OwnerId, ProjectId, RecurringTaskId, TimeEntryId, TimesheetCodeId,
-    TrayItemId,
+    NoteId, OwnerId, ProjectId, RecurringTaskId, TimeEntryId, TimesheetCodeId, TrayItemId,
 };
 use shiftbook_core::minutes::Minutes;
 use shiftbook_core::model::{CustomField, EntryTarget, Note, TrayItem};
@@ -96,16 +95,6 @@ pub struct CarriedView {
     pub entry_title: Option<String>,
     /// The day it comes back, while it is snoozed on the tray's day (round 21).
     pub snoozed_until: Option<String>,
-}
-
-/// An Inbox scrap.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-#[serde(rename_all = "camelCase")]
-pub struct InboxView {
-    pub id: InboxItemId,
-    pub text: String,
-    pub created_at: String,
 }
 
 /// Link fields that can turn a ticket into a link (template and prefix set).
@@ -204,14 +193,6 @@ pub fn carried_view(c: CarriedTicket, fields: &[CustomField]) -> CarriedView {
 
 pub async fn links_for(store: &SqliteStore, owner: OwnerId) -> Result<Vec<CustomField>> {
     Ok(link_fields(&store.list_custom_fields(owner).await?))
-}
-
-pub fn inbox_view(i: shiftbook_core::model::InboxItem) -> InboxView {
-    InboxView {
-        id: i.id,
-        text: i.text,
-        created_at: format_timestamp(i.created_at),
-    }
 }
 
 /// A note as the UI sees it.

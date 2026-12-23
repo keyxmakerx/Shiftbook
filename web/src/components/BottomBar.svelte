@@ -30,7 +30,7 @@
   );
 
   // Titles come from the windows once they have loaded; until then a short kind name.
-  const KIND: Record<string, string> = { entry: 'Entry notepad', tray: 'Ticket notepad', note: 'Note', inbox: 'Scrap' };
+  const KIND: Record<string, string> = { entry: 'Entry notepad', tray: 'Ticket notepad', note: 'Note' };
 
   const today = $derived(ribbonDay(app.today)?.minutes ?? 0);
   const count = $derived(bell.items.length);

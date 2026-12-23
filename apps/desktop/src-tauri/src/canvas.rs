@@ -16,8 +16,8 @@ use shiftbook_app::desk::{archive, desk, CardView, DeskView};
 type Res<T> = Result<T, CommandError>;
 
 /// Maps to `DataApi.canvas()`: everything on the Desk. Entries and Done tickets from the last
-/// week show on their own; older ones only if the owner moved them. Live notes and Inbox
-/// scraps always show. The day's "Tickets" roll-up entry doesn't: its tickets are cards.
+/// week show on their own; older ones only if the owner moved them. Live notes
+/// always show. The day's "Tickets" roll-up entry doesn't: its tickets are cards.
 /// `width` is how wide the Desk is showing: cards nobody has moved are laid out to fit it
 /// (rule in `shiftbook_core::canvas::row_cards`).
 #[tauri::command]

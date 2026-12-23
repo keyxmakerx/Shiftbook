@@ -125,7 +125,7 @@
     if (it) await bringUp(it[0], it[1], title, app.bringUpDays[0] ?? addDays(app.today, 1));
   }
 
-  const KIND_WORD: Record<CardKind, string> = { entry: 'Work', tray: 'Ticket', note: 'Note', inbox: 'Scrap' };
+  const KIND_WORD: Record<CardKind, string> = { entry: 'Work', tray: 'Ticket', note: 'Note' };
 
   async function openSheet() {
     await selectDay(app.today);

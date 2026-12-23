@@ -79,7 +79,7 @@ export interface SyncReport {
   changedNotes: number;
   newProjects: number;
   changedProjects: number;
-  /** Everything else new or changed (tickets, the tray, scraps, codes…). */
+  /** Everything else new or changed (tickets, the tray, codes…). */
   other: number;
   /** Deleted there and still here; they can be brought back. */
   deleted: number;
@@ -898,12 +898,6 @@ export interface CustomValue {
   link: string | null;
 }
 
-export interface InboxItem {
-  id: string;
-  text: string;
-  createdAt: string;
-}
-
 /** One thing on the "next up" list (written at the wrap-up, shown by "Where was I?"). */
 export interface NextUpItem {
   id: string;
@@ -939,7 +933,7 @@ export interface ResponseInput {
 }
 
 /** What a card on the Desk (the Canvas) shows. Mirrors `CardKind` in crates/core/src/canvas.rs. */
-export type CardKind = 'entry' | 'tray' | 'note' | 'inbox';
+export type CardKind = 'entry' | 'tray' | 'note';
 
 /** One card on the Desk: where it sits and the record it shows (exactly one is set). */
 export interface CanvasCard {
@@ -957,7 +951,6 @@ export interface CanvasCard {
   entry: Entry | null;
   tray: { item: TrayItem; date: IsoDate } | null;
   note: Note | null;
-  inbox: InboxItem | null;
   /** For an entry: the same work on other days, folded into this card, newest first. */
   work: Entry[];
   /** The minutes across this card and `work` (only when there is other work). */
@@ -1175,7 +1168,6 @@ export interface NoteList {
 /** What Find turned up, best first. */
 export interface SearchResult {
   entries: Entry[];
-  inbox: InboxItem[];
   /** Notes, archived ones included. */
   notes: Note[];
   /** Tickets from the Tickets tray, done ones included. */
@@ -1500,11 +1492,6 @@ export interface DataApi {
   /** Resolves with the value as stored (blank clears it). */
   setCustomValue(fieldId: string, recordId: string, value: string): Promise<string>;
 
-  // ----- inbox -----
-  listInbox(): Promise<InboxItem[]>;
-  addInbox(text: string): Promise<InboxItem>;
-  setInboxDeleted(id: string, deleted: boolean): Promise<void>;
-
   // ----- the Desk (Canvas) -----
   /** Everything on the Desk: cards (bottom first), project areas, links and the timeline. Tauri: `canvas`.
    *  `width` is how wide the Desk is showing, in pixels at 100% (null when it isn't on screen):
@@ -1708,7 +1695,7 @@ export interface DataApi {
   exportWikiSpace(spaceId: string | null, name: string): Promise<string | null>;
 
   // ----- find -----
-  /** Entries, Inbox scraps, notes and the given command names that match `query`. */
+  /** Entries, notes and the given command names that match `query`. */
   search(query: string, today: IsoDate, commands: string[]): Promise<SearchResult>;
 
   // ----- repeating things (round 15) -----

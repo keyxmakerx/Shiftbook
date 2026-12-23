@@ -24,7 +24,7 @@ export function reportLines(r: SyncReport): ReportLine[] {
   add('Changed entries', r.changedEntries);
   add('Notes', r.newNotes + r.changedNotes, both(r.newNotes, r.changedNotes));
   add('Projects', r.newProjects + r.changedProjects, both(r.newProjects, r.changedProjects));
-  add('Tickets, scraps and other things', r.other);
+  add('Tickets and other things', r.other);
   add('Deleted (can be brought back)', r.deleted);
   add('Newer here, kept as they are', r.keptHere);
   add('Left out (already here in another form)', r.leftOut);

@@ -1,5 +1,5 @@
 //! Tests for the alpha repositories (projects, entries, tickets, tray, Log work,
-//! timesheet codes, tick-offs, custom fields, Inbox, preferences) against a real
+//! timesheet codes, tick-offs, custom fields, preferences) against a real
 //! encrypted database.
 
 use shiftbook_core::capture::{parse_capture, CaptureProject};
@@ -949,24 +949,10 @@ fn custom_fields_and_values() {
 }
 
 #[test]
-fn inbox_and_prefs() {
-    let dir = TestDir::new("inbox");
+fn prefs_are_kept_per_owner() {
+    let dir = TestDir::new("prefs-kept");
     block_on(async {
         let (s, me, other) = setup(&dir).await;
-        let a = s.add_inbox(me, "guest wifi drops again??").await.unwrap();
-        s.add_inbox(me, "Idea: auto-renew certs").await.unwrap();
-        assert!(s.add_inbox(me, "   ").await.is_err());
-        let list = s.list_inbox(me).await.unwrap();
-        assert_eq!(list[0].text, "Idea: auto-renew certs", "newest first");
-        s.set_inbox_deleted(me, a.id, true).await.unwrap();
-        assert_eq!(s.list_inbox(me).await.unwrap().len(), 1);
-        s.set_inbox_deleted(me, a.id, false).await.unwrap();
-        assert_eq!(s.list_inbox(me).await.unwrap().len(), 2);
-        assert!(matches!(
-            s.set_inbox_deleted(other, a.id, true).await,
-            Err(StorageError::NotFound)
-        ));
-
         let p = s.prefs(me).await.unwrap();
         assert_eq!(p.theme, Theme::System);
         s.set_pref(me, KEY_THEME, "dark").await.unwrap();

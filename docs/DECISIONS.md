@@ -2,6 +2,18 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## Round 26 — 23 Dec 2026 (Inbox scraps are jots)
+From the feature audit (round 23), agreed the same way:
+- **The Inbox is gone; a line saved from Capture is a jot** (changes rounds 1 and 15). Ctrl+Enter, or
+  a line without hours, keeps it as a jot: on the Desk, in the Notes tab, and found by Find. A
+  jot's menu has Log as entry, and everything else a note has.
+- **Scraps already saved become jots**, with their words, date, place on the Desk and on boards, and
+  links. Removed ones stay removed. The same happens to an older backup or sync file
+  (`storage::scraps`). The `inbox_items` table stays, unused, so those still fit.
+- **Jots tidy themselves away, scraps didn't.** A jot nobody touches for 3 months goes to the
+  Archive, with a week's warning. For moved scraps the 3 months start at the move.
+- **Text shared to the phone app** is kept as a jot too, with its line breaks.
+
 ## Round 25 — 22 Dec 2026 (one "Come back on…")
 From the feature audit (round 23), agreed the same way:
 - **Follow up and Snooze are one thing, "Come back on…"** (changes rounds 15 and 21). Pick a day
@@ -65,8 +77,8 @@ what you think is best", so these skipped the sign-off sheet. Built first:
   A custom field only offers places where it can be filled in. On a day with nothing logged the
   wrap-up waits under Log work.
 
-Still to build from the audit: Inbox scraps as jots, one project page, and cutting a project's
-Board layout. Rounds 24 and 25 did the rest.
+Still to build from the audit: one project page, and cutting a
+  project's Board layout. Rounds 24 to 26 did the rest.
 
 ## Backups and restore — 21 Dec 2026 (from the data safety audit)
 How the audit's backup part was built. Choices made while building:

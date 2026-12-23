@@ -14,7 +14,6 @@ had other names in earlier rounds; the old names are listed so `DECISIONS.md` st
 | **Tickets box** | A work card's tickets, each number once across its entries and folded-in tray tickets; ticking one ticks every copy. | Tickets strip | `web/src/lib/workTickets.ts` |
 | **Jot** | A quick note. Can be turned into an entry with **Log it as an entry**, or moved into a ticket's notepad with **Put on a ticket**. | | `notes`, kind `jot` |
 | **Daily, Meeting, Page, MOP** | The other note kinds. A MOP is a step-by-step procedure (method of procedure). | | `notes` |
-| **Inbox scrap** | A line saved from capture without a time, to sort later. | | `inbox_items` |
 | **Desk** | The home view: your records as paper cards you arrange. | Canvas | `views/Canvas.svelte`, `canvas` |
 | **Day** | On a phone, the page with a day's work. On a computer the same pieces are in the Desk's side panel (round 23), which shows the day picked in the ribbon. | Today, Desk (before round 9) | `views/Day.svelte`, `components/DeskPanel.svelte` |
 | **Needs you** | The panel's card for what is waiting: repeating things due now, then tickets still open from before. | Due soon, Still open from before | `components/NeedsYou.svelte` |
@@ -31,7 +30,7 @@ had other names in earlier rounds; the old names are listed so `DECISIONS.md` st
 | **Wrap-up** | The optional end-of-day card. | | `WrapUp.svelte` |
 | **Bell** | The panel of meetings about to start, things that come back today and tickets still open. | | `bell` |
 | **Window** | A notepad or note popped out to float over Shiftbook. | | `windows` |
-| **Capture / Find** | Ctrl+Space: one line that logs, saves to the Inbox, or searches. | | `capture`, `search` |
+| **Capture / Find** | Ctrl+Space: one line that logs, keeps a jot, or searches. | | `capture`, `search` |
 | **Crib sheet** | The Timesheet view: per day, the code, hours and a ready-made comment. | Timesheet grid | `sheet` |
 | **Timesheet code** | Your own code for a timesheet system. An entry gets one from itself, its project, or its category. | | `timesheet` |
 | **Ribbon** | The last four weeks as bars of coloured hours along the top. | | `ribbon` |

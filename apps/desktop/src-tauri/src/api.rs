@@ -45,8 +45,7 @@ use tauri::State;
 use time::Date;
 
 pub(crate) use shiftbook_app::views::{
-    carried_view, entry_view, inbox_view, links_for, tray_item_view, CarriedView, EntryView,
-    InboxView, TrayItemView,
+    carried_view, entry_view, links_for, tray_item_view, CarriedView, EntryView, TrayItemView,
 };
 
 use crate::notes::{find_notes, NoteView};
@@ -1675,16 +1674,14 @@ pub async fn set_custom_value(
         .await?)
 }
 
-// ---------- inbox ----------
+// ---------- find ----------
 
 /// How far back Find looks.
 const SEARCH_DAYS: i64 = 2 * 366;
 /// Most entries Find returns.
 const SEARCH_ENTRIES: usize = 8;
-/// Most Inbox scraps Find returns.
-const SEARCH_SCRAPS: usize = 4;
 /// Most notes Find returns.
-const SEARCH_NOTES: usize = 5;
+const SEARCH_NOTES: usize = 8;
 /// Most tray tickets Find returns.
 const SEARCH_TICKETS: usize = 6;
 
@@ -1695,8 +1692,6 @@ const SEARCH_TICKETS: usize = 6;
 pub struct SearchView {
     /// Entries, best first.
     entries: Vec<EntryView>,
-    /// Inbox scraps, best first.
-    inbox: Vec<InboxView>,
     /// Notes (archived ones too), best first.
     notes: Vec<NoteView>,
     /// Tickets from the Tickets tray (done ones too), best first.
@@ -1706,7 +1701,7 @@ pub struct SearchView {
 }
 
 /// Maps to `DataApi.search()`: entries (title, notes, tickets, project) and tray tickets
-/// (number, notepad, project) from the last two years, Inbox scraps, notes and the UI's command names that match `query`, ranked by
+/// (number, notepad, project) from the last two years, notes and the UI's command names that match `query`, ranked by
 /// `shiftbook_core::search`.
 #[tauri::command]
 pub async fn search(
@@ -1749,17 +1744,6 @@ pub async fn search(
     .into_iter()
     .map(|r| entry_view(r, &links))
     .collect();
-    let inbox = rank(
-        &query,
-        store.list_inbox(owner).await?.into_iter().map(|i| {
-            let text = i.text.clone();
-            (i, text)
-        }),
-        SEARCH_SCRAPS,
-    )
-    .into_iter()
-    .map(inbox_view)
-    .collect();
     let notes = find_notes(&store, owner, &query, SEARCH_NOTES).await?;
     let mut tray = store
         .tray_between(owner, add_days(today, -SEARCH_DAYS), today)
@@ -1793,39 +1777,10 @@ pub async fn search(
     let commands = rank(&query, commands.iter().cloned().enumerate(), commands.len());
     Ok(SearchView {
         entries,
-        inbox,
         notes,
         tickets,
         commands,
     })
-}
-
-/// Maps to `DataApi.listInbox()`.
-#[tauri::command]
-pub async fn list_inbox(s: State<'_, VaultSession>) -> Res<Vec<InboxView>> {
-    let (store, owner) = s.data().await?;
-    Ok(store
-        .list_inbox(owner)
-        .await?
-        .into_iter()
-        .map(inbox_view)
-        .collect())
-}
-
-/// Maps to `DataApi.addInbox()`.
-#[tauri::command]
-pub async fn add_inbox(s: State<'_, VaultSession>, text: String) -> Res<InboxView> {
-    let (store, owner) = s.data().await?;
-    Ok(inbox_view(store.add_inbox(owner, &text).await?))
-}
-
-/// Maps to `DataApi.setInboxDeleted()` (remove, or undo a remove).
-#[tauri::command]
-pub async fn set_inbox_deleted(s: State<'_, VaultSession>, id: String, deleted: bool) -> Res<()> {
-    let (store, owner) = s.data().await?;
-    Ok(store
-        .set_inbox_deleted(owner, id_arg(&id)?, deleted)
-        .await?)
 }
 
 // ---------- next up ----------

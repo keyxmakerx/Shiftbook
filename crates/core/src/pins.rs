@@ -25,7 +25,7 @@ pub struct Pin {
     pub created_at: OffsetDateTime,
 }
 
-/// Entries, tickets and notes can be pinned (they open in a window); Inbox scraps can't.
+/// Entries, tickets and notes can be pinned: they open in a window.
 pub fn can_pin(kind: CardKind) -> bool {
     matches!(kind, CardKind::Entry | CardKind::Tray | CardKind::Note)
 }
@@ -83,7 +83,6 @@ mod tests {
     #[test]
     fn only_records_with_a_window_can_be_pinned() {
         assert!(can_pin(CardKind::Note) && can_pin(CardKind::Tray) && can_pin(CardKind::Entry));
-        assert!(check_pin(CardKind::Inbox, false, 0).is_err());
         assert!(check_pin(CardKind::Note, false, MAX_PINS - 1).is_ok());
         assert!(check_pin(CardKind::Note, false, MAX_PINS).is_err());
         // Changing the chase date of a pin that's there already is fine when full.

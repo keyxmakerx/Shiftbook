@@ -141,6 +141,8 @@
   }
 
   $effect(() => {
+    // A jot can also be made in Capture, or changed in a window.
+    void app.changed;
     if (tab === 'jot') untrack(() => void loadJots());
     if (tab === 'meetings') untrack(() => void loadMeetings());
   });

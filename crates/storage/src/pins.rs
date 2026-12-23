@@ -212,11 +212,7 @@ mod tests {
             s.pin(me, CardKind::Note, note, None).await.unwrap();
             assert_eq!(s.pins(me).await.unwrap()[0].chase_on, None);
 
-            // Scraps can't be pinned; there's a limit.
-            assert!(s
-                .pin(me, CardKind::Inbox, Uuid::now_v7(), None)
-                .await
-                .is_err());
+            // There's a limit.
             for _ in 1..MAX_PINS {
                 s.pin(me, CardKind::Tray, Uuid::now_v7(), None)
                     .await

@@ -53,7 +53,6 @@ async fn title_of(store: &SqliteStore, owner: OwnerId, pin: &Pin) -> Res<Option<
         CardKind::Note => skip_missing(store.get_note(owner, NoteId::from_uuid(id)).await)?
             .filter(|n| n.deleted_at.is_none())
             .map(|n| n.title),
-        CardKind::Inbox => None,
     })
 }
 

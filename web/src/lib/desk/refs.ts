@@ -6,5 +6,5 @@ export const keyOf = (c: { kind: CardKind; id: string }) => `${c.kind}:${c.id}`;
 export const refOf = (c: Card): CardRef => ({ kind: c.kind, id: c.id });
 
 export function titleOf(c: Card): string {
-  return c.entry?.description || c.tray?.item.ticket || c.note?.title || c.inbox?.text || 'this card';
+  return c.entry?.description || c.tray?.item.ticket || c.note?.title || 'this card';
 }

@@ -16,9 +16,7 @@ use uuid::Uuid;
 
 use crate::api::{date_arg, links_for};
 use crate::session::{CommandError, VaultSession};
-use shiftbook_app::desk::{
-    card_for, entry_card, inbox_card, note_card, tray_card, CardView, Pending,
-};
+use shiftbook_app::desk::{card_for, entry_card, note_card, tray_card, CardView, Pending};
 
 type Res<T> = Result<T, CommandError>;
 
@@ -217,9 +215,6 @@ async fn load(
             archived: note.archived_at.is_some(),
         };
         found.push((note_card(note, now, after), facts));
-    }
-    for scrap in store.list_inbox(owner).await? {
-        found.push((inbox_card(scrap), NoteFacts::default()));
     }
     // Older entries and tickets that were put away still show in the Archive.
     let have: HashSet<(CardKind, Uuid)> = found.iter().map(|(p, _)| (p.kind, p.id)).collect();
