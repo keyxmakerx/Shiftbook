@@ -88,6 +88,7 @@ import type { SheetItem as GenSheetItem } from './generated/SheetItem';
 import type { SheetLine as GenSheetLine } from './generated/SheetLine';
 import type { SheetWarning as GenSheetWarning } from './generated/SheetWarning';
 import type { ListView as GenShopList } from './generated/ListView';
+import type { Draft as GenDraft } from './generated/Draft';
 import type { SyncReport as GenSyncReport } from './generated/SyncReport';
 import type { Theme as GenTheme } from './generated/Theme';
 import type { TickView as GenTick } from './generated/TickView';
@@ -196,6 +197,7 @@ export type Checks = [
   Assert<Same<Ui.SheetLine, GenSheetLine>>,
   Assert<Same<Ui.SheetWarning, GenSheetWarning>>,
   Assert<Same<Ui.ShopList, GenShopList>>,
+  Assert<Same<Ui.Draft, GenDraft>>,
   Assert<Same<Ui.SyncReport, GenSyncReport>>,
   Assert<Same<Ui.Theme, GenTheme>>,
   Assert<Same<Ui.Tick, GenTick>>,

@@ -77,6 +77,7 @@
 |---|---|
 | `ids` | Typed UUID v7 ids (`OwnerId`, `ProjectId`, `TimeEntryId`, ...) |
 | `minutes` | `Minutes(u32)`; sums saturate instead of overflowing |
+| `drafts` | When stored text is newer than what the screen started from; what a draft may hold |
 | `dates` | `YYYY-MM-DD` dates, RFC 3339 UTC timestamps, serde helpers, month arithmetic |
 | `hours` | Hours box parsing (`parse_hours`) and display (`format_hours`, `format_hours_minutes`) |
 | `week` | Week of, with a configurable start day (Monday by default) |
@@ -224,6 +225,7 @@ what it adds and why.
 | `0014_ticket_done` | Done / still open on tickets that belong to entries |
 | `0027_piles_and_drawers_go` | Puts what was in piles and drawers back on the Desk or in the Archive. Restoring or bringing in an older file runs it again (`archive.rs`), because those copy rows without running migrations |
 | `0028_one_day_to_come_back` | Retires snoozes that had ended; a ticket's follow-up day and its snooze are one row in `ticket_snoozes` from here (`comeback.rs` moves the old days over on unlock and after a sync) |
+| `0029_drafts` | Typing not saved anywhere yet, one row per box or notepad; stays on this device |
 
 **Why `ticket_tray` is its own table:** the `tickets` table requires a time entry, and SQLite
 can't drop a `NOT NULL` without a table rebuild (not portable). Tray tickets exist before any
@@ -246,6 +248,7 @@ plugin is `dialog`, called from Rust (the WebView gets no dialog permission).
 | `protect.rs` | Screenshot protection and the timed allow |
 | `api.rs` | Preferences, projects, entries and tickets, Log work, capture and Find, the tray, ribbon, crib sheet, timesheet codes, custom fields, Inbox, responses, next up, Where was I? |
 | `notes.rs` | Notes |
+| `drafts.rs` | Typing not saved yet (kept, listed, dropped) |
 | `canvas.rs`, `boards.rs` | The Desk (cards, areas, boxes, links, the Archive) and boards; the Desk itself is built by `shiftbook_app::desk` |
 | `meetings.rs`, `pins.rs` | Meeting series and the bell; pins |
 
@@ -263,6 +266,11 @@ as codes (see `session.rs` and `web/src/lib/messages.ts`). The UI passes the use
   `archive`, `links`, `view` (pan and zoom), `jots`, `menus`. `views/Canvas` puts the pieces on
   the board and the `components/Desk…` parts (toolbox, selection bar, view bar) draw the rest.
 - `components/`: cards, panels, windows, the bottom bar and bell, the paper menu and the rest.
+- `lib/typing.svelte.ts`: the one way a notepad or note saves (round 28). A new screen with one uses
+  `Typing` with a page from `lib/pages.svelte.ts`, and `TypingState` under the box. Any other box
+  worth keeping calls `keepBox` (`lib/drafts.svelte.ts`); never one for a password, PIN or secret.
+  A save sends only what changed, plus the text it started from (`was`), and the app answers
+  `text_changed` instead of writing over newer text (`shiftbook_core::drafts`).
 - `lib/api/`: the only place that talks to the app (`DataApi`, `TauriApi`). `lib/*.svelte.ts`
   hold shared state filled from it; plain `lib/*.ts` files are small helpers, most with tests.
 - **CSP:** styles are the compiled stylesheet plus CSSOM changes (Svelte `style:` directives,

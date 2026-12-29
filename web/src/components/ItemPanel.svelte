@@ -19,6 +19,9 @@
   import { openWindow } from '../lib/windows.svelte';
   import { responseButton } from '../lib/responses';
   import { toast } from '../lib/toast.svelte';
+  import { entryPage, trayPage } from '../lib/pages.svelte';
+  import { Typing } from '../lib/typing.svelte';
+  import TypingState from './TypingState.svelte';
   import Icon from './Icon.svelte';
   import WikiLinks from './WikiLinks.svelte';
   import MopChip from './MopChip.svelte';
@@ -41,32 +44,36 @@
     /** The full paper menu, for "More". */
     menu: () => MenuSpec;
     onclose: () => void;
-    /** The notepad was saved (the Desk reloads, as its cards may be from other days). */
+    /** One of its tickets changed (the Desk reloads, as its cards may be from other days). */
     onsaved?: () => void;
     /** Put the cursor in the notepad as it opens. */
     focusPad?: boolean;
   } = $props();
 
-  const SAVE_AFTER_MS = 700;
-
-  // The notepad keeps its own draft so a reload elsewhere never resets what is being typed.
-  let draft = $state('');
-  let saved = $state('');
-  let saving: ReturnType<typeof setTimeout> | null = null;
-  let status = $state<'' | 'saving' | 'saved'>('');
+  // The notepad keeps its own text, so a reload elsewhere never resets what is being typed.
+  const typing = new Typing().attach();
   let ticketText = $state('');
   let pad: HTMLTextAreaElement | undefined = $state();
 
   onMount(() => {
-    draft = saved = (entry ? entry.notes : tray?.note) ?? '';
+    if (entry) {
+      const { id, description } = entry;
+      const page = entryPage(id, () => description || 'an entry', (e) => {
+        putEntry(e);
+        // The bell lists the to-dos in a notepad.
+        void refreshBell();
+      });
+      typing.open(page, entry.notes ?? '');
+    } else if (tray) {
+      const { id, ticket } = tray;
+      const page = trayPage(id, () => ticket, (day) => {
+        if (app.tray?.date === day.date) app.tray = day;
+        void refreshBell();
+      });
+      typing.open(page, tray.note ?? '');
+    }
     requestAnimationFrame(fit);
     if (focusPad) requestAnimationFrame(() => pad?.focus());
-    return () => {
-      if (saving) {
-        clearTimeout(saving);
-        void save();
-      }
-    };
   });
 
   const projectId = $derived(entry ? entry.projectId : (tray?.projectId ?? null));
@@ -78,28 +85,6 @@
   const thing = $derived(recurringId ? (repeating.items.find((r) => r.id === recurringId) ?? null) : null);
   // A tray roll-up's project comes from its tickets, so it isn't picked here.
   const canPickProject = $derived(!entry?.isTray);
-
-  async function save() {
-    saving = null;
-    const text = draft;
-    if (text.trim() === saved.trim()) {
-      status = '';
-      return;
-    }
-    status = 'saving';
-    if (entry) {
-      const updated = await attempt(() => api.setEntryNotes(entry.id, text));
-      if (updated) putEntry(updated);
-    } else if (tray) {
-      const day = await attempt(() => api.traySetNote(tray.id, text));
-      if (day && app.tray?.date === day.date) app.tray = day;
-    }
-    saved = text;
-    status = 'saved';
-    onsaved?.();
-    // The bell lists the to-dos in a notepad.
-    void refreshBell();
-  }
 
   /** The notepad is never taller than this on its own (it scrolls, or drag its corner). */
   const PAD_MAX_PX = 240;
@@ -114,8 +99,7 @@
 
   function typed() {
     fit();
-    if (saving) clearTimeout(saving);
-    saving = setTimeout(() => void save(), SAVE_AFTER_MS);
+    typing.typed();
   }
 
   function pickProject(anchor: HTMLElement) {
@@ -180,8 +164,7 @@
 
   /** The notepad moves into a window; what's typed so far is saved first. */
   async function popOut() {
-    if (saving) clearTimeout(saving);
-    await save();
+    await typing.save();
     if (entry) openWindow('entry', entry.id);
     else if (tray) openWindow('tray', tray.id);
     onclose();
@@ -206,7 +189,7 @@
 >
   <label class="lbl" for="pad-{entry?.id ?? tray?.id}">
     Notepad
-    <span class="status" aria-live="polite">{status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}</span>
+    <span class="status"><TypingState {typing} /></span>
     <button type="button" class="pop" title="Open the notepad in a window you can move around" onclick={popOut}>
       <Icon name="expand" size={12} /> Pop out
     </button>
@@ -216,16 +199,13 @@
     class="pad"
     use:todoBoxes
     bind:this={pad}
-    bind:value={draft}
+    bind:value={typing.text}
     rows="3"
     placeholder={tray ? 'What happened, what is left, who to chase…' : 'Notes about this work…'}
     oninput={typed}
-    onblur={() => {
-      if (saving) clearTimeout(saving);
-      void save();
-    }}
+    onblur={() => void typing.save()}
   ></textarea>
-  <WikiLinks text={draft} />
+  <WikiLinks text={typing.text} />
 
   {#if entry && !entry.isTray}
     <div class="row">

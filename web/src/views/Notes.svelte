@@ -11,10 +11,10 @@
   // Since round 18 wiki pages and MOP templates live in the wiki: they only show here when
   // searching, marked "In the wiki", and open there. A MOP shows the ticket it's on, and opens
   // here with Read, Edit and Run (the same as its window) and a way to the ticket.
-  import { onDestroy, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { tabIndent } from '../lib/indent';
   import { api } from '../lib/api';
-  import type { Note, NoteInput, NoteKind } from '../lib/api';
+  import type { Note, NoteKind } from '../lib/api';
   import { archiveWarning, changedOn, highlight, KIND_LABEL, KINDS, snippet } from '../lib/notes';
   import { openMenu } from '../lib/menu.svelte';
   import { NEW_PROJECT, NEW_PROJECT_VALUE, newProject } from '../lib/newProject';
@@ -24,12 +24,14 @@
   import { goToTicket } from '../lib/ticketFind';
   import { toast } from '../lib/toast.svelte';
   import { pickMopFiles } from '../lib/mopbook.svelte';
+  import { draftFor } from '../lib/drafts.svelte';
+  import { NoteBoxes, notePage } from '../lib/pages.svelte';
+  import { Typing, type Page } from '../lib/typing.svelte';
+  import TypingState from '../components/TypingState.svelte';
   import Icon from '../components/Icon.svelte';
   import WikiLinks from '../components/WikiLinks.svelte';
   import MopRun from '../components/MopRun.svelte';
   import { sawNote } from '../lib/recent.svelte';
-
-  const SAVE_AFTER_MS = 700;
 
   let query = $state('');
   let kind = $state<NoteKind | null>(null);
@@ -42,11 +44,10 @@
   let current = $state<Note | null>(null);
   /** True while the editor shows something (a saved note or a new one). */
   let editing = $state(false);
-  let draft = $state<NoteInput>(blank('jot'));
-  let saveState = $state<'' | 'waiting' | 'saving' | 'saved'>('');
-  let saveTimer: ReturnType<typeof setTimeout> | null = null;
-  /** You've gone to another view; a save may still be on its way. */
-  let gone = false;
+  const boxes = new NoteBoxes();
+  const draft = $derived(boxes.now);
+  /** The note's text. The rest of it (title, kind, project, tags) is in `boxes`. */
+  const typing = new Typing().attach();
   let titleEl: HTMLInputElement | undefined = $state();
   let bodyEl: HTMLTextAreaElement | undefined = $state();
 
@@ -62,12 +63,30 @@
   /** The ticket a MOP is on (the newest MOP list), by note id. */
   const mopTicket = (id: string) => mops.list.find((r) => r.mopId === id) ?? null;
 
-  function blank(k: NoteKind): NoteInput {
-    return { kind: k, title: '', body: '', projectId: null, tags: '' };
+  function pageOf(n: Note): Page {
+    return notePage(n.id, () => n.title, boxes, (saved) => {
+      if (current?.id === saved.id) current = saved;
+    });
   }
 
-  function toInput(n: Note): NoteInput {
-    return { kind: n.kind, title: n.title, body: n.body, projectId: n.projectId, tags: n.tags.join(', ') };
+  /** A new note: the first save makes it. */
+  function newPage(): Page {
+    return {
+      place: 'note:new',
+      title: () => draft.title,
+      read: async () => null,
+      also: () => !current && !!draft.title.trim(),
+      write: async (body) => {
+        const input = { ...$state.snapshot(boxes.now), body };
+        if (!input.title.trim() && !body.trim()) return;
+        const made = await api.createNote(input);
+        // Typing may have gone on meanwhile: what differs is saved next.
+        boxes.saved(input, made);
+        current = made;
+        typing.became(pageOf(made));
+        app.changed++;
+      },
+    };
   }
 
   async function load() {
@@ -84,6 +103,7 @@
     void app.changed;
     untrack(() => {
       if (loaded) void load();
+      if (current) void refreshOpen(current.id);
     });
   });
 
@@ -110,85 +130,47 @@
   }
 
   async function select(n: Note) {
-    await flush();
+    await typing.leave();
     if (inWiki(n)) {
       openWiki(n.id);
       return;
     }
     current = n;
     sawNote(n);
-    draft = toInput(n);
+    boxes.show(n);
     editing = true;
-    saveState = '';
+    // A MOP saves inside MopRun.
+    typing.open(isMop ? null : pageOf(n), n.body);
   }
 
   async function newNote() {
-    await flush();
+    await typing.leave();
     current = null;
     sawNote(null);
-    draft = blank(kind ?? 'jot');
+    // A new note that couldn't be made yet is still here.
+    boxes.show(null, { kind: kind ?? 'jot', title: draftFor('note:new')?.title ?? '' });
     editing = true;
-    saveState = '';
+    typing.open(newPage(), '');
     queueMicrotask(() => titleEl?.focus());
   }
 
   /** The project box: a project, none, or "+ New project…" (made, then chosen). */
   async function pickProject(box: HTMLSelectElement) {
-    const d = draft;
+    const id = current?.id;
     if (box.value !== NEW_PROJECT_VALUE) {
-      d.projectId = box.value || null;
-      edited();
+      boxes.now.projectId = box.value || null;
+      typing.typed();
       return;
     }
-    box.value = d.projectId ?? '';
+    box.value = draft.projectId ?? '';
     const made = await newProject();
-    if (!made || d !== draft) return;
-    d.projectId = made.id;
-    edited();
-  }
-
-  function edited() {
-    saveState = 'waiting';
-    if (saveTimer !== null) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => void save(), SAVE_AFTER_MS);
-  }
-
-  /** Save now if anything is waiting. */
-  async function flush() {
-    if (saveTimer === null) return;
-    clearTimeout(saveTimer);
-    await save();
-  }
-
-  async function save() {
-    saveTimer = null;
-    const input = $state.snapshot(draft);
-    if (!current && !input.title.trim() && !input.body.trim()) {
-      saveState = '';
-      return;
-    }
-    saveState = 'saving';
-    const was = current;
-    const saved = await attempt(() => (was ? api.updateNote(was.id, input) : api.createNote(input)));
-    if (!saved) {
-      saveState = 'waiting';
-      return;
-    }
-    // The view you went to was drawn before this save, so ask it to load again.
-    if (gone) {
-      app.changed++;
-      return;
-    }
-    // Only take the answer if the same note is still open.
-    if (current?.id === was?.id) {
-      current = saved;
-      saveState = saveTimer === null ? 'saved' : 'waiting';
-    }
-    await load();
+    if (!made || current?.id !== id) return;
+    boxes.now.projectId = made.id;
+    typing.typed();
   }
 
   async function setArchived(n: Note, archived: boolean) {
-    await flush();
+    await typing.save();
     if (!(await attempt(() => api.setNoteArchived(n.id, archived).then(() => true)))) return;
     await refreshOpen(n.id);
     await load();
@@ -213,12 +195,13 @@
   }
 
   async function remove(n: Note) {
-    if (saveTimer !== null) clearTimeout(saveTimer);
-    saveTimer = null;
+    await typing.save();
     if (!(await attempt(() => api.setNoteDeleted(n.id, true).then(() => true)))) return;
     if (current?.id === n.id) {
       current = null;
       editing = false;
+      typing.forget();
+      typing.open(null, '');
     }
     await load();
     toast('Note deleted', 'Undo', () => {
@@ -232,7 +215,9 @@
   async function refreshOpen(id: string) {
     if (current?.id !== id) return;
     const n = await attempt(() => api.getNote(id));
-    if (n && current?.id === id) current = n;
+    if (!n || current?.id !== id) return;
+    current = n;
+    boxes.follow(n);
   }
 
   function setKind(k: NoteKind | null) {
@@ -247,13 +232,6 @@
     el?.focus();
   }
 
-  onDestroy(() => {
-    gone = true;
-    if (saveTimer !== null) {
-      clearTimeout(saveTimer);
-      void save();
-    }
-  });
 </script>
 
 <div class="notes">
@@ -382,8 +360,9 @@
         placeholder="Title (or leave blank to use the first line)"
         aria-label="Title"
         maxlength="200"
-        bind:value={draft.title}
-        oninput={edited}
+        onblur={() => void typing.save()}
+        bind:value={boxes.now.title}
+        oninput={() => typing.typed()}
         onkeydown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
@@ -394,7 +373,7 @@
       <div class="props">
         <label class="field">
           <span class="lbl">Kind</span>
-          <select class="text-in" bind:value={draft.kind} onchange={edited}>
+          <select class="text-in" bind:value={boxes.now.kind} onchange={() => typing.typed()}>
             {#each NOTE_KINDS as k (k)}<option value={k}>{KIND_LABEL[k]}</option>{/each}
           </select>
         </label>
@@ -411,8 +390,8 @@
           <input
             class="text-in"
             placeholder="network, guest wifi"
-            bind:value={draft.tags}
-            oninput={edited}
+            bind:value={boxes.now.tags}
+            oninput={() => typing.typed()}
           />
         </label>
       </div>
@@ -423,15 +402,14 @@
         class="body"
         placeholder="Write anything…"
         aria-label="Note"
-        bind:value={draft.body}
-        oninput={edited}
+        bind:value={typing.text}
+        oninput={() => typing.typed()}
+        onblur={() => void typing.save()}
       ></textarea>
-      <WikiLinks text={draft.body} />
+      <WikiLinks text={typing.text} />
       {/if}
       <div class="foot">
-        <span class="saved" aria-live="polite">
-          {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'waiting' ? '…' : ''}
-        </span>
+        <span class="saved"><TypingState {typing} /></span>
         {#if current}
           {#if current.keep && (current.kind === 'jot' || current.kind === 'daily' || current.kind === 'meeting')}
             <button type="button" class="btn" onclick={() => current && letMove(current)} title="Let auto-archive move this note again">
@@ -445,7 +423,7 @@
               title="Turn this jot into an entry: pick how long"
               onclick={async (e) => {
                 const at = e.currentTarget as HTMLElement;
-                await flush();
+                await typing.save();
                 if (current) openMenu(at, { sections: [logNoteSection(current, () => current && void refreshOpen(current.id).then(load))] });
               }}
             >

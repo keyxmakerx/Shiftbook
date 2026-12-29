@@ -8,6 +8,7 @@
   import { copyText } from '../../lib/protection.svelte';
   import type { ResponseInput } from '../../lib/api';
   import { attempt } from '../../lib/store.svelte';
+  import { keepBox } from '../../lib/drafts.svelte';
   import { toast } from '../../lib/toast.svelte';
 
   const MAX = 30;
@@ -31,6 +32,15 @@
     if (list) take(list);
     loaded = true;
   });
+
+  // Changes not saved yet are still here after a lock or another screen.
+  keepBox(
+    () => (loaded ? 'box:responses' : null),
+    () => (dirty ? JSON.stringify(rows.map(({ name, text }) => ({ name, text }))) : ''),
+    (kept) => {
+      if (kept) rows = (JSON.parse(kept) as ResponseInput[]).map((r) => ({ ...r, key: next++ }));
+    },
+  );
 
   function add() {
     if (rows.length >= MAX) return;

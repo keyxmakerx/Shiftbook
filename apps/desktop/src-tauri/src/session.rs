@@ -13,6 +13,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::Serialize;
 use shiftbook_core::ids::OwnerId;
 use shiftbook_core::quickunlock::{valid_pin, window_open, PIN_TRIES};
+use shiftbook_core::CoreError;
 use shiftbook_storage::backup::{
     self, backups_dir, BackupError, BackupFile, BackupKey, BackupKind, BackupSummary,
 };
@@ -54,6 +55,10 @@ pub enum VaultStatus {
 pub enum CommandError {
     /// The input broke a rule (empty name, bad colour, too long...).
     InvalidInput,
+    /// The text is longer than can be saved.
+    TooLong,
+    /// The text was changed somewhere else since the screen showed it; nothing was saved.
+    TextChanged,
     /// The record doesn't exist (or belongs to someone else).
     NotFound,
     /// The name is already used.
@@ -126,7 +131,9 @@ impl From<VaultError> for CommandError {
 impl From<StorageError> for CommandError {
     fn from(e: StorageError) -> Self {
         match e {
+            StorageError::Invalid(CoreError::TooLong { .. }) => CommandError::TooLong,
             StorageError::Invalid(_) | StorageError::Protected(_) => CommandError::InvalidInput,
+            StorageError::TextChanged => CommandError::TextChanged,
             StorageError::Duplicate(_) => CommandError::Duplicate,
             StorageError::NotFound => CommandError::NotFound,
             StorageError::TrayManaged => CommandError::TrayManaged,

@@ -6,6 +6,7 @@
   import { api } from '../lib/api';
   import { fmtMinutes, weekdayLong } from '../lib/format';
   import { app, attempt, ribbonDay, setView } from '../lib/store.svelte';
+  import { keepBox } from '../lib/drafts.svelte';
   import { toast } from '../lib/toast.svelte';
   import { clockLabel, insertLine, MAX_LINES, removeLine } from '../lib/wrapup';
   import { closeWrapup, reopenWrapup, wrapupDue } from '../lib/wrapupState.svelte';
@@ -15,6 +16,15 @@
   const show = $derived(app.selected === app.today && wrapupDue());
 
   let lines = $state(['']);
+  /** The list as it was loaded: only a changed one is worth keeping. */
+  let loaded = $state<string | null>(null);
+  keepBox(
+    () => (loaded === null ? null : `box:wrapup:${app.today}`),
+    () => (JSON.stringify(lines) === loaded ? '' : JSON.stringify(lines)),
+    (kept) => {
+      if (kept) lines = JSON.parse(kept) as string[];
+    },
+  );
   let uncoded = $state(0);
   let saving = $state(false);
   let listEl: HTMLElement | undefined = $state();
@@ -26,7 +36,11 @@
     void attempt(async () => {
       const [items, sheet] = await Promise.all([api.nextUp(), api.weekSheet(today, today, null)]);
       const open = items.filter((i) => !i.done).map((i) => i.text);
-      lines = open.length ? open : [''];
+      // Loaded again (the card came back): lines being typed stay.
+      if (loaded === null || JSON.stringify(lines) === loaded) {
+        lines = open.length ? open : [''];
+        loaded = JSON.stringify(lines);
+      }
       const day = sheet.days.find((d) => d.date === today);
       uncoded = (day?.lines ?? [])
         .filter((l) => l.unassigned)
@@ -68,6 +82,7 @@
     const saved = await attempt(() => api.setNextUp(lines));
     saving = false;
     if (!saved) return;
+    loaded = JSON.stringify(lines);
     closeWrapup();
     toast(
       saved.length

@@ -149,6 +149,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "one day for a ticket to come back",
         include_str!("../migrations/0028_one_day_to_come_back.sql"),
     ),
+    (
+        29,
+        "typing not saved yet",
+        include_str!("../migrations/0029_drafts.sql"),
+    ),
 ];
 
 fn migrator() -> Migrator {
@@ -490,6 +495,7 @@ mod tests {
                     "custom_fields",
                     "custom_values",
                     "days_off",
+                    "drafts",
                     "frequencies",
                     "inbox_items",
                     "items",

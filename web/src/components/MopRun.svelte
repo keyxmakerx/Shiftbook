@@ -8,7 +8,7 @@
   // Round 21 (card r21-mop-finish): Done asks first when steps aren't ticked; a finished run
   // offers to tick its ticket done, log how long it took and copy the run log; any step can
   // hold a "what I saw" line that goes into the run log.
-  import { onDestroy, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { tabIndent } from '../lib/indent';
   import { indentDepth } from '../lib/wikiText';
   import { api } from '../lib/api';
@@ -24,6 +24,10 @@
   import { app, attempt, openWiki, refresh } from '../lib/store.svelte';
   import { goToTicket } from '../lib/ticketFind';
   import { toast } from '../lib/toast.svelte';
+  import { keepBox } from '../lib/drafts.svelte';
+  import { NoteBoxes, notePage } from '../lib/pages.svelte';
+  import { Typing, type Page } from '../lib/typing.svelte';
+  import TypingState from './TypingState.svelte';
   import Icon from './Icon.svelte';
   import TicketNumber from './TicketNumber.svelte';
   import WikiLinks from './WikiLinks.svelte';
@@ -32,7 +36,6 @@
 
   let { id, ontitle }: { id: string; ontitle?: (title: string) => void } = $props();
 
-  const SAVE_AFTER_MS = 700;
   const STEPS: { status: MopStatus; label: string }[] = [
     { status: 'draft', label: 'Draft' },
     { status: 'ready', label: 'Ready' },
@@ -43,11 +46,11 @@
   let note = $state<Note | null>(null);
   let run = $state<MopRun | null>(null);
   let mode = $state<'read' | 'edit' | 'run'>('read');
-  let text = $state('');
-  let titleText = $state('');
+  const typing = new Typing().attach();
+  const text = $derived(typing.text);
+  const boxes = new NoteBoxes();
   let checks = $state<CheckLine[]>([]);
   let numbers = $state(true);
-  let timer: ReturnType<typeof setTimeout> | null = null;
   let windowEdit = $state<{ on: string; at: string } | null>(null);
   /** The ticket number typed for a MOP that isn't on a ticket yet. */
   let ticketIn = $state('');
@@ -71,8 +74,8 @@
     if (!n) return;
     note = n;
     run = r ?? null;
-    text = n.body;
-    titleText = n.title;
+    boxes.show(n);
+    typing.open(pageOf(n), n.body);
     ontitle?.(n.title);
     mode = !run || (run.status === 'draft' && !n.body.trim()) ? 'edit' : run.status === 'running' ? 'run' : mode;
   }
@@ -94,30 +97,30 @@
     return () => clearTimeout(t);
   });
 
-  function typed() {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void flush(), SAVE_AFTER_MS);
+  /** Leaving the Name box: an empty name goes back to the one it had. */
+  function nameLeft() {
+    boxes.fillTitle();
+    void typing.save();
   }
 
-  async function flush() {
-    if (timer) clearTimeout(timer);
-    timer = null;
-    const n = note;
-    const title = titleText.trim() || n?.title || '';
-    if (!n || (text === n.body && title === n.title)) return;
-    const saved = await attempt(() =>
-      api.updateNote(n.id, { kind: n.kind, title, body: text, projectId: n.projectId, tags: n.tags.join(', ') }),
-    );
-    if (saved && note?.id === saved.id) {
-      note = { ...saved, body: text };
-      if (saved.title !== n.title) {
-        ontitle?.(saved.title);
+  function pageOf(n: Note): Page {
+    const saved = (now: Note) => {
+      if (note?.id !== now.id) return;
+      const was = note.title;
+      note = now;
+      if (now.title !== was) {
+        ontitle?.(now.title);
         void refreshMops();
       }
-    }
+    };
+    return notePage(n.id, () => n.title, boxes, saved);
   }
 
-  onDestroy(() => void flush());
+  keepBox(
+    () => (run && !run.ticket ? `box:mop-ticket:${id}` : null),
+    () => ticketIn,
+    (kept) => (ticketIn = kept),
+  );
 
   async function changed() {
     run = (await attempt(() => api.mopRun(id))) ?? run;
@@ -129,7 +132,7 @@
     if (!run || run.status === status) return;
     // Done with steps not ticked asks first.
     if (status === 'done' && !sure) {
-      await flush();
+      await typing.save();
       const got = mode === 'run' ? checks : ((await attempt(() => api.mopChecklist(text, note?.ticks ?? []))) ?? []);
       const left = stepsLeft(got);
       if (left > 0) {
@@ -176,8 +179,9 @@
     await logTicketTime(run.ticket, run.ranMinutes);
   }
 
-  function openSaw(key: string) {
-    void saveSaw();
+  async function openSaw(key: string) {
+    await saveSaw();
+    if (seeing) return;
     sawText = saw(key);
     seeing = key;
   }
@@ -185,21 +189,26 @@
   async function saveSaw() {
     const key = seeing;
     if (!key) return;
-    seeing = null;
-    if (sawText.trimEnd() === saw(key)) return;
     const typed = sawText;
-    if (await attempt(() => api.mopSetSeen(id, key, typed).then(() => true))) run = (await attempt(() => api.mopRun(id))) ?? run;
+    if (typed.trimEnd() === saw(key)) {
+      seeing = null;
+      return;
+    }
+    // The box only closes once the words are stored.
+    if (!(await attempt(() => api.mopSetSeen(id, key, typed).then(() => true)))) return;
+    if (seeing === key) seeing = null;
+    run = (await attempt(() => api.mopRun(id))) ?? run;
   }
 
   async function tick(i: number) {
     const key = checks[i]?.key;
     const n = note;
     if (!key || !n) return;
-    await flush();
+    await typing.save();
     const ticks = n.ticks.includes(key) ? n.ticks.filter((k) => k !== key) : [...n.ticks, key];
     note = { ...n, ticks };
     const back = await attempt(() => api.mopTick(id, ticks));
-    if (back) note = { ...back, body: text };
+    if (back) note = back;
     run = (await attempt(() => api.mopRun(id))) ?? run;
     // The first tick on a Ready MOP means it's running.
     if (run && (run.status === 'ready' || run.status === 'draft') && ticks.length) await setStatus('running');
@@ -212,13 +221,13 @@
     const before = n.ticks;
     const back = await attempt(() => api.mopTick(id, []));
     if (!back) return;
-    note = { ...back, body: text };
+    note = back;
     // A fresh run starts without what was seen last time, too.
     for (const s of seen) await attempt(() => api.mopSetSeen(id, s.key, ''));
     run = (await attempt(() => api.mopRun(id))) ?? run;
     toast(seen.length ? 'Ticks and what you saw cleared for a fresh run' : 'Ticks cleared for a fresh run', 'Undo', () =>
       void attempt(() => api.mopTick(id, before)).then(async (b) => {
-        if (b) note = { ...b, body: text };
+        if (b) note = b;
         for (const s of seen) await attempt(() => api.mopSetSeen(id, s.key, s.text));
         run = (await attempt(() => api.mopRun(id))) ?? run;
       }),
@@ -273,7 +282,7 @@
   async function saveFile() {
     const n = note;
     if (!n) return;
-    await flush();
+    await typing.save();
     toast("The file won't be locked: anyone who can open its folder can read it.");
     const name = await attempt(() => api.saveMopFile(n.id));
     if (name) toast(`Saved as ${name}`);
@@ -283,7 +292,7 @@
   async function link() {
     const t = ticketIn.trim();
     if (!t) return;
-    await flush();
+    await typing.save();
     // A ticket on no day (made just now) goes on today's tray in the same step, so it
     // shows on the Desk and can be found again.
     const added = await attempt(() => api.mopLink(id, t, app.today));
@@ -372,7 +381,7 @@
             role="tab"
             aria-selected={mode === m}
             onclick={() => {
-              void flush();
+              void typing.save();
               mode = m as typeof mode;
             }}>{label}</button
           >
@@ -394,7 +403,7 @@
          one and it's saved, and shows on the window, the bottom bar and in Find. -->
     <label class="name">
       <span>Name</span>
-      <input class="text-in title-in" bind:value={titleText} oninput={typed} onblur={() => void flush()} placeholder="Give this MOP a name" autocomplete="off" />
+      <input class="text-in title-in" bind:value={boxes.now.title} oninput={() => boxes.now.title.trim() && typing.typed()} onblur={nameLeft} placeholder="Give this MOP a name" autocomplete="off" />
     </label>
 
     {#if asking !== null}
@@ -429,7 +438,7 @@
     <!-- Ctrl+F looks in here when the MOP is being read or run (in Edit, in the text box). -->
     <div class="body" data-find={mode === 'edit' ? undefined : ''}>
       {#if mode === 'edit'}
-        <textarea use:tabIndent bind:value={text} oninput={typed} onblur={() => void flush()} aria-label="MOP text" spellcheck="true"></textarea>
+        <textarea use:tabIndent bind:value={typing.text} oninput={() => typing.typed()} onblur={() => void typing.save()} aria-label="MOP text" spellcheck="true"></textarea>
       {:else if mode === 'read'}
         <WikiText body={text} onlink={(t) => void follow(t)} />
       {:else}
@@ -497,6 +506,7 @@
         </ol>
       {/if}
     </div>
+    <TypingState {typing} />
     <WikiLinks {text} />
 
     <footer>
@@ -518,7 +528,7 @@
         type="button"
         class="btn slim"
         title="Put a copy in the wiki's Templates, to use again on other tickets"
-        onclick={() => void flush().then(() => note && saveAsTemplate({ ...note, body: text }))}>Save as template</button
+        onclick={() => void typing.save().then(() => note && saveAsTemplate({ ...note, body: text }))}>Save as template</button
       >
       <button type="button" class="btn slim" onclick={() => void copyPlain()}><Icon name="copy" size={13} /> Copy as text</button>
       <button

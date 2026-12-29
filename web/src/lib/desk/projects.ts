@@ -1,6 +1,6 @@
 // Giving cards a project, by a box or a drop.
 import { api, type CanvasCard as Card } from '../api';
-import { input as entryInput, moveEntryTo } from '../entryActions';
+import { moveEntryTo } from '../entryActions';
 import { sameWork } from '../sameWork';
 import { attempt, projectById } from '../store.svelte';
 import { toast } from '../toast.svelte';
@@ -14,7 +14,7 @@ export async function setProject(desk: Desk, card: Card, projectId: string | nul
   const note = card.note;
   if (!note) return;
   const write = (pid: string | null) =>
-    api.updateNote(note.id, { kind: note.kind, title: note.title, body: note.body, projectId: pid, tags: note.tags.join(', ') });
+    api.updateNote(note.id, { projectId: pid });
   if (!(await attempt(() => write(projectId)))) return;
   await desk.load();
   toast(`Moved to ${projectById(projectId)?.name ?? 'No project'}`, 'Undo', () => {
@@ -30,14 +30,14 @@ export async function giveProject(list: Card[], projectId: string) {
       // The same work folded into the card moves with it, so the card stays one card.
       for (const e of sameWork(c.entry, c.work)) {
         if (e.projectId === projectId) continue;
-        if (await attempt(() => api.updateEntry(e.id, entryInput(e, { projectId })))) {
-          undo.push(() => api.updateEntry(e.id, entryInput(e, {})));
+        if (await attempt(() => api.updateEntry(e.id, { projectId, recurringId: null }))) {
+          undo.push(() => api.updateEntry(e.id, { projectId: e.projectId, recurringId: e.recurringId }));
         }
       }
     } else if (c.note && c.note.projectId !== projectId) {
       const n = c.note;
       const write = (pid: string | null) =>
-        api.updateNote(n.id, { kind: n.kind, title: n.title, body: n.body, projectId: pid, tags: n.tags.join(', ') });
+        api.updateNote(n.id, { projectId: pid });
       if (await attempt(() => write(projectId))) undo.push(() => write(n.projectId));
     } else if (c.tray && c.tray.item.projectId !== projectId) {
       const t = c.tray.item;

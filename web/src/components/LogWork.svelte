@@ -13,6 +13,7 @@
   import { hasHome, hasWork } from '../lib/words';
   import { toast } from '../lib/toast.svelte';
   import { refreshRepeating, repeating } from '../lib/repeating.svelte';
+  import { keepBox } from '../lib/drafts.svelte';
   import Icon from './Icon.svelte';
   import KnownTickets from './KnownTickets.svelte';
 
@@ -87,6 +88,16 @@
       queueMicrotask(() => input?.focus());
     });
   });
+
+  // A line not logged yet is still here after a lock, or after looking at another screen.
+  keepBox(
+    'box:log',
+    () => text,
+    (kept) => {
+      text = kept;
+      if (kept) recognise();
+    },
+  );
 
   function recognise() {
     ask = null;

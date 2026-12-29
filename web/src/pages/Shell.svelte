@@ -21,6 +21,7 @@
   import OtherDayBar from '../components/OtherDayBar.svelte';
   import Ribbon from '../components/Ribbon.svelte';
   import HeldTime from '../components/HeldTime.svelte';
+  import KeptBar from '../components/KeptBar.svelte';
   import ShortcutOverlay from '../components/ShortcutOverlay.svelte';
   import Toast from '../components/Toast.svelte';
   import AskText from '../components/AskText.svelte';
@@ -168,6 +169,7 @@
 <div class="app">
   <Ribbon onLock={lockByHand} onCapture={() => (app.captureOpen = true)} />
   <HeldTime />
+  <KeptBar />
   <OtherDayBar />
   <main class="stage">
     {#if problem}

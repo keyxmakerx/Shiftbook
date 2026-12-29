@@ -3,6 +3,7 @@
   import { errorMessage } from './lib/messages';
   import { checkIdle, recordActivity, startIdle, TICK_MS } from './lib/idle';
   import { lockAndReload } from './lib/lock';
+  import { settleTyping } from './lib/typing.svelte';
   import { app } from './lib/store.svelte';
   import Setup from './pages/Setup.svelte';
   import RecoveryKey from './pages/RecoveryKey.svelte';
@@ -90,6 +91,8 @@
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         leftAt = Date.now();
+        // Android can stop an app that isn't showing: save what's typed now.
+        void settleTyping();
         if (screen === 'app') void planNudges();
         if (awayMs === 0) void lockNow();
       } else if (leftAt !== null && Date.now() - leftAt >= awayMs) {

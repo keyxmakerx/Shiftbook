@@ -20,7 +20,7 @@ use crate::db::{database_path, open_encrypted, test_dek};
 use crate::extras::{CodeInput, FieldInput};
 use crate::fsutil::test_dir::TestDir;
 use crate::test_rt::block_on;
-use crate::work::{EntryInput, ProjectInput};
+use crate::work::{EntryChanges, EntryInput, ProjectInput};
 use crate::{SqliteStore, StorageError};
 
 const DAY: Date = date!(2026 - 10 - 15);
@@ -305,23 +305,27 @@ fn tray_rolls_up_into_one_entry_per_day() {
 
         // A few words on a ticket; blank clears them; minutes are untouched.
         let day = s
-            .tray_set_note(me, day.items[1].id, "  reset the printer ")
+            .tray_set_note(me, day.items[1].id, "  reset the printer ", None)
             .await
             .unwrap();
         assert_eq!(day.items[1].note.as_deref(), Some("reset the printer"));
         assert_eq!(day.minutes, Minutes(75));
-        let day = s.tray_set_note(me, day.items[1].id, " ").await.unwrap();
+        let day = s
+            .tray_set_note(me, day.items[1].id, " ", None)
+            .await
+            .unwrap();
         assert_eq!(day.items[1].note, None);
         assert!(s
             .tray_set_note(
                 me,
                 day.items[1].id,
-                &"x".repeat(shiftbook_core::tray::MAX_TRAY_NOTE_CHARS + 1)
+                &"x".repeat(shiftbook_core::tray::MAX_TRAY_NOTE_CHARS + 1),
+                None,
             )
             .await
             .is_err());
         assert!(matches!(
-            s.tray_set_note(other, day.items[1].id, "hi").await,
+            s.tray_set_note(other, day.items[1].id, "hi", None).await,
             Err(StorageError::NotFound)
         ));
 
@@ -403,14 +407,14 @@ fn entry_tickets_have_a_state_and_a_notepad() {
         assert!(rec.tickets[0].done && !rec.tickets[1].done);
         assert_eq!(s.open_entry_tickets(me).await.unwrap(), ["INC1002"]);
         let rec = s
-            .set_ticket_note(me, first, "user can't reach the VPN from home")
+            .set_ticket_note(me, first, "user can't reach the VPN from home", None)
             .await
             .unwrap();
         assert_eq!(
             rec.tickets[0].note.as_deref(),
             Some("user can't reach the VPN from home")
         );
-        let rec = s.set_ticket_note(me, first, "  ").await.unwrap();
+        let rec = s.set_ticket_note(me, first, "  ", None).await.unwrap();
         assert_eq!(rec.tickets[0].note, None);
         // The entry's time is untouched.
         assert_eq!(rec.entry.minutes, Minutes(60));
@@ -1062,7 +1066,7 @@ fn open_tickets_come_back_until_ticked() {
         assert!(day.items.iter().all(|i| !i.done));
         let ritm = day.items[0].id;
         s.tray_set_done(me, day.items[1].id, true).await.unwrap();
-        s.tray_set_note(me, ritm, "waiting on the user")
+        s.tray_set_note(me, ritm, "waiting on the user", None)
             .await
             .unwrap();
         let day = s.tray_day(me, fri).await.unwrap();
@@ -1372,12 +1376,14 @@ fn one_item_per_ticket_number() {
         assert_eq!(item_count(&s, me).await, 1);
 
         // One notepad: written on the entry, it shows in the tray, and back again.
-        s.set_ticket_note(me, on_entry, "Waiting on the PSU")
+        s.set_ticket_note(me, on_entry, "Waiting on the PSU", None)
             .await
             .unwrap();
         let day = s.tray_day(me, tue).await.unwrap();
         assert_eq!(day.items[0].note.as_deref(), Some("Waiting on the PSU"));
-        s.tray_set_note(me, tray_row, "PSU arrived").await.unwrap();
+        s.tray_set_note(me, tray_row, "PSU arrived", None)
+            .await
+            .unwrap();
         let rec = s.get_entry(me, rec.entry.id).await.unwrap();
         assert_eq!(rec.tickets[0].note.as_deref(), Some("PSU arrived"));
 
@@ -1697,7 +1703,7 @@ fn an_entry_splits_in_two_and_two_merge_into_one() {
             .add_entry_tickets(me, b.entry.id, "INC7 chg0012345")
             .await
             .unwrap();
-        s.set_entry_notes(me, b.entry.id, "they call back Friday")
+        s.set_entry_notes(me, b.entry.id, "they call back Friday", None)
             .await
             .unwrap();
         let done = s.merge_entries(me, a.entry.id, b.entry.id).await.unwrap();
@@ -1721,6 +1727,7 @@ fn an_entry_splits_in_two_and_two_merge_into_one() {
                 b.entry.id,
                 done.minutes_before,
                 done.notes_before.as_deref(),
+                done.entry.entry.next_step.as_deref(),
                 &done.moved,
             )
             .await
@@ -1731,6 +1738,27 @@ fn an_entry_splits_in_two_and_two_merge_into_one() {
         let again = s.get_entry(me, b.entry.id).await.unwrap();
         assert_eq!(again.entry.minutes, Minutes(30));
         assert_eq!(numbers(&again), ["INC7", "chg0012345"]);
+
+        // Words written after a merge stay when the merge is undone.
+        let done = s.merge_entries(me, a.entry.id, b.entry.id).await.unwrap();
+        let merged = done.entry.entry.next_step.as_deref();
+        s.set_entry_notes(me, a.entry.id, "written after", merged)
+            .await
+            .unwrap();
+        let back = s
+            .unmerge_entries(
+                me,
+                a.entry.id,
+                b.entry.id,
+                done.minutes_before,
+                done.notes_before.as_deref(),
+                merged,
+                &done.moved,
+            )
+            .await
+            .unwrap();
+        assert_eq!(back.entry.minutes, Minutes(60));
+        assert_eq!(back.entry.next_step.as_deref(), Some("written after"));
 
         // Another day's entry doesn't merge.
         let late = s
@@ -1834,7 +1862,9 @@ fn a_note_put_on_a_ticket_goes_into_its_notepad() {
         let (s, me, other) = setup(&dir).await;
         let day = s.tray_add(me, DAY, "CHG0012345").await.unwrap();
         let t = day.items[0].id;
-        s.tray_set_note(me, t, "Window is Friday").await.unwrap();
+        s.tray_set_note(me, t, "Window is Friday", None)
+            .await
+            .unwrap();
         let jot = s
             .create_note(
                 me,
@@ -2000,5 +2030,53 @@ fn old_follow_up_days_join_their_tickets() {
         assert!(all
             .iter()
             .any(|i| i.about == Some((CardKind::Tray, task)) && i.ticket.is_none()));
+    });
+}
+
+#[test]
+fn a_change_keeps_everything_else_and_newer_words_are_safe() {
+    let dir = TestDir::new("work-changes");
+    block_on(async {
+        let (s, me, _) = setup(&dir).await;
+        let p = s.create_project(me, "Site A", None).await.unwrap();
+        let e = s
+            .create_entry(me, &input(DAY, 30, "Printer"), "INC1")
+            .await
+            .unwrap();
+        let id = e.entry.id;
+        let to = |project| EntryChanges {
+            project: Some(project),
+            recurring: Some(None),
+            ..EntryChanges::default()
+        };
+        // Move it, write in its notepad, then undo the move: the words stay.
+        s.change_entry(me, id, &to(Some(p.id))).await.unwrap();
+        s.set_entry_notes(me, id, "called them", Some(""))
+            .await
+            .unwrap();
+        let back = s.change_entry(me, id, &to(None)).await.unwrap();
+        assert_eq!(back.entry.target, EntryTarget::None);
+        assert_eq!(back.entry.next_step.as_deref(), Some("called them"));
+        assert_eq!(back.entry.description, "Printer");
+        assert_eq!(back.entry.minutes, Minutes(30));
+
+        // A screen that still shows the empty notepad can't write over them.
+        let refused = s.set_entry_notes(me, id, "old screen", Some("")).await;
+        assert!(matches!(refused, Err(StorageError::TextChanged)));
+        let now = s.get_entry(me, id).await.unwrap();
+        assert_eq!(now.entry.next_step.as_deref(), Some("called them"));
+
+        // The same for a ticket on the entry and one in the tray.
+        let t = now.tickets[0].id;
+        s.set_ticket_note(me, t, "one", Some("")).await.unwrap();
+        let refused = s.set_ticket_note(me, t, "two", Some("")).await;
+        assert!(matches!(refused, Err(StorageError::TextChanged)));
+        let tray = s.tray_add(me, DAY, "INC2").await.unwrap().items[0].id;
+        s.tray_set_note(me, tray, "one", Some("")).await.unwrap();
+        let refused = s.tray_set_note(me, tray, "two", Some("")).await;
+        assert!(matches!(refused, Err(StorageError::TextChanged)));
+        s.tray_set_note(me, tray, "one two", Some("one"))
+            .await
+            .unwrap();
     });
 }

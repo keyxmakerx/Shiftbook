@@ -11,6 +11,7 @@ mod backoff;
 mod boards;
 mod canvas;
 mod change;
+mod drafts;
 mod home;
 mod meetings;
 mod notes;
@@ -854,6 +855,9 @@ pub fn run() {
             api::list_custom_values,
             api::set_custom_value,
             api::search,
+            drafts::drafts,
+            drafts::keep_draft,
+            drafts::drop_draft,
             api::next_up,
             api::set_next_up,
             api::tick_next_up,
