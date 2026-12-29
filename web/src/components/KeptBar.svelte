@@ -6,8 +6,9 @@
   import { copyText } from '../lib/protection.svelte';
   import { openNote } from '../lib/store.svelte';
   import { toast } from '../lib/toast.svelte';
-  import { openWindow } from '../lib/windows.svelte';
+  import { openWindow, windows } from '../lib/windows.svelte';
 
+  // Waits for last time's windows to be back: they would replace one opened before that.
   const draft = $derived(drafts.list.find((d) => !d.place.startsWith('box:') && !drafts.open[d.place]) ?? null);
   const kind = $derived(draft?.place.split(':')[0] ?? '');
   const id = $derived(draft?.place.slice(kind.length + 1) ?? '');
@@ -27,7 +28,7 @@
   }
 </script>
 
-{#if draft}
+{#if draft && windows.loaded}
   {@const d = draft}
   <div class="bar" role="status">
     <span>Some of what you wrote in <b>{d.title || 'a note'}</b> isn't saved yet. It's kept here.</span>

@@ -155,6 +155,14 @@ describe('typing', () => {
     expect(t.text).toBe('two mine');
   });
 
+  it('claims nothing once its screen has gone', async () => {
+    const { page } = noteOf('one');
+    const t = new Typing();
+    await t.close();
+    t.open(page, 'one');
+    expect(drafts.open['note:1'] ?? 0).toBe(0);
+  });
+
   it('puts the newer words first', () => {
     expect(both('newer\n', 'mine')).toBe('newer\n\nmine');
     expect(both(' ', 'mine')).toBe('mine');

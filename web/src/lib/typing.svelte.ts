@@ -57,6 +57,7 @@ export class Typing {
   #page: Page | null = null;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #running: Promise<void> | null = null;
+  #closed = false;
 
   /** Call while setting up a component: saves when it goes, and shows changes made elsewhere. */
   attach(): this {
@@ -65,14 +66,18 @@ export class Typing {
       void app.changed;
       untrack(() => void this.refresh());
     });
-    onDestroy(() => {
-      void this.leave().finally(() => {
-        this.#listed(this.#page, -1);
-        live.delete(this);
-        mark();
-      });
-    });
+    onDestroy(() => void this.close());
     return this;
+  }
+
+  /** The screen is going: save, and let go of the record. */
+  async close(): Promise<void> {
+    this.#closed = true;
+    await this.leave().finally(() => {
+      this.#listed(this.#page, -1);
+      live.delete(this);
+      mark();
+    });
   }
 
   /** Typed, and not stored as a draft either. */
@@ -91,6 +96,9 @@ export class Typing {
 
   /** Show `page`, whose stored text is `stored`. Call `leave` on the one before first. */
   open(page: Page | null, stored: string): void {
+    // A screen that went while its text was still loading must not claim the record: its unsaved
+    // words would look as if they were on screen.
+    if (this.#closed) return;
     this.#listed(this.#page, -1);
     this.#listed(page, 1);
     this.#page = page;
