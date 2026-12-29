@@ -17,7 +17,11 @@ export async function saveJot(desk: Desk) {
   desk.jot = null;
   if (!draft || !draft.text.trim()) return;
   const note = await attempt(() => api.createNote({ kind: 'jot', title: '', body: draft.text, projectId: null, tags: '' }));
-  if (!note) return;
+  if (!note) {
+    // Not saved: the words go back on the paper.
+    desk.jot ??= draft;
+    return;
+  }
   await attempt(() => api.canvasMove('note' as CardKind, note.id, draft.x, draft.y));
   await desk.load();
   // Undo takes it away again (round 21: Esc keeps a jot that has words in it).

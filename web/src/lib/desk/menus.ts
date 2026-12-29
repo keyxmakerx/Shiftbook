@@ -1,6 +1,6 @@
 // The Desk's menus: a card's own rows, the View menu, and the menu on empty paper.
 import { tick } from 'svelte';
-import { api, type CanvasCard as Card, type TrayItem } from '../api';
+import { api, toApiError, type CanvasCard as Card, type TrayItem } from '../api';
 import { toCanvas } from '../canvasView';
 import { openMenu, type MenuItem, type MenuSpec } from '../menu.svelte';
 import { newProjectChoice } from '../newProject';
@@ -49,6 +49,7 @@ async function putOnTicket(desk: Desk, note: NonNullable<Card['note']>, item: Tr
   closePanel();
   const day = await attempt(() => api.noteToTicket(note.id, item.id));
   if (!day) return;
+  const merged = day.items.find((i) => i.id === item.id)?.note ?? '';
   await refresh();
   await desk.load();
   // The ticket's notepad opens under its card, so it's plain where the words went.
@@ -60,7 +61,10 @@ async function putOnTicket(desk: Desk, note: NonNullable<Card['note']>, item: Tr
       // An open notepad keeps its own draft: fold it away so it can't save the words back.
       closePanel();
       void attempt(async () => {
-        await api.traySetNote(item.id, had);
+        // Words written since stay: then only the note comes back.
+        await api.traySetNote(item.id, had, merged).catch((e: unknown) => {
+          if (toApiError(e).code !== 'text_changed') throw e;
+        });
         await api.setNoteArchived(note.id, false);
       })
         .then(refresh)

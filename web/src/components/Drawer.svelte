@@ -4,8 +4,9 @@
   // category, timesheet code, tickets (multi-paste), notes and every custom field that
   // applies to entries.
   // Changes save as you go. Click outside, Esc or Done closes it.
+  import { untrack } from 'svelte';
   import { api } from '../lib/api';
-  import type { CodeSource, CustomValue, Entry, EntryInput, ResolvedCode } from '../lib/api';
+  import type { CodeSource, CustomValue, Entry, EntryChanges, ResolvedCode } from '../lib/api';
   import { fmtMinutes, longDay } from '../lib/format';
   import { copyText } from '../lib/protection.svelte';
   import { countTo } from '../lib/motion';
@@ -13,6 +14,10 @@
   import { NEW_PROJECT, newProject } from '../lib/newProject';
   import { toast } from '../lib/toast.svelte';
   import { trapTab } from '../lib/trap';
+  import { keepBox } from '../lib/drafts.svelte';
+  import { entryPage } from '../lib/pages.svelte';
+  import { Typing } from '../lib/typing.svelte';
+  import TypingState from './TypingState.svelte';
   import Icon from './Icon.svelte';
   import WikiLinks from './WikiLinks.svelte';
   import TicketChip from './TicketChip.svelte';
@@ -46,7 +51,9 @@
   );
 
   let title = $state('');
-  let notes = $state('');
+  /** The stored name `title` started from. */
+  let titleWas = '';
+  const typing = new Typing().attach();
   let ticketText = $state('');
   let categories = $state<string[]>([]);
   let values = $state<Record<string, string>>({});
@@ -58,6 +65,21 @@
   // "✓ Saved" shows for a moment after the name changes (round 15).
   let nameSaved = $state(false);
   let nameSavedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Show the entry's notepad; what was typed for the one before is saved first. */
+  async function openPad(e: Entry) {
+    await typing.leave();
+    if (loadedFor !== e.id) return;
+    const page = entryPage(e.id, () => e.description || 'an entry', put);
+    typing.open(page, e.notes ?? '');
+  }
+
+  // A ticket half typed is there again the next time this entry is open.
+  keepBox(
+    () => (entry ? `box:tickets:${entry.id}` : null),
+    () => ticketText,
+    (text) => (ticketText = text),
+  );
 
   async function saveName() {
     const e = entry;
@@ -74,11 +96,17 @@
 
   $effect(() => {
     const e = entry;
-    if (!e || loadedFor === e.id) return;
+    if (!e) return;
+    if (loadedFor === e.id) {
+      // Renamed somewhere else (an undo, say): show it, unless a new name is being typed here.
+      // A stale name left in the box would be saved over it on the way out.
+      if (e.description !== titleWas && untrack(() => title) === titleWas) title = e.description;
+      titleWas = e.description;
+      return;
+    }
     loadedFor = e.id;
-    title = e.description;
-    notes = e.notes ?? '';
-    ticketText = '';
+    title = titleWas = e.description;
+    void openPad(e);
     values = {};
     links = {};
     void attempt(() => api.listCustomValues(e.id)).then((list) => setValues(list ?? []));
@@ -88,7 +116,11 @@
   });
 
   $effect(() => {
-    if (!open) loadedFor = '';
+    if (open || !loadedFor) return;
+    loadedFor = '';
+    void typing.leave().then(() => {
+      if (!loadedFor) typing.open(null, '');
+    });
   });
 
   // The code the entry gets when none is chosen on it; follows the project and category.
@@ -143,24 +175,10 @@
     links = l;
   }
 
-  function inputOf(e: Entry, change: Partial<EntryInput> = {}): EntryInput {
-    return {
-      date: e.date,
-      minutes: e.minutes,
-      description: e.description,
-      projectId: e.projectId,
-      recurringId: e.recurringId,
-      category: e.category,
-      notes: e.notes,
-      timesheetCodeId: e.timesheetCodeId,
-      ...change,
-    };
-  }
-
-  async function save(change: Partial<EntryInput>): Promise<boolean> {
+  async function save(change: EntryChanges): Promise<boolean> {
     const e = entry;
     if (!e) return false;
-    const updated = await attempt(() => api.updateEntry(e.id, inputOf(e, change)));
+    const updated = await attempt(() => api.updateEntry(e.id, change));
     if (!updated) return false;
     put(updated);
     void refresh();
@@ -173,7 +191,7 @@
     if (!e) return;
     const made = await newProject();
     if (!made) return;
-    const updated = await attempt(() => api.updateEntry(e.id, inputOf(e, { projectId: made.id, recurringId: null })));
+    const updated = await attempt(() => api.updateEntry(e.id, { projectId: made.id, recurringId: null }));
     if (!updated) return;
     put(updated);
     void refresh();
@@ -388,10 +406,12 @@
           use:todoBoxes
           class="text-in"
           rows="3"
-          bind:value={notes}
-          onblur={() => notes !== (entry.notes ?? '') && save({ notes: notes || null })}
+          bind:value={typing.text}
+          oninput={() => typing.typed()}
+          onblur={() => void typing.save()}
         ></textarea>
-        <WikiLinks text={notes} />
+        <TypingState {typing} />
+        <WikiLinks text={typing.text} />
       </div>
 
       {#each fields as f, i (f.id)}

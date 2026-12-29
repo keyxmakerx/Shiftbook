@@ -6,11 +6,9 @@ use shiftbook_core::dates::parse_date;
 use shiftbook_core::ids::OwnerId;
 use shiftbook_core::model::{Note, Project};
 use shiftbook_core::mop;
-use shiftbook_core::notes::{
-    daily_note_title, is_daily_note_for, join_tags, search_text, NoteKind,
-};
+use shiftbook_core::notes::{daily_note_title, is_daily_note_for, search_text, NoteKind};
 use shiftbook_core::search::rank;
-use shiftbook_storage::notes::NoteInput;
+use shiftbook_storage::notes::{NoteChanges, NoteInput};
 use shiftbook_storage::SqliteStore;
 use tauri::State;
 use time::OffsetDateTime;
@@ -63,6 +61,38 @@ impl NoteArgs {
                 .transpose()?,
             tags: self.tags.clone(),
             template: self.template,
+        })
+    }
+}
+
+/// Changes to a note: parts left out stay as they are.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct NoteChangeArgs {
+    kind: Option<String>,
+    title: Option<String>,
+    body: Option<String>,
+    #[serde(deserialize_with = "crate::api::given")]
+    project_id: Option<Option<String>>,
+    tags: Option<String>,
+}
+
+impl NoteChangeArgs {
+    fn into_changes(self) -> Res<NoteChanges> {
+        Ok(NoteChanges {
+            kind: self.kind.as_deref().map(id_arg).transpose()?,
+            title: self.title,
+            body: self.body,
+            project: self
+                .project_id
+                .map(|p| {
+                    p.filter(|p| !p.trim().is_empty())
+                        .as_deref()
+                        .map(id_arg)
+                        .transpose()
+                })
+                .transpose()?,
+            tags: self.tags,
         })
     }
 }
@@ -166,13 +196,24 @@ pub async fn create_note(s: State<'_, VaultSession>, note: NoteArgs) -> Res<Note
     Ok(note_view(note, OffsetDateTime::now_utc(), after))
 }
 
-/// Maps to `DataApi.updateNote()`.
+/// Maps to `DataApi.updateNote()`: change only the parts given. `was` is the body the screen
+/// started from; a newer body is refused with `text_changed`.
 #[tauri::command]
-pub async fn update_note(s: State<'_, VaultSession>, id: String, note: NoteArgs) -> Res<NoteView> {
+pub async fn update_note(
+    s: State<'_, VaultSession>,
+    id: String,
+    changes: NoteChangeArgs,
+    was: Option<String>,
+) -> Res<NoteView> {
     let (store, owner) = s.data().await?;
     let after = store.prefs(owner).await?.notes_auto_archive_days;
     let note = store
-        .update_note(owner, id_arg(&id)?, &note.input()?)
+        .change_note(
+            owner,
+            id_arg(&id)?,
+            &changes.into_changes()?,
+            was.as_deref(),
+        )
         .await?;
     Ok(note_view(note, OffsetDateTime::now_utc(), after))
 }
@@ -205,21 +246,22 @@ pub async fn save_daily_note(
     s: State<'_, VaultSession>,
     date: String,
     body: String,
+    was: Option<String>,
 ) -> Res<Option<NoteView>> {
     let (store, owner) = s.data().await?;
     let date = parse_date(&date).map_err(|_| CommandError::InvalidInput)?;
     let after = store.prefs(owner).await?.notes_auto_archive_days;
     let note = match find_daily(&store, owner, date).await? {
         Some(n) => {
-            let input = NoteInput {
-                kind: NoteKind::Daily,
-                title: n.title.clone(),
-                body,
-                project: n.project_id,
-                tags: join_tags(&n.tags),
-                template: n.template,
+            let changes = NoteChanges {
+                body: Some(body),
+                ..NoteChanges::default()
             };
-            Some(store.update_note(owner, n.id, &input).await?)
+            Some(
+                store
+                    .change_note(owner, n.id, &changes, was.as_deref())
+                    .await?,
+            )
         }
         None if body.trim().is_empty() => None,
         None => {

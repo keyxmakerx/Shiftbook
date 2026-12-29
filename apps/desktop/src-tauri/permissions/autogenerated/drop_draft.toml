@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-drop-draft"
+description = "Enables the drop_draft command without any pre-configured scope."
+commands.allow = ["drop_draft"]
+
+[[permission]]
+identifier = "deny-drop-draft"
+description = "Denies the drop_draft command without any pre-configured scope."
+commands.deny = ["drop_draft"]

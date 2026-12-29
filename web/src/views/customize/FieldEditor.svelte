@@ -3,6 +3,7 @@
   import { api } from '../../lib/api';
   import type { CustomField, FieldInput } from '../../lib/api';
   import { app, attempt } from '../../lib/store.svelte';
+  import { keepBox } from '../../lib/drafts.svelte';
   import { toast } from '../../lib/toast.svelte';
   import Icon from '../../components/Icon.svelte';
 
@@ -33,8 +34,13 @@
 
   // A local copy to edit; reset when the field (or preset) changes.
   let draft = $state<FieldInput>({ ...blank });
+  let shown = '';
   $effect(() => {
-    draft = fromField(field);
+    const now = fromField(field);
+    // Saving another field loads them all again: changes being made here stay.
+    if (JSON.stringify(now) === shown) return;
+    shown = JSON.stringify(now);
+    draft = now;
   });
 
   const KIND_LABEL: Record<FieldInput['kind'], string> = {
@@ -71,6 +77,14 @@
   );
   /** A link with no {ticket} in it: every matching ticket goes to the same page. */
   const portal = $derived(/^https?:\/\/\S+$/i.test(draft.linkTemplate.trim()) && !draft.linkTemplate.includes('{ticket}'));
+
+  keepBox(
+    () => `box:field:${field?.id ?? 'new'}`,
+    () => (dirty ? JSON.stringify(draft) : ''),
+    (kept) => {
+      if (kept) draft = JSON.parse(kept) as FieldInput;
+    },
+  );
 
   async function reload() {
     const list = await attempt(() => api.listCustomFields());

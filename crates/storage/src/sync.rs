@@ -31,8 +31,9 @@ use crate::repo::{parse_ts, SqliteStore};
 /// File extension of a sync file.
 pub const SYNC_EXTENSION: &str = "shiftsync";
 
-/// Tables that never travel: who the owner is, and each device's own settings.
-const LOCAL_ONLY: [&str; 2] = ["users", "settings"];
+/// Tables that never travel: who the owner is, each device's own settings, and typing not
+/// saved yet.
+const LOCAL_ONLY: [&str; 3] = ["users", "settings", "drafts"];
 
 /// File in the data folder holding when this device last swapped (UTC, RFC 3339). A time only;
 /// kept outside the database so it never travels in a sync file.
@@ -880,7 +881,7 @@ mod tests {
                 .unwrap();
             computer
                 .store
-                .tray_set_note(computer.me, pc.items[0].id, "Swapped the toner")
+                .tray_set_note(computer.me, pc.items[0].id, "Swapped the toner", None)
                 .await
                 .unwrap();
             let ph = phone
@@ -890,7 +891,7 @@ mod tests {
                 .unwrap();
             phone
                 .store
-                .tray_set_note(phone.me, ph.items[0].id, "Still jamming")
+                .tray_set_note(phone.me, ph.items[0].id, "Still jamming", None)
                 .await
                 .unwrap();
             phone

@@ -44,6 +44,7 @@
   import { askTimeOff, bookDayOff } from '../lib/timeOffPrompt.svelte';
   import { changes, toast, undoBack } from '../lib/toast.svelte';
   import { agoText, type Change } from '../lib/undoHistory';
+  import { drafts, keepBox } from '../lib/drafts.svelte';
   import { trapTab } from '../lib/trap';
   import { openWindow } from '../lib/windows.svelte';
   import { phone } from '../lib/phone.svelte';
@@ -259,8 +260,10 @@
     const handed = app.captureOpen && launch.prefill !== '';
     if (change === 'on' || handed) {
       untrack(() => {
-        text = launch.prefill;
+        text = launch.prefill || waiting;
         launch.prefill = '';
+        if (text && text === waiting) queueMicrotask(() => input?.select());
+        waiting = '';
         pickedTime = '';
         pickedProject = '';
         seen = null;
@@ -272,6 +275,15 @@
       void api.meetingSeries().then((list) => (series = list), () => {});
     }
   });
+
+  // A line still in the box when Shiftbook locked waits here, and shows (selected, so typing
+  // replaces it) the next time the box opens.
+  let waiting = $state('');
+  keepBox(
+    () => (drafts.loaded ? 'box:capture' : null),
+    () => (app.captureOpen ? text : waiting),
+    (kept) => (waiting = kept),
+  );
 
   function read() {
     if (timer !== null) clearTimeout(timer);

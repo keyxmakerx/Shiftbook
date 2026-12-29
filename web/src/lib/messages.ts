@@ -11,6 +11,8 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   storage_error:
     "Something went wrong reading or saving your data. Try again, and restart Shiftbook if it keeps happening.",
   invalid_input: "That can't be saved as it is. Check what you typed and try again.",
+  too_long: "That's too long to save. Shorten it, or split it over two notes.",
+  text_changed: 'This was changed somewhere else since you opened it, so nothing was saved over it.',
   not_found: 'That item no longer exists. It may have been removed.',
   duplicate: 'That name is already used. Pick a different one.',
   tray_managed:

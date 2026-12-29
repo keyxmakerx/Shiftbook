@@ -641,6 +641,9 @@ export interface EntryInput {
   timesheetCodeId: string | null;
 }
 
+/** What to change on an entry: parts left out stay as they are. The notepad has its own save. */
+export type EntryChanges = Partial<Omit<EntryInput, 'notes'>>;
+
 export interface TrayItem {
   id: string;
   /** The day it was worked on. */
@@ -1109,6 +1112,20 @@ export interface NoteInput {
   template?: boolean;
 }
 
+/** What to change on a note: parts left out stay as they are. */
+export type NoteChanges = Partial<Omit<NoteInput, 'template'>>;
+
+/** Typing not saved anywhere yet (round 28). Mirrors `shiftbook_storage::drafts::Draft`. */
+export interface Draft {
+  /** `box:<name>`, or `entry:`, `ticket:`, `tray:` or `note:` and an id. */
+  place: string;
+  /** What to call it when asking about it. */
+  title: string;
+  body: string;
+  /** The saved text it started from, for a record's notepad. */
+  was: string | null;
+}
+
 /** One line of a MOP in Checklist mode. Mirrors `shiftbook_core::mop::CheckLine`. */
 export interface CheckLine {
   /** What its tick is stored by; empty for a blank line. */
@@ -1180,6 +1197,8 @@ export type ApiErrorCode =
   | 'locked'
   | 'storage_error'
   | 'invalid_input'
+  | 'too_long'
+  | 'text_changed'
   | 'not_found'
   | 'duplicate'
   | 'tray_managed'
@@ -1204,6 +1223,8 @@ const KNOWN_CODES: readonly ApiErrorCode[] = [
   'locked',
   'storage_error',
   'invalid_input',
+  'too_long',
+  'text_changed',
   'not_found',
   'duplicate',
   'tray_managed',
@@ -1326,7 +1347,8 @@ export interface DataApi {
   listEntries(from: IsoDate, to: IsoDate): Promise<Entry[]>;
   /** `tickets` is pasted text; it is split like multi-paste. */
   createEntry(input: EntryInput, tickets: string): Promise<Entry>;
-  updateEntry(id: string, input: EntryInput): Promise<Entry>;
+  /** Change only the parts given. Tauri: `update_entry`. */
+  updateEntry(id: string, changes: EntryChanges): Promise<Entry>;
   /** Add (or with a negative number take away) minutes. */
   addEntryMinutes(id: string, delta: number): Promise<Entry>;
   /**
@@ -1341,7 +1363,7 @@ export interface DataApi {
    */
   logNote(id: string, date: IsoDate, minutes: number): Promise<Entry>;
   /** The entry's notepad, saved as you type (blank clears it). */
-  setEntryNotes(id: string, notes: string): Promise<Entry>;
+  setEntryNotes(id: string, notes: string, was: string | null): Promise<Entry>;
   /**
    * The code an entry gets when none is chosen on it ("Use the usual code"), for the project
    * and category picked on the form. `id` is the entry being edited (null for a new one).
@@ -1385,8 +1407,9 @@ export interface DataApi {
   unbookDayOff(date: IsoDate): Promise<string[]>;
   /** `other` goes into `keep`: time, notepad and tickets (same day only). Tauri: `merge_entries`. */
   mergeEntries(keep: string, other: string): Promise<MergeResult>;
-  /** Undo a merge with what it returned. Tauri: `unmerge_entries`. */
-  unmergeEntries(keep: string, other: string, minutes: number, notes: string | null, moved: string[]): Promise<Entry>;
+  /** Undo a merge with what it returned; `merged` is the notepad right after it, so words written
+   *  since stay. Tauri: `unmerge_entries`. */
+  unmergeEntries(keep: string, other: string, minutes: number, notes: string | null, merged: string | null, moved: string[]): Promise<Entry>;
   deleteEntry(id: string): Promise<void>;
   restoreEntry(id: string): Promise<Entry>;
   addEntryTickets(id: string, text: string): Promise<Entry>;
@@ -1394,7 +1417,7 @@ export interface DataApi {
   /** Tick an entry's ticket done, or mark it still open. Tauri: `ticket_set_done`. */
   ticketSetDone(id: string, done: boolean): Promise<Entry>;
   /** Write an entry ticket's notepad (blank clears it). Tauri: `ticket_set_note`. */
-  ticketSetNote(id: string, note: string): Promise<Entry>;
+  ticketSetNote(id: string, note: string, was: string | null): Promise<Entry>;
   /** Log work: tickets or words plus a time button, on `date`. */
   quickLog(date: IsoDate, text: string, minutes: number, addTo?: boolean | null): Promise<Logged>;
   /**
@@ -1415,12 +1438,22 @@ export interface DataApi {
   /** Log a capture line; it must contain hours. */
   captureLog(text: string, today: IsoDate): Promise<Logged>;
 
+  // ----- typing not saved yet -----
+  // Saves that write a notepad take `was`, the text the screen started from: when something
+  // newer was written since, they fail with `text_changed` and save nothing. null skips that.
+  /** Every draft. Tauri: `drafts`. */
+  drafts(): Promise<Draft[]>;
+  /** Keep typing for a place, in place of what was kept there. Tauri: `keep_draft`. */
+  keepDraft(draft: Draft): Promise<void>;
+  /** Forget a place's draft. Tauri: `drop_draft`. */
+  dropDraft(place: string): Promise<void>;
+
   // ----- Tickets tray -----
   trayDay(date: IsoDate): Promise<TrayDay>;
   trayAdd(date: IsoDate, text: string): Promise<TrayDay>;
   traySetMinutes(id: string, minutes: number): Promise<TrayDay>;
   /** A tray ticket's notepad (blank clears it). */
-  traySetNote(id: string, note: string): Promise<TrayDay>;
+  traySetNote(id: string, note: string, was: string | null): Promise<TrayDay>;
   /** Put a note's words in a tray ticket's notepad (under what's there) and archive the note. */
   noteToTicket(note: string, id: string): Promise<TrayDay>;
   /** Tick a ticket done (also on the earlier days it came back on), or untick it: still open. */
@@ -1617,8 +1650,9 @@ export interface DataApi {
   /** The day's Daily note (titled "Daily · Mon 19 Oct 2026"), or null. Tauri: `daily_note`. */
   dailyNote(date: IsoDate): Promise<Note | null>;
   /** Write the day's Daily note, creating it once something is typed. Tauri: `save_daily_note`. */
-  saveDailyNote(date: IsoDate, body: string): Promise<Note | null>;
-  updateNote(id: string, note: NoteInput): Promise<Note>;
+  saveDailyNote(date: IsoDate, body: string, was: string | null): Promise<Note | null>;
+  /** Change only the parts given; `was` (the body the screen started from) guards the body. */
+  updateNote(id: string, changes: NoteChanges, was?: string | null): Promise<Note>;
   /** Archive, or Bring back. */
   setNoteArchived(id: string, archived: boolean): Promise<void>;
   /** Keep out of auto-archive, or let it move again. */

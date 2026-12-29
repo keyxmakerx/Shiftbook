@@ -37,8 +37,8 @@ use shiftbook_core::week::{week_of, WeekStart};
 use shiftbook_storage::extras::{CodeInput, FieldInput};
 use shiftbook_storage::repo::ListOptionRepository;
 use shiftbook_storage::work::{
-    CarriedTicket, EntryInput, EntryRecord, ProjectInput, QuickLogged, SplitHome, SplitSecond,
-    TrayDay,
+    CarriedTicket, EntryChanges, EntryInput, EntryRecord, ProjectInput, QuickLogged, SplitHome,
+    SplitSecond, TrayDay,
 };
 use shiftbook_storage::SqliteStore;
 use tauri::State;
@@ -249,6 +249,46 @@ impl EntryArgs {
             category: self.category,
             next_step: self.notes,
             timesheet_code_id: opt_id(&self.timesheet_code_id)?,
+        })
+    }
+}
+
+/// Reads a part that may be left out (`None`), empty (`Some(None)`) or set.
+pub(crate) fn given<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(d).map(Some)
+}
+
+/// Changes to an entry: parts left out stay as they are.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct EntryChangeArgs {
+    date: Option<String>,
+    minutes: Option<u32>,
+    description: Option<String>,
+    #[serde(deserialize_with = "given")]
+    project_id: Option<Option<String>>,
+    #[serde(deserialize_with = "given")]
+    recurring_id: Option<Option<String>>,
+    #[serde(deserialize_with = "given")]
+    category: Option<Option<String>>,
+    #[serde(deserialize_with = "given")]
+    timesheet_code_id: Option<Option<String>>,
+}
+
+impl EntryChangeArgs {
+    fn into_changes(self) -> Res<EntryChanges> {
+        Ok(EntryChanges {
+            date: self.date.as_deref().map(date_arg).transpose()?,
+            minutes: self.minutes.map(Minutes),
+            description: self.description,
+            project: self.project_id.as_ref().map(opt_id).transpose()?,
+            recurring: self.recurring_id.as_ref().map(opt_id).transpose()?,
+            category: self.category,
+            timesheet_code_id: self.timesheet_code_id.as_ref().map(opt_id).transpose()?,
         })
     }
 }
@@ -466,16 +506,16 @@ pub async fn create_entry(
     one_entry(&store, owner, rec).await
 }
 
-/// Maps to `DataApi.updateEntry()`.
+/// Maps to `DataApi.updateEntry()`: change only the parts given.
 #[tauri::command]
 pub async fn update_entry(
     s: State<'_, VaultSession>,
     id: String,
-    input: EntryArgs,
+    changes: EntryChangeArgs,
 ) -> Res<EntryView> {
     let (store, owner) = s.data().await?;
     let rec = store
-        .update_entry(owner, id_arg(&id)?, &input.into_input()?)
+        .change_entry(owner, id_arg(&id)?, &changes.into_changes()?)
         .await?;
     one_entry(&store, owner, rec).await
 }
@@ -569,15 +609,19 @@ pub async fn tray_item(s: State<'_, VaultSession>, id: String) -> Res<Option<Tra
         .map(|i| tray_item_view(i, &links)))
 }
 
-/// Maps to `DataApi.setEntryNotes()`: the entry's notepad, saved as you type.
+/// Maps to `DataApi.setEntryNotes()`: the entry's notepad, saved as you type. `was` is the
+/// text the screen started from; newer text is refused with `text_changed`.
 #[tauri::command]
 pub async fn set_entry_notes(
     s: State<'_, VaultSession>,
     id: String,
     notes: String,
+    was: Option<String>,
 ) -> Res<EntryView> {
     let (store, owner) = s.data().await?;
-    let rec = store.set_entry_notes(owner, id_arg(&id)?, &notes).await?;
+    let rec = store
+        .set_entry_notes(owner, id_arg(&id)?, &notes, was.as_deref())
+        .await?;
     one_entry(&store, owner, rec).await
 }
 
@@ -674,6 +718,7 @@ pub async fn unmerge_entries(
     other: String,
     minutes: u32,
     notes: Option<String>,
+    merged: Option<String>,
     moved: Vec<String>,
 ) -> Res<EntryView> {
     let (store, owner) = s.data().await?;
@@ -685,6 +730,7 @@ pub async fn unmerge_entries(
             id_arg(&other)?,
             Minutes(minutes),
             notes.as_deref(),
+            merged.as_deref(),
             &moved,
         )
         .await?;
@@ -742,10 +788,11 @@ pub async fn ticket_set_note(
     s: State<'_, VaultSession>,
     id: String,
     note: String,
+    was: Option<String>,
 ) -> Res<EntryView> {
     let (store, owner) = s.data().await?;
     let rec = store
-        .set_ticket_note(owner, id_arg::<TicketId>(&id)?, &note)
+        .set_ticket_note(owner, id_arg::<TicketId>(&id)?, &note, was.as_deref())
         .await?;
     one_entry(&store, owner, rec).await
 }
@@ -1094,9 +1141,12 @@ pub async fn tray_set_note(
     s: State<'_, VaultSession>,
     id: String,
     note: String,
+    was: Option<String>,
 ) -> Res<TrayDayView> {
     let (store, owner) = s.data().await?;
-    let day = store.tray_set_note(owner, id_arg(&id)?, &note).await?;
+    let day = store
+        .tray_set_note(owner, id_arg(&id)?, &note, was.as_deref())
+        .await?;
     tray_result(&store, owner, day).await
 }
 

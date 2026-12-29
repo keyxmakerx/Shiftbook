@@ -11,6 +11,7 @@
 use shiftbook_core::canvas::CardKind;
 use shiftbook_core::capture::Capture;
 use shiftbook_core::dates::{add_days, format_date, format_timestamp, parse_date};
+use shiftbook_core::drafts::newer_text;
 use shiftbook_core::error::CoreError;
 use shiftbook_core::ids::{
     NoteId, OwnerId, ProjectId, RecurringTaskId, TicketId, TimeEntryId, TimesheetCodeId, TrayItemId,
@@ -122,6 +123,60 @@ impl EntryInput {
             (None, Some(r)) => EntryTarget::Recurring(r),
             (None, None) => EntryTarget::None,
         }
+    }
+}
+
+/// Changes to an entry: only the parts that are set change, so an old copy on a screen never
+/// puts back something changed since (round 28). The notepad has its own save,
+/// [`SqliteStore::set_entry_notes`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EntryChanges {
+    /// The day.
+    pub date: Option<Date>,
+    /// Minutes (ignored on a tray entry).
+    pub minutes: Option<Minutes>,
+    /// What I worked on.
+    pub description: Option<String>,
+    /// Project, or none.
+    pub project: Option<Option<ProjectId>>,
+    /// The repeating thing it belongs to.
+    pub recurring: Option<Option<RecurringTaskId>>,
+    /// Category list value.
+    pub category: Option<Option<String>>,
+    /// Timesheet code override.
+    pub timesheet_code_id: Option<Option<TimesheetCodeId>>,
+}
+
+impl EntryChanges {
+    /// The entry as it should be: `now` with these changes on it.
+    fn onto(&self, now: &TimeEntry) -> EntryInput {
+        let c = self.clone();
+        let (project, recurring) = match now.target {
+            EntryTarget::Project(p) => (Some(p), None),
+            EntryTarget::Recurring(r) => (None, Some(r)),
+            _ => (None, None),
+        };
+        EntryInput {
+            date: c.date.unwrap_or(now.date),
+            minutes: c.minutes.unwrap_or(now.minutes),
+            description: c.description.unwrap_or_else(|| now.description.clone()),
+            project: c.project.unwrap_or(project),
+            recurring: c.recurring.unwrap_or(recurring),
+            category: c.category.unwrap_or_else(|| now.category.clone()),
+            next_step: now.next_step.clone(),
+            timesheet_code_id: c.timesheet_code_id.unwrap_or(now.timesheet_code_id),
+        }
+    }
+}
+
+/// Refuse to write `new` over text the screen never showed. `was` is the text it started from;
+/// `None` writes whatever is there.
+pub(crate) fn not_newer(was: Option<&str>, stored: Option<&str>, new: &str) -> Result<()> {
+    match was {
+        Some(was) if newer_text(was, stored.unwrap_or_default(), new) => {
+            Err(StorageError::TextChanged)
+        }
+        _ => Ok(()),
     }
 }
 
@@ -1457,7 +1512,9 @@ impl SqliteStore {
     }
 
     /// Undo [`Self::merge_entries`]: `other` comes back with the tickets that moved, and
-    /// `keep` gets the time and notepad it had.
+    /// `keep` gets the time and notepad it had. `merged` is the notepad right after the merge:
+    /// when something was written in it since, the notepad stays as it is.
+    #[allow(clippy::too_many_arguments)]
     pub async fn unmerge_entries(
         &self,
         owner: OwnerId,
@@ -1465,13 +1522,20 @@ impl SqliteStore {
         other: TimeEntryId,
         minutes: Minutes,
         notes: Option<&str>,
+        merged: Option<&str>,
         moved: &[TicketId],
     ) -> Result<EntryRecord> {
         if minutes.get() > MAX_ENTRY_MINUTES {
             return Err(CoreError::HoursTooLarge.into());
         }
         let mut tx = self.write_tx().await?;
-        fetch_entry(&mut tx, owner, keep).await?;
+        let (kept, _) = fetch_entry(&mut tx, owner, keep).await?;
+        let written = kept.next_step.as_deref().map(str::trim);
+        let notes = if written == merged.map(str::trim).filter(|n| !n.is_empty()) {
+            notes
+        } else {
+            written
+        };
         let now = now_text();
         let back = sqlx::query(
             "UPDATE time_entries SET deleted_at = NULL, updated_at = $1 WHERE id = $2 \
@@ -1512,9 +1576,28 @@ impl SqliteStore {
         id: TimeEntryId,
         input: &EntryInput,
     ) -> Result<EntryRecord> {
+        self.edit_entry(owner, id, |_| input.clone()).await
+    }
+
+    /// Change only some parts of an entry; the rest stay as they are now, the notepad always.
+    pub async fn change_entry(
+        &self,
+        owner: OwnerId,
+        id: TimeEntryId,
+        changes: &EntryChanges,
+    ) -> Result<EntryRecord> {
+        self.edit_entry(owner, id, |now| changes.onto(now)).await
+    }
+
+    async fn edit_entry(
+        &self,
+        owner: OwnerId,
+        id: TimeEntryId,
+        edit: impl FnOnce(&TimeEntry) -> EntryInput + Send,
+    ) -> Result<EntryRecord> {
         let mut tx = self.write_tx().await?;
         let (current, is_tray) = fetch_entry(&mut tx, owner, id).await?;
-        let mut input = input.clone();
+        let mut input = edit(&current);
         if is_tray {
             input.minutes = current.minutes;
             input.date = current.date;
@@ -1691,15 +1774,18 @@ impl SqliteStore {
     }
 
     /// Save an entry's notepad (its notes; blank clears them). Works on tray roll-ups too.
+    /// With `was`, the text the screen started from, newer text is never written over.
     pub async fn set_entry_notes(
         &self,
         owner: OwnerId,
         id: TimeEntryId,
         notes: &str,
+        was: Option<&str>,
     ) -> Result<EntryRecord> {
-        let notes = clean_notes(notes)?;
         let mut tx = self.write_tx().await?;
-        fetch_entry(&mut tx, owner, id).await?;
+        let (now, _) = fetch_entry(&mut tx, owner, id).await?;
+        not_newer(was, now.next_step.as_deref(), notes)?;
+        let notes = clean_notes(notes)?;
         sqlx::query(
             "UPDATE time_entries SET next_step = $1, updated_at = $2 WHERE id = $3 AND owner_id = $4",
         )
@@ -1866,18 +1952,21 @@ impl SqliteStore {
         ticket: TicketId,
         done: bool,
     ) -> Result<EntryRecord> {
-        self.change_ticket(owner, ticket, Some(done), None).await
+        self.change_ticket(owner, ticket, Some(done), None, None)
+            .await
     }
 
-    /// Write an entry ticket's notepad (blank clears it). Returns the entry.
+    /// Write an entry ticket's notepad (blank clears it). Returns the entry. `was` as in
+    /// [`Self::set_entry_notes`].
     pub async fn set_ticket_note(
         &self,
         owner: OwnerId,
         ticket: TicketId,
         note: &str,
+        was: Option<&str>,
     ) -> Result<EntryRecord> {
-        let note = clean_notes(note)?;
-        self.change_ticket(owner, ticket, None, Some(note)).await
+        self.change_ticket(owner, ticket, None, Some(note), was)
+            .await
     }
 
     async fn change_ticket(
@@ -1885,7 +1974,8 @@ impl SqliteStore {
         owner: OwnerId,
         ticket: TicketId,
         done: Option<bool>,
-        note: Option<Option<String>>,
+        note: Option<&str>,
+        was: Option<&str>,
     ) -> Result<EntryRecord> {
         let mut tx = self.write_tx().await?;
         let entry: Option<String> = sqlx::query_scalar(
@@ -1900,6 +1990,15 @@ impl SqliteStore {
         if is_tray {
             return Err(StorageError::TrayManaged);
         }
+        let note = match note {
+            Some(new) => {
+                let rec = entry_record(&mut tx, owner, entry).await?;
+                let stored = rec.tickets.iter().find(|t| t.id == ticket);
+                not_newer(was, stored.and_then(|t| t.note.as_deref()), new)?;
+                Some(clean_notes(new)?)
+            }
+            None => None,
+        };
         // The ticket's item changes (round 15), so it changes everywhere the ticket appears.
         if let Some(of) = ticket_item(&mut tx, owner, &ticket.to_string()).await? {
             if let Some(done) = done {
@@ -2245,15 +2344,21 @@ impl SqliteStore {
         Ok(day)
     }
 
-    /// Set or clear a tray ticket's notepad (the same notepad on every day it's on).
+    /// Set or clear a tray ticket's notepad (the same notepad on every day it's on). `was` as
+    /// in [`Self::set_entry_notes`].
     pub async fn tray_set_note(
         &self,
         owner: OwnerId,
         id: TrayItemId,
         note: &str,
+        was: Option<&str>,
     ) -> Result<TrayDay> {
-        let note = clean_tray_note(note)?;
         let mut tx = self.write_tx().await?;
+        if was.is_some() {
+            let now = live_tray_item(&mut tx, owner, id).await?;
+            not_newer(was, now.note.as_deref(), note)?;
+        }
+        let note = clean_tray_note(note)?;
         let date = tray_item_date(&mut tx, owner, id, true).await?;
         set_tray_note_in(&mut tx, owner, id, note.as_deref()).await?;
         let day = tray_day_in(&mut tx, owner, date).await?;

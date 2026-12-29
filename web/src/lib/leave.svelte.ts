@@ -5,6 +5,7 @@ import { api } from './api';
 import type { LeaveOffer } from './api';
 import { nowMinutes } from './bell.svelte';
 import { app, onDayView, savePref, selectDay, setView } from './store.svelte';
+import { settleTyping, unsaved } from './typing.svelte';
 import { closeWrapup, wrapupDue } from './wrapupState.svelte';
 
 export const leave = $state<{ open: boolean; offer: LeaveOffer | null; how: 'lock' | 'close'; at: Date }>({
@@ -58,8 +59,8 @@ export async function answerLeave(answer: 'wrapup' | 'go' | 'not-today' | 'stay'
   then?.();
 }
 
-/** Keep the window's close in step: it asks first only while an offer is due. Called once by
- * the shell. */
+/** Keep the window's close in step: it waits for typing to be saved, and asks first only while
+ * an offer is due. Called once by the shell. */
 export function watchLeave(): void {
   let armed = false;
   const arm = (on: boolean) => {
@@ -73,6 +74,11 @@ export function watchLeave(): void {
     // since (app.changed) can make it due.
     void app.changed;
     const maybe = app.ready && wrapupDue() && app.prefs?.wrapupOffered !== app.today;
+    // Typing not saved yet holds the window open just long enough to save it (round 28).
+    if (unsaved.now) {
+      arm(true);
+      return;
+    }
     if (!maybe) {
       arm(false);
       return;
@@ -90,7 +96,7 @@ export function watchLeave(): void {
     const stop = api.onLeaveAsked(() => {
       // The close used the guard up, so a second close always goes through.
       armed = false;
-      void ask().then((offer) => {
+      void settleTyping().then(ask).then((offer) => {
         if (offer && !leave.open) show(offer, 'close', () => void api.closeWindow());
         else if (!leave.open) void api.closeWindow();
       });

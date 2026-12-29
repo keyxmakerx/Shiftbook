@@ -39,6 +39,8 @@ import type {
   CustomValue,
   DataApi,
   Entry,
+  Draft,
+  EntryChanges,
   EntryInput,
   FieldInput,
   GroupBy,
@@ -66,6 +68,7 @@ import type {
   CheckLine,
   MopFile,
   MopImport,
+  NoteChanges,
   NoteInput,
   NoteKind,
   NoteList,
@@ -194,11 +197,11 @@ export class TauriApi implements DataApi {
   createEntry(input: EntryInput, tickets: string): Promise<Entry> {
     return call('create_entry', { input, tickets });
   }
-  updateEntry(id: string, input: EntryInput): Promise<Entry> {
-    return call('update_entry', { id, input });
+  updateEntry(id: string, changes: EntryChanges): Promise<Entry> {
+    return call('update_entry', { id, changes });
   }
-  setEntryNotes(id: string, notes: string): Promise<Entry> {
-    return call('set_entry_notes', { id, notes });
+  setEntryNotes(id: string, notes: string, was: string | null): Promise<Entry> {
+    return call('set_entry_notes', { id, notes, was });
   }
   usualCode(
     id: string | null,
@@ -256,8 +259,8 @@ export class TauriApi implements DataApi {
   mergeEntries(keep: string, other: string): Promise<MergeResult> {
     return call('merge_entries', { keep, other });
   }
-  unmergeEntries(keep: string, other: string, minutes: number, notes: string | null, moved: string[]): Promise<Entry> {
-    return call('unmerge_entries', { keep, other, minutes, notes, moved });
+  unmergeEntries(keep: string, other: string, minutes: number, notes: string | null, merged: string | null, moved: string[]): Promise<Entry> {
+    return call('unmerge_entries', { keep, other, minutes, notes, merged, moved });
   }
   deleteEntry(id: string): Promise<void> {
     return call('delete_entry', { id });
@@ -273,8 +276,8 @@ export class TauriApi implements DataApi {
   }  ticketSetDone(id: string, done: boolean): Promise<Entry> {
     return call('ticket_set_done', { id, done });
   }
-  ticketSetNote(id: string, note: string): Promise<Entry> {
-    return call('ticket_set_note', { id, note });
+  ticketSetNote(id: string, note: string, was: string | null): Promise<Entry> {
+    return call('ticket_set_note', { id, note, was });
   }
 
   quickLog(date: IsoDate, text: string, minutes: number, addTo: boolean | null = null): Promise<Logged> {
@@ -300,6 +303,16 @@ export class TauriApi implements DataApi {
     return call('capture_log', { text, today });
   }
 
+  drafts(): Promise<Draft[]> {
+    return call('drafts');
+  }
+  keepDraft(draft: Draft): Promise<void> {
+    return call('keep_draft', { ...draft });
+  }
+  dropDraft(place: string): Promise<void> {
+    return call('drop_draft', { place });
+  }
+
   trayDay(date: IsoDate): Promise<TrayDay> {
     return call('tray_day', { date });
   }
@@ -309,8 +322,8 @@ export class TauriApi implements DataApi {
   traySetMinutes(id: string, minutes: number): Promise<TrayDay> {
     return call('tray_set_minutes', { id, minutes });
   }
-  traySetNote(id: string, note: string): Promise<TrayDay> {
-    return call('tray_set_note', { id, note });
+  traySetNote(id: string, note: string, was: string | null): Promise<TrayDay> {
+    return call('tray_set_note', { id, note, was });
   }
   noteToTicket(note: string, id: string): Promise<TrayDay> {
     return call('note_to_ticket', { note, id });
@@ -565,11 +578,11 @@ export class TauriApi implements DataApi {
   dailyNote(date: IsoDate): Promise<Note | null> {
     return call('daily_note', { date });
   }
-  saveDailyNote(date: IsoDate, body: string): Promise<Note | null> {
-    return call('save_daily_note', { date, body });
+  saveDailyNote(date: IsoDate, body: string, was: string | null): Promise<Note | null> {
+    return call('save_daily_note', { date, body, was });
   }
-  updateNote(id: string, note: NoteInput): Promise<Note> {
-    return call('update_note', { id, note });
+  updateNote(id: string, changes: NoteChanges, was: string | null = null): Promise<Note> {
+    return call('update_note', { id, changes, was });
   }
   setNoteArchived(id: string, archived: boolean): Promise<void> {
     return call('set_note_archived', { id, archived });

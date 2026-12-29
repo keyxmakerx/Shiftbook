@@ -22,6 +22,7 @@ import { tabsFor, viewsFor, type SettingsSection, type View } from './keys';
 import { errorMessage } from './messages';
 import { useMopWord } from './notes';
 import { setMotion } from './motion';
+import { track } from './pending';
 import { toast } from './toast.svelte';
 import { hasTimesheet, wordsFor, type Words } from './words';
 import { DEFAULT_TIME_BUTTONS } from './api/generated/constants';
@@ -117,7 +118,7 @@ export function ticketTimes(): number[] {
 /** Run an API call; on failure show a plain message and resolve undefined. */
 export async function attempt<T>(work: () => Promise<T>): Promise<T | undefined> {
   try {
-    return await work();
+    return await track(work());
   } catch (e) {
     toast(errorMessage(e));
     return undefined;

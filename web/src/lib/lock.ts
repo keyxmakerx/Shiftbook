@@ -1,20 +1,14 @@
 import { api } from './api';
 import { clearCopiedSecret } from './clipboard';
-
-const beforeLock: (() => Promise<void>)[] = [];
-
-/** Run `save` just before locking (for example text still being typed). */
-export function onBeforeLock(save: () => Promise<void>): void {
-  beforeLock.push(save);
-}
+import { settleTyping } from './typing.svelte';
 
 /**
- * Lock now: empty the clipboard if we copied a secret, ask the app to close the data
+ * Lock now: save what is still being typed, empty the clipboard if we copied a secret, ask the app to close the data
  * file and forget the key, then reload the page so nothing decrypted stays in memory.
  * The page reloads even if the lock call fails; the unlock screen shows the real state.
  */
 export async function lockAndReload(): Promise<void> {
-  for (const save of beforeLock) await save().catch(() => undefined);
+  await settleTyping().catch(() => undefined);
   await clearCopiedSecret();
   try {
     await api.lock();

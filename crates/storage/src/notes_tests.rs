@@ -6,8 +6,9 @@ use time::macros::datetime;
 use time::Duration;
 
 use crate::db::{database_path, open_encrypted, test_dek};
+use crate::drafts::Draft;
 use crate::fsutil::test_dir::TestDir;
-use crate::notes::NoteInput;
+use crate::notes::{NoteChanges, NoteInput};
 use crate::test_rt::block_on;
 use crate::{SqliteStore, StorageError};
 
@@ -277,5 +278,65 @@ fn ticks_are_kept_cleaned_and_cleared() {
         ));
         let n = s.set_note_ticks(me, n.id, &[]).await.unwrap();
         assert!(n.ticks.is_empty());
+    });
+}
+
+#[test]
+fn a_change_sends_only_its_part() {
+    let dir = TestDir::new("notes-changes");
+    block_on(async {
+        let (s, me, _) = setup(&dir).await;
+        let mut first = note(NoteKind::Jot, "Printer", "one");
+        first.tags = "office".into();
+        let n = s.create_note(me, &first).await.unwrap();
+        let body = |b: &str| NoteChanges {
+            body: Some(b.into()),
+            ..NoteChanges::default()
+        };
+        s.change_note(me, n.id, &body("one two"), Some("one"))
+            .await
+            .unwrap();
+        // Changing its kind from an old copy leaves the newer words alone.
+        let kind = NoteChanges {
+            kind: Some(NoteKind::Meeting),
+            ..NoteChanges::default()
+        };
+        let now = s.change_note(me, n.id, &kind, None).await.unwrap();
+        assert_eq!(
+            (now.kind, now.body.as_str()),
+            (NoteKind::Meeting, "one two")
+        );
+        assert_eq!((now.title.as_str(), now.tags.len()), ("Printer", 1));
+        // Writing from an old copy is refused, and nothing is changed.
+        let refused = s.change_note(me, n.id, &body("old"), Some("one")).await;
+        assert!(matches!(refused, Err(StorageError::TextChanged)));
+        assert_eq!(s.get_note(me, n.id).await.unwrap().body, "one two");
+    });
+}
+
+#[test]
+fn drafts_are_kept_one_per_place() {
+    let dir = TestDir::new("drafts");
+    block_on(async {
+        let (s, me, other) = setup(&dir).await;
+        let draft = |body: &str, was: Option<&str>| Draft {
+            place: "note:1".into(),
+            title: "Printer".into(),
+            body: body.into(),
+            was: was.map(Into::into),
+        };
+        s.keep_draft(me, &draft("one", None)).await.unwrap();
+        s.keep_draft(me, &draft("one two", Some("old")))
+            .await
+            .unwrap();
+        assert_eq!(s.drafts(me).await.unwrap(), [draft("one two", Some("old"))]);
+        assert!(s.drafts(other).await.unwrap().is_empty());
+        s.drop_draft(other, "note:1").await.unwrap();
+        assert_eq!(s.drafts(me).await.unwrap().len(), 1);
+        // A blank box has nothing to keep; a notepad that was emptied does.
+        s.keep_draft(me, &draft("", Some("old"))).await.unwrap();
+        assert_eq!(s.drafts(me).await.unwrap().len(), 1);
+        s.keep_draft(me, &draft(" ", None)).await.unwrap();
+        assert!(s.drafts(me).await.unwrap().is_empty());
     });
 }

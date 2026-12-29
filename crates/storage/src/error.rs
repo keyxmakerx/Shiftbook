@@ -39,6 +39,9 @@ pub enum StorageError {
     /// The tray's roll-up entry gets its time and tickets from the tray.
     #[error("This entry's time and tickets come from the Tickets tray.")]
     TrayManaged,
+    /// The text was changed somewhere else since the screen showed it, so nothing was saved.
+    #[error("This was changed somewhere else since you opened it.")]
+    TextChanged,
     /// The record doesn't exist (or belongs to someone else).
     #[error("That item no longer exists.")]
     NotFound,

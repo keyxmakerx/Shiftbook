@@ -5,8 +5,11 @@
   // saves as you type, and keeps earlier versions). On the right, what links to it and the
   // tickets whose notepad mentions it. Rules (links, the tree, versions) are in
   // crates/core/src/wiki.rs.
-  import { onDestroy, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { tabIndent } from '../lib/indent';
+  import { NoteBoxes, notePage } from '../lib/pages.svelte';
+  import { Typing, type Page } from '../lib/typing.svelte';
+  import TypingState from '../components/TypingState.svelte';
   import Icon from '../components/Icon.svelte';
   import { api } from '../lib/api';
   import type { Note, NoteVersion, WikiList, WikiPage, WikiRow } from '../lib/api';
@@ -21,15 +24,12 @@
   import WikiText from '../components/WikiText.svelte';
   import { sawPage } from '../lib/recent.svelte';
 
-  const SAVE_AFTER_MS = 700;
-
   let list = $state<WikiList>({ spaces: [], loose: [], templates: [] });
   let page = $state<WikiPage | null>(null);
   let editing = $state(false);
-  let title = $state('');
-  let body = $state('');
+  const boxes = new NoteBoxes();
+  const typing = new Typing().attach();
   let find = $state('');
-  let timer: ReturnType<typeof setTimeout> | null = null;
   let versions = $state<NoteVersion[] | null>(null);
   let shownVersion = $state<NoteVersion | null>(null);
   let naming = $state<{ id: string | null; name: string } | null>(null);
@@ -45,14 +45,15 @@
   }
 
   async function open(id: string, edit = false) {
-    await flush();
+    await typing.leave();
     const p = await attempt(() => api.wikiPage(id));
     if (!p) return;
     page = p;
     sawPage(p.note);
-    title = p.note.title;
-    body = p.note.body;
-    editing = edit;
+    boxes.show(p.note);
+    typing.open(pageOf(p.note), p.note.body);
+    // Words not saved yet show in the editor.
+    editing = edit || typing.waiting || typing.clash !== null;
     versions = null;
     shownVersion = null;
     moving = null;
@@ -78,34 +79,26 @@
     void app.changed;
     untrack(() => {
       void loadList();
-      if (page && !editing) void attempt(() => api.wikiPage(page!.note.id)).then((p) => p && (page = p));
+      if (page && !editing) void attempt(() => api.wikiPage(page!.note.id)).then((p) => {
+        if (!p || editing || page?.note.id !== p.note.id) return;
+        page = p;
+        boxes.follow(p.note);
+      });
     });
   });
 
-  function typed() {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void flush(), SAVE_AFTER_MS);
+  function pageOf(n: Note): Page {
+    const saved = (now: Note) => {
+      if (page?.note.id !== now.id) return;
+      const was = page.note.title;
+      page = { ...page, note: now };
+      if (now.title !== was) void loadList();
+    };
+    return notePage(n.id, () => n.title, boxes, saved);
   }
-
-  /** Save what's typed, if it changed. */
-  async function flush() {
-    if (timer) clearTimeout(timer);
-    timer = null;
-    const p = page;
-    if (!p || (title === p.note.title && body === p.note.body)) return;
-    const n = p.note;
-    const saved = await attempt(() =>
-      api.updateNote(n.id, { kind: n.kind, title, body, projectId: n.projectId, tags: n.tags.join(', ') }),
-    );
-    if (!saved || page?.note.id !== n.id) return;
-    page = { ...page, note: saved };
-    if (saved.title !== n.title) void loadList();
-  }
-
-  onDestroy(() => void flush());
 
   async function done() {
-    await flush();
+    await typing.save();
     editing = false;
     if (page) await open(page.note.id);
   }
@@ -261,7 +254,7 @@
 
   async function showVersions() {
     if (!page) return;
-    await flush();
+    await typing.save();
     versions = (await attempt(() => api.noteVersions(page!.note.id))) ?? [];
     shownVersion = versions[0] ?? null;
   }
@@ -270,7 +263,7 @@
     if (!page) return;
     const n: Note = page.note;
     const saved = await attempt(() =>
-      api.updateNote(n.id, { kind: n.kind, title: v.title, body: v.body, projectId: n.projectId, tags: n.tags.join(', ') }),
+      api.updateNote(n.id, { title: v.title, body: v.body }, n.body),
     );
     if (!saved) return;
     versions = null;
@@ -295,7 +288,7 @@
                   { label: 'Move up', icon: 'up' as const, act: () => void nudge(-1) },
                   { label: 'Move down', icon: 'down' as const, act: () => void nudge(1) },
                 ]),
-            ...(isTemplate ? [] : [{ label: 'Save as template', icon: 'copy' as const, act: () => void flush().then(() => saveAsTemplate(page?.note ?? p.note)) }]),
+            ...(isTemplate ? [] : [{ label: 'Save as template', icon: 'copy' as const, act: () => void typing.save().then(() => saveAsTemplate(page?.note ?? p.note)) }]),
             { label: `Earlier versions (${p.versions})`, icon: 'restore', act: () => void showVersions() },
             { label: 'Open in a window', icon: 'expand', act: () => openWindow('note', p.note.id) },
             {
@@ -481,11 +474,12 @@
       {/if}
 
       {#if editing}
-        <input class="title-in" bind:value={title} oninput={typed} aria-label="Page title" />
+        <input class="title-in" bind:value={boxes.now.title} oninput={() => typing.typed()} onblur={() => void typing.save()} aria-label="Page title" />
         <p class="meta">
           Saves as you type. Type <code>[[</code> and a page's title to link it{isTemplate ? ', and {{name}} for a blank to fill in each time' : ''}.
         </p>
-        <textarea use:tabIndent class="body-in" bind:value={body} oninput={typed} onblur={() => void flush()} use:focusNow aria-label="Page text" spellcheck="true"></textarea>
+        <textarea use:tabIndent class="body-in" bind:value={typing.text} oninput={() => typing.typed()} onblur={() => void typing.save()} use:focusNow aria-label="Page text" spellcheck="true"></textarea>
+        <p class="meta"><TypingState {typing} idle="Saves as you type" /></p>
       {:else}
         <h1>
           {page.note.title}

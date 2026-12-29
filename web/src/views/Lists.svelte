@@ -7,6 +7,7 @@
   import { api } from '../lib/api';
   import type { ShopList } from '../lib/api';
   import { attempt } from '../lib/store.svelte';
+  import { keepBox } from '../lib/drafts.svelte';
   import { toast } from '../lib/toast.svelte';
 
   let lists = $state<ShopList[]>([]);
@@ -21,6 +22,14 @@
   onMount(async () => {
     lists = (await attempt(() => api.lists())) ?? [];
   });
+
+  // Items typed but not added yet, for each list, and a new list's name.
+  keepBox(
+    () => (open ? `box:list:${open.id}` : null),
+    () => adding,
+    (kept) => (adding = kept),
+  );
+  keepBox('box:new-list', () => newTitle, (kept) => (newTitle = kept));
 
   function put(l: ShopList) {
     const i = lists.findIndex((x) => x.id === l.id);
