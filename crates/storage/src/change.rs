@@ -8,7 +8,7 @@ use shiftbook_core::change::{
     join_tick_times, parse_tick_times, run_times, set_seen, tick_times, MopStatus, Seen, TickTimes,
 };
 use shiftbook_core::dates::{format_date, format_timestamp, parse_date};
-use shiftbook_core::ids::{NoteId, OwnerId, ProjectId};
+use shiftbook_core::ids::{ItemId, NoteId, OwnerId, ProjectId};
 use shiftbook_core::model::Note;
 use shiftbook_core::mop::{clean_values, fill_blanks, filled_title};
 use shiftbook_core::notes::{join_tags, NoteKind};
@@ -44,6 +44,13 @@ pub enum MopFrom {
     },
     /// A wiki page, copied in so the page stays as it is.
     Page(NoteId),
+    /// A file's words, copied in (checked and tidied by `shiftbook_core::mop::import_text`).
+    File {
+        /// What to call the MOP.
+        title: String,
+        /// The words.
+        body: String,
+    },
     /// Nothing yet, with this title.
     Blank(String),
 }
@@ -55,8 +62,10 @@ pub struct MopRun {
     pub mop: Uuid,
     /// Its title.
     pub title: String,
-    /// The ticket it's on.
+    /// The ticket it's on (the first one, when it covers several).
     pub ticket: String,
+    /// The other tickets it covers, in the order they were added.
+    pub also: Vec<String>,
     /// The template it was made from, if any.
     pub template: Option<Uuid>,
     /// Where it stands.
@@ -101,6 +110,7 @@ fn run_from_row(row: &SqliteRow) -> Result<MopRun> {
         mop: parse_uuid(row.try_get("id")?)?,
         title: row.try_get("title")?,
         ticket: row.try_get("number")?,
+        also: Vec::new(),
         template: opt_uuid(row.try_get("template_id")?)?,
         status: status
             .parse()
@@ -124,9 +134,25 @@ pub(crate) fn one_ticket(ticket: &str) -> Result<String> {
     }
 }
 
-/// Put a MOP on `number`'s ticket, making the ticket if it isn't there. A ticket on no day
-/// (made just now, or taken off every day) has no card anywhere, so the MOP would have
-/// nowhere to show: it goes on `today`'s Tickets tray in the same step. True when it did.
+/// A ticket on no day (made just now, or taken off every day) has no card anywhere, so a MOP
+/// on it would have nowhere to show: put it on `today`'s Tickets tray. True when it did.
+async fn show_ticket(
+    tx: &mut SqliteConnection,
+    owner: OwnerId,
+    item: ItemId,
+    number: &str,
+    today: Date,
+) -> Result<bool> {
+    let added = newest_day(&mut *tx, owner, item).await?.is_none();
+    if added {
+        insert_tray_row(&mut *tx, owner, today, number).await?;
+        sync_tray(&mut *tx, owner, today).await?;
+    }
+    Ok(added)
+}
+
+/// Put a MOP on `number`'s ticket, making the ticket if it isn't there. True when the ticket
+/// also went on `today`'s tray (see [`show_ticket`]).
 async fn put_on_ticket(
     tx: &mut SqliteConnection,
     owner: OwnerId,
@@ -150,12 +176,7 @@ async fn put_on_ticket(
     .bind(&now)
     .execute(&mut *tx)
     .await?;
-    let added = newest_day(&mut *tx, owner, item.id).await?.is_none();
-    if added {
-        insert_tray_row(&mut *tx, owner, today, number).await?;
-        sync_tray(&mut *tx, owner, today).await?;
-    }
-    Ok(added)
+    show_ticket(tx, owner, item.id, number, today).await
 }
 
 macro_rules! run_select {
@@ -234,6 +255,17 @@ impl SqliteStore {
                 };
                 (input, None)
             }
+            MopFrom::File { title, body } => {
+                let input = NoteInput {
+                    kind: NoteKind::Mop,
+                    title,
+                    body,
+                    project,
+                    tags: String::new(),
+                    template: false,
+                };
+                (input, None)
+            }
             MopFrom::Blank(title) => {
                 let title = if title.trim().is_empty() {
                     format!("MOP for {number}")
@@ -289,14 +321,23 @@ impl SqliteStore {
     pub async fn mop_runs(&self, owner: OwnerId, ticket: Option<&str>) -> Result<Vec<MopRun>> {
         let rows = sqlx::query(concat!(
             run_select!(),
-            " AND ($2 IS NULL OR lower(i.number) = lower($2)) \
+            " AND ($2 IS NULL OR lower(i.number) = lower($2) OR r.id IN \
+             (SELECT x.mop_id FROM mop_tickets x JOIN items xi ON xi.id = x.item_id \
+             WHERE x.owner_id = $1 AND x.deleted_at IS NULL AND lower(xi.number) = lower($2))) \
              ORDER BY r.created_at DESC, r.id DESC"
         ))
         .bind(owner.to_string())
         .bind(ticket.map(str::trim))
         .fetch_all(&self.pool)
         .await?;
-        rows.iter().map(run_from_row).collect()
+        let mut also = self.mop_other_tickets(owner).await?;
+        rows.iter()
+            .map(|row| {
+                let mut run = run_from_row(row)?;
+                run.also = also.remove(&run.mop).unwrap_or_default();
+                Ok(run)
+            })
+            .collect()
     }
 
     /// One MOP's run (`None` for a note that isn't a MOP on a ticket).
@@ -306,7 +347,88 @@ impl SqliteStore {
             .bind(mop.to_string())
             .fetch_optional(&self.pool)
             .await?;
-        row.as_ref().map(run_from_row).transpose()
+        let Some(mut run) = row.as_ref().map(run_from_row).transpose()? else {
+            return Ok(None);
+        };
+        run.also = self
+            .mop_other_tickets(owner)
+            .await?
+            .remove(&run.mop)
+            .unwrap_or_default();
+        Ok(Some(run))
+    }
+
+    /// The tickets each MOP covers besides its main one, in the order they were added.
+    async fn mop_other_tickets(&self, owner: OwnerId) -> Result<HashMap<Uuid, Vec<String>>> {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT x.mop_id, i.number FROM mop_tickets x JOIN items i ON i.id = x.item_id \
+             WHERE x.owner_id = $1 AND x.deleted_at IS NULL ORDER BY x.updated_at, x.id",
+        )
+        .bind(owner.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        let mut out: HashMap<Uuid, Vec<String>> = HashMap::new();
+        for (mop, number) in rows {
+            out.entry(parse_uuid(&mop)?).or_default().push(number);
+        }
+        Ok(out)
+    }
+
+    /// Put a MOP that is already on a ticket on more tickets too (one number or several, as
+    /// typed). It stays one MOP with one run. Tickets it already covers are left alone. True
+    /// when any of them was on no day and went on `today`'s Tickets tray.
+    pub async fn add_mop_tickets(
+        &self,
+        owner: OwnerId,
+        mop: NoteId,
+        tickets: &str,
+        today: Date,
+    ) -> Result<bool> {
+        let run = self
+            .mop_run(owner, mop)
+            .await?
+            .ok_or(StorageError::NotFound)?;
+        let has: Vec<String> = std::iter::once(run.ticket).chain(run.also).collect();
+        let mut tx = self.write_tx().await?;
+        let mut added = false;
+        for number in new_tray_tickets(&has, tickets)? {
+            let item = item_for_number(&mut tx, owner, &number).await?;
+            let now = now_text();
+            sqlx::query(
+                "INSERT INTO mop_tickets (id, owner_id, mop_id, item_id, created_at, updated_at, \
+                 deleted_at) VALUES ($1, $2, $3, $4, $5, $5, NULL) \
+                 ON CONFLICT (mop_id, item_id) DO UPDATE SET deleted_at = NULL, updated_at = $5",
+            )
+            .bind(Uuid::now_v7().to_string())
+            .bind(owner.to_string())
+            .bind(mop.to_string())
+            .bind(item.id.to_string())
+            .bind(&now)
+            .execute(&mut *tx)
+            .await?;
+            added |= show_ticket(&mut tx, owner, item.id, &number, today).await?;
+        }
+        tx.commit().await?;
+        Ok(added)
+    }
+
+    /// Take a MOP off one of the other tickets it covers. Its main ticket stays.
+    pub async fn drop_mop_ticket(&self, owner: OwnerId, mop: NoteId, ticket: &str) -> Result<()> {
+        let done = sqlx::query(
+            "UPDATE mop_tickets SET deleted_at = $1, updated_at = $1 WHERE owner_id = $2 \
+             AND mop_id = $3 AND deleted_at IS NULL AND item_id IN \
+             (SELECT id FROM items WHERE owner_id = $2 AND lower(number) = lower($4))",
+        )
+        .bind(now_text())
+        .bind(owner.to_string())
+        .bind(mop.to_string())
+        .bind(ticket.trim())
+        .execute(&self.pool)
+        .await?;
+        if done.rows_affected() == 0 {
+            return Err(StorageError::NotFound);
+        }
+        Ok(())
     }
 
     /// Set where a MOP stands. Its start and finish follow

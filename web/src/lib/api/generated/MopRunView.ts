@@ -6,7 +6,11 @@ import type { TickTimeView } from "./TickTimeView";
 /**
  * A MOP on a ticket.
  */
-export type MopRunView = { mopId: string, title: string, ticket: string, templateId: string | null, status: MopStatus, 
+export type MopRunView = { mopId: string, title: string, ticket: string, 
+/**
+ * The other tickets it covers.
+ */
+also: Array<string>, templateId: string | null, status: MopStatus, 
 /**
  * The change window's day, `YYYY-MM-DD`.
  */

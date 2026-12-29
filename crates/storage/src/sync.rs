@@ -308,9 +308,12 @@ pub async fn merge_backup(
             table.columns.len() + 1
         );
 
-        let item_at = matches!(name.as_str(), "ticket_tray" | "tickets")
-            .then(|| at("item_id"))
-            .flatten();
+        let item_at = matches!(
+            name.as_str(),
+            "ticket_tray" | "tickets" | "mop_runs" | "mop_tickets"
+        )
+        .then(|| at("item_id"))
+        .flatten();
         let owner_at = at("owner_id");
         for row in &table.rows {
             let Some(id) = row[id_at].as_str() else {
@@ -940,6 +943,42 @@ mod tests {
             crate::items::assert_in_step(&phone.store, phone.me).await;
             let again = merge_backup(&phone.store, &back, None, true).await.unwrap();
             assert!(again.nothing_new(), "{again:?}");
+        });
+    }
+
+    /// A MOP's tickets follow it to the other device, also when that device made its own item
+    /// for the same numbers.
+    #[test]
+    fn a_mop_keeps_every_ticket_it_covers() {
+        block_on(async {
+            let (computer, phone, _) = paired().await;
+            let day = date!(2026 - 10 - 27);
+            for d in [&computer, &phone] {
+                for ticket in ["CHG777", "CHG778"] {
+                    d.store.tray_add(d.me, day, ticket).await.unwrap();
+                }
+            }
+            let from = crate::change::MopFrom::Blank("Swap".into());
+            let mop = phone
+                .store
+                .attach_mop(phone.me, "CHG777", from, day)
+                .await
+                .unwrap();
+            phone
+                .store
+                .add_mop_tickets(phone.me, mop.id, "CHG778 CHG779", day)
+                .await
+                .unwrap();
+            let file = swap(&phone, &computer).await;
+            merge_backup(&computer.store, &file, None, true)
+                .await
+                .unwrap();
+            let run = computer.store.mop_run(computer.me, mop.id).await.unwrap();
+            let run = run.unwrap();
+            assert_eq!(run.ticket, "CHG777");
+            let mut also = run.also;
+            also.sort();
+            assert_eq!(also, ["CHG778", "CHG779"]);
         });
     }
 

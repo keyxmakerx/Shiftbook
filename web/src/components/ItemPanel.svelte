@@ -25,7 +25,7 @@
   import Icon from './Icon.svelte';
   import WikiLinks from './WikiLinks.svelte';
   import MopChip from './MopChip.svelte';
-  import { mopFor, openMop, STATUS_WORD } from '../lib/mops.svelte';
+  import { attachMop, mopsMenu, mopsOn, openMop, STATUS_WORD } from '../lib/mops.svelte';
   import TicketChip from './TicketChip.svelte';
 
   let {
@@ -268,11 +268,23 @@
         {tray.done ? 'Done' : 'Still open'}
       </button>
       <!-- Its MOP in one click: open it, or pull a template for it (owner ask). -->
-      {@const run = mopFor(tray.ticket)}
-      <button type="button" class="act" title={run ? `Open the MOP for ${tray.ticket}` : `Pick a MOP template for ${tray.ticket}`} onclick={() => openMop(tray.ticket)}>
+      {@const runs = mopsOn(tray.ticket)}
+      {@const run = runs[0]}
+      <button
+        type="button"
+        class="act"
+        title={runs.length > 1 ? `Pick one of ${tray.ticket}'s MOPs to open` : run ? `Open the MOP for ${tray.ticket}` : `Pick a MOP template for ${tray.ticket}`}
+        aria-haspopup={runs.length > 1 ? 'menu' : undefined}
+        onclick={(e) => (runs.length > 1 ? openMenu(e.currentTarget, mopsMenu(tray.ticket)) : openMop(tray.ticket))}
+      >
         <Icon name="book" size={15} />
-        {run ? `MOP · ${STATUS_WORD[run.status]}` : 'Use a template'}
+        {runs.length > 1 ? `${runs.length} MOPs` : run ? `MOP · ${STATUS_WORD[run.status]}` : 'Use a template'}
       </button>
+      {#if runs.length === 1}
+        <button type="button" class="act" title="Attach another MOP to {tray.ticket}" onclick={() => attachMop(tray.ticket)}>
+          <Icon name="plus" size={15} />Another MOP
+        </button>
+      {/if}
     {/if}
     {#if !tray?.done || followDay}
       <button

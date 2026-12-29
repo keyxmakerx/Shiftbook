@@ -364,8 +364,8 @@ pub fn mop_checklist(text: String, ticks: Vec<String>) -> Vec<mop::CheckLine> {
 /// A file dropped or picked to bring in as a MOP (read as text by the webview).
 #[derive(Debug, Clone, Deserialize)]
 pub struct MopFile {
-    name: String,
-    text: String,
+    pub(crate) name: String,
+    pub(crate) text: String,
     template: bool,
 }
 
@@ -374,8 +374,8 @@ pub struct MopFile {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct SkippedFile {
-    name: String,
-    why: String,
+    pub(crate) name: String,
+    pub(crate) why: String,
 }
 
 /// What bringing MOP files in did.
@@ -384,9 +384,9 @@ pub struct SkippedFile {
 #[serde(rename_all = "camelCase")]
 pub struct MopImport {
     /// The new MOPs and templates, in the order given.
-    made: Vec<NoteView>,
+    pub(crate) made: Vec<NoteView>,
     /// Files left out.
-    skipped: Vec<SkippedFile>,
+    pub(crate) skipped: Vec<SkippedFile>,
 }
 
 /// Most files brought in at once.

@@ -154,6 +154,11 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "typing not saved yet",
         include_str!("../migrations/0029_drafts.sql"),
     ),
+    (
+        30,
+        "one MOP for several tickets",
+        include_str!("../migrations/0030_mop_tickets.sql"),
+    ),
 ];
 
 fn migrator() -> Migrator {
@@ -503,6 +508,7 @@ mod tests {
                     "list_options",
                     "meeting_series",
                     "mop_runs",
+                    "mop_tickets",
                     "next_up_items",
                     "note_versions",
                     "notes",

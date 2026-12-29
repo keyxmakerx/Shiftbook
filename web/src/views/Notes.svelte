@@ -20,6 +20,7 @@
   import { NEW_PROJECT, NEW_PROJECT_VALUE, newProject } from '../lib/newProject';
   import { logNoteSection } from '../lib/noteActions';
   import { app, attempt, openWiki, projectColor, projectName, words } from '../lib/store.svelte';
+  import { runTickets } from '../lib/mop';
   import { mops, openMopWindow, STATUS_WORD } from '../lib/mops.svelte';
   import { goToTicket } from '../lib/ticketFind';
   import { toast } from '../lib/toast.svelte';
@@ -341,9 +342,11 @@
           <span class="lbl">{KIND_LABEL.mop}</span>
           {#if run}
             <span>on</span>
-            <button type="button" class="btn slim" title="Show {run.ticket} on the Tickets page" onclick={() => void goToTicket(run.ticket)}>
-              <Icon name="ticket" size={14} />{run.ticket}
-            </button>
+            {#each runTickets(run) as t (t)}
+              <button type="button" class="btn slim" title="Show {t} on the Tickets page" onclick={() => void goToTicket(t)}>
+                <Icon name="ticket" size={14} />{t}
+              </button>
+            {/each}
           {/if}
           <span class="grow"></span>
           <button type="button" class="btn slim" title="Open it in a window of its own" onclick={() => current && openMopWindow(current.id)}>

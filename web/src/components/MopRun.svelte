@@ -14,6 +14,7 @@
   import { api } from '../lib/api';
   import type { CheckLine, ItemSummary, MopRun, MopStatus, Note } from '../lib/api';
   import { refreshBell } from '../lib/bell.svelte';
+  import { runTickets } from '../lib/mop';
   import { refreshMops } from '../lib/mops.svelte';
   import { focusNow } from '../lib/focus';
   import { fmtMinutes } from '../lib/format';
@@ -54,10 +55,12 @@
   let windowEdit = $state<{ on: string; at: string } | null>(null);
   /** The ticket number typed for a MOP that isn't on a ticket yet. */
   let ticketIn = $state('');
+  /** More tickets this MOP covers, being typed; null while the box is closed. */
+  let moreIn = $state<string | null>(null);
   /** Done was pressed with this many steps not ticked: the strip asks first. */
   let asking = $state<number | null>(null);
   /** The run was just finished here: what's left to offer, and what has been done. */
-  let closing = $state<{ item: ItemSummary | null; ticked: boolean; logged: boolean; copied: boolean } | null>(null);
+  let closing = $state<{ items: ItemSummary[]; ticked: string[]; logged: boolean; copied: boolean } | null>(null);
   /** The step whose "what I saw" box is open (its tick key), and what's typed in it. */
   let seeing = $state<string | null>(null);
   let sawText = $state('');
@@ -147,9 +150,9 @@
     if (status === 'running') mode = 'run';
     // A finished run offers what closes it out: its ticket, the time, the run log.
     if (status === 'done' || status === 'backed_out') {
-      const ticket = run.ticket;
-      const item = (await attempt(() => api.items([ticket])))?.[0] ?? null;
-      closing = { item, ticked: false, logged: false, copied: false };
+      const tickets = runTickets(run);
+      const items = (await attempt(() => api.items(tickets))) ?? [];
+      closing = { items, ticked: [], logged: false, copied: false };
     } else {
       closing = null;
     }
@@ -161,12 +164,10 @@
     );
   }
 
-  async function tickTicketDone() {
-    const item = closing?.item;
-    if (!closing || !item) return;
+  async function tickTicketDone(item: ItemSummary) {
     const set = async (done: boolean) => {
       if (!(await attempt(() => api.itemSetDone(item.id, done, app.today).then(() => true)))) return;
-      if (closing) closing.ticked = done;
+      if (closing) closing.ticked = done ? [...closing.ticked, item.id] : closing.ticked.filter((t) => t !== item.id);
       await refresh();
     };
     await set(true);
@@ -308,6 +309,25 @@
     );
   }
 
+  /** The same MOP covers more tickets: one run, shown on each of them. */
+  async function addTickets(typed = moreIn ?? '') {
+    if (!run || !typed.trim()) return;
+    const before = run.also;
+    const onToday = await attempt(() => api.mopAddTickets(id, typed, app.today));
+    if (onToday === undefined) return;
+    moreIn = null;
+    await changed();
+    await refresh();
+    const added = run.also.filter((t) => !before.includes(t));
+    toast(added.length ? `MOP is on ${added.join(', ')} too${onToday ? ", and it's on today's list" : ''}.` : 'This MOP already covers that.');
+  }
+
+  async function dropTicket(ticket: string) {
+    if (!(await attempt(() => api.mopDropTicket(id, ticket).then(() => true)))) return;
+    await changed();
+    toast(`MOP is off ${ticket}`, 'Undo', () => void addTickets(ticket));
+  }
+
   async function follow(title: string) {
     const page = await attempt(() => api.wikiPageByTitle(title));
     if (page) openWiki(page);
@@ -317,6 +337,43 @@
 
 {#snippet ticketLink(number: string)}
   <b class="tk"><TicketNumber {number} inline /></b><button type="button" class="linkish go" title="Show {number} on the Tickets page" aria-label="Show {number} on the Tickets page" onclick={() => void goToTicket(number)}><Icon name="ticket" size={12} /></button>
+{/snippet}
+
+<!-- Every ticket this MOP covers. The first is the one it was made for and stays. -->
+{#snippet covers(r: MopRun)}
+  For {@render ticketLink(r.ticket)}
+  {#each r.also as t (t)}
+    <span class="also">{@render ticketLink(t)}<button type="button" class="linkish go" title="Take this MOP off {t}" aria-label="Take this MOP off {t}" onclick={() => void dropTicket(t)}><Icon name="x" size={11} /></button></span>
+  {/each}
+  {#if moreIn === null}
+    <button type="button" class="linkish add" title="Use this same MOP for another ticket too" onclick={() => (moreIn = '')}>+ Another ticket</button>
+  {:else}
+    <form
+      class="more"
+      onsubmit={(e) => {
+        e.preventDefault();
+        void addTickets();
+      }}
+    >
+      <input
+        class="text-in"
+        bind:value={moreIn}
+        placeholder="CHG0012345 CHG0012346"
+        aria-label="Other tickets for this MOP"
+        autocomplete="off"
+        spellcheck="false"
+        use:focusNow
+        onkeydown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            moreIn = null;
+          }
+        }}
+      />
+      <button type="submit" class="btn slim primary" disabled={!moreIn.trim()}>Add</button>
+      <button type="button" class="btn slim" onclick={() => (moreIn = null)}>Cancel</button>
+    </form>
+  {/if}
 {/snippet}
 
 {#if note}
@@ -393,10 +450,10 @@
       <p class="from">Write it now; it can go on its ticket once the ticket exists.</p>
     {:else if run.templateId}
       <p class="from">
-        For {@render ticketLink(run.ticket)} · from a <button type="button" class="linkish" onclick={() => openWiki(run!.templateId)}>wiki template</button>
+        {@render covers(run)} · from a <button type="button" class="linkish" onclick={() => openWiki(run!.templateId)}>wiki template</button>
       </p>
     {:else}
-      <p class="from">For {@render ticketLink(run.ticket)}</p>
+      <p class="from">{@render covers(run)}</p>
     {/if}
 
     <!-- Its name, always in view (it used to be an unmarked box only Edit showed): type a new
@@ -418,14 +475,17 @@
         <span class="say">
           <b>{statusLabel(run.status)}{run.finishedAt ? ` at ${localWords.clock(run.finishedAt)}` : ''}{long ? `, after ${long}` : ''}.</b> Finish up:
         </span>
-        {#if run.status === 'done' && closing.item && (!closing.item.done || closing.ticked)}
-          <button type="button" class="btn slim" disabled={closing.ticked} onclick={() => void tickTicketDone()}>
-            {#if closing.ticked}<Icon name="check" size={13} /> {run.ticket} is done{:else}Tick {run.ticket} done{/if}
-          </button>
+        {#if run.status === 'done'}
+          {#each closing.items.filter((i) => !i.done) as item (item.id)}
+            {@const did = closing.ticked.includes(item.id)}
+            <button type="button" class="btn slim" disabled={did} onclick={() => void tickTicketDone(item)}>
+              {#if did}<Icon name="check" size={13} /> {item.number} is done{:else}Tick {item.number} done{/if}
+            </button>
+          {/each}
         {/if}
         {#if run.ranMinutes}
           <button type="button" class="btn slim" disabled={closing.logged} onclick={() => void logRunTime()}>
-            {#if closing.logged}<Icon name="check" size={13} /> Time logged{:else}<Icon name="clock" size={13} /> Log {fmtMinutes(run.ranMinutes)}{/if}
+            {#if closing.logged}<Icon name="check" size={13} /> Time logged{:else}<Icon name="clock" size={13} /> Log {fmtMinutes(run.ranMinutes)}{run.also.length ? ` on ${run.ticket}` : ''}{/if}
           </button>
         {/if}
         <button type="button" class="btn slim" onclick={() => void copyLog()}>
@@ -679,6 +739,26 @@
     margin-left: 4px;
     text-decoration: none;
     vertical-align: -1px;
+  }
+
+  .also {
+    margin-left: 8px;
+    white-space: nowrap;
+  }
+
+  .linkish.add {
+    margin-left: 8px;
+  }
+
+  .more {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    margin-left: 8px;
+  }
+
+  .more .text-in {
+    width: 16em;
   }
 
   .body {

@@ -2,8 +2,10 @@
   // "Copy MOP files in" (round 16): files dropped anywhere on Shiftbook, or picked with Add
   // MOP files…, are listed here first. Each comes in as an encrypted MOP or a template; the
   // files themselves are never changed. Dragging files over the app shows where to drop.
+  // While Attach a MOP is open the file is for that ticket, so MopAttach takes it instead.
   import { api } from '../lib/api';
   import { hasFiles, looksLikeText } from '../lib/mop';
+  import { mops } from '../lib/mops.svelte';
   import { mopImport, offerFiles } from '../lib/mopbook.svelte';
   import { attempt, openWiki, words } from '../lib/store.svelte';
   import { toast } from '../lib/toast.svelte';
@@ -69,12 +71,13 @@
     if (!hasFiles(e)) return;
     e.preventDefault();
     over = false;
+    if (mops.attach) return;
     if (e.dataTransfer?.files.length) void offerFiles(e.dataTransfer.files);
   }}
   ondragend={() => (over = false)}
 />
 
-{#if over}
+{#if over && !mops.attach}
   <div class="hint" aria-hidden="true">
     <Icon name="upload" size={20} />
     <b>Drop {words().mop} files to copy them in</b>

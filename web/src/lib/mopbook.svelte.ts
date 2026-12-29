@@ -126,12 +126,17 @@ export async function offerFiles(files: Iterable<File>): Promise<void> {
 
 /** Ask for MOP files with the system's file picker (the "Add MOP files…" button). */
 export function pickMopFiles(): void {
+  chooseFiles((files) => void offerFiles(files));
+}
+
+/** The system's file picker, for text files. `then` runs only when something was picked. */
+export function chooseFiles(then: (files: FileList) => void): void {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
   input.accept = '.txt,.text,.md,.log,.mop,text/plain';
   input.onchange = () => {
-    if (input.files?.length) void offerFiles(input.files);
+    if (input.files?.length) then(input.files);
   };
   input.click();
 }

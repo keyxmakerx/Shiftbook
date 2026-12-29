@@ -2,6 +2,7 @@
 // since round 21): what gets pasted into the change record. The times are shown in local
 // time, which is why this is built here; what is stored (ticks, start, finish, what was
 // seen) and its rules live in crates/core/src/change.rs.
+import { runTickets } from './mop';
 import type { CheckLine, MopRun } from './api';
 
 /** Steps still to deal with: not ticked, and not crossed out under a ticked heading or step. */
@@ -70,7 +71,7 @@ export function runLog(
     return c?.ticked ? words.clock(at(c.key) ?? '') : '';
   });
   const pad = Math.max(5, ...times.map((t) => t.length));
-  const out = [`${run.ticket} · ${title}`, head.join(' · '), ''];
+  const out = [`${runTickets(run).join(', ')} · ${title}`, head.join(' · '), ''];
   lines.forEach((line, i) => {
     if (!line.trim()) return;
     const c = checks[i];

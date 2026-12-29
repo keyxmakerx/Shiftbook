@@ -363,6 +363,49 @@ fn a_mop_on_its_ticket() {
         assert_eq!(copy.body, "About Stack swap");
         assert_eq!(s.get_note(me, how).await.unwrap().kind, NoteKind::Page);
         assert_eq!(s.mop_runs(me, None).await.unwrap().len(), 3);
+
+        // From a file: its words as they are, under the file's name.
+        let file = MopFrom::File {
+            title: "Core swap".into(),
+            body: "1. Swap {{it}}".into(),
+        };
+        let filed = s
+            .attach_mop(me, "chg0146615", file, date!(2026 - 11 - 04))
+            .await
+            .unwrap();
+        assert_eq!(filed.kind, NoteKind::Mop);
+        assert_eq!(
+            (filed.title.as_str(), filed.body.as_str()),
+            ("Core swap", "1. Swap {{it}}")
+        );
+        let run = s.mop_run(me, filed.id).await.unwrap().unwrap();
+        assert_eq!((run.ticket.as_str(), run.template), ("CHG0146615", None));
+
+        // One MOP for several tickets: one run, found from each; a new ticket goes on the tray.
+        let day = date!(2026 - 11 - 06);
+        let typed = "chg0146615 CHG0150001, CHG0150002";
+        assert!(s.add_mop_tickets(me, filed.id, typed, day).await.unwrap());
+        let run = s.mop_run(me, filed.id).await.unwrap().unwrap();
+        assert_eq!(run.ticket, "CHG0146615");
+        assert_eq!(run.also, ["CHG0150001", "CHG0150002"]);
+        let on = s.mop_runs(me, Some("chg0150002")).await.unwrap();
+        assert_eq!(on, [run]);
+        assert_eq!(s.tray_day(me, day).await.unwrap().items.len(), 2);
+        // A changed number goes through to the MOP it is an extra ticket of.
+        s.renumber_ticket(me, "CHG0150001", "CHG0150009", true)
+            .await
+            .unwrap();
+        // Off one again (not the main one), and back on.
+        s.drop_mop_ticket(me, filed.id, "chg0150002").await.unwrap();
+        assert!(s.drop_mop_ticket(me, filed.id, "CHG0146615").await.is_err());
+        let run = s.mop_run(me, filed.id).await.unwrap().unwrap();
+        assert_eq!(run.also, ["CHG0150009"]);
+        assert!(!s
+            .add_mop_tickets(me, filed.id, "CHG0150002", day)
+            .await
+            .unwrap());
+        let run = s.mop_run(me, filed.id).await.unwrap().unwrap();
+        assert_eq!(run.also, ["CHG0150009", "CHG0150002"]);
     });
 }
 

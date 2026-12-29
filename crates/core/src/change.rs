@@ -208,6 +208,8 @@ pub struct Window<'a> {
     pub mop: Uuid,
     /// The ticket number.
     pub ticket: &'a str,
+    /// How many other tickets the MOP covers.
+    pub also: usize,
     /// The MOP's title.
     pub title: &'a str,
     /// Where it stands.
@@ -229,6 +231,10 @@ pub fn window_item(w: &Window<'_>, today: Date, now: u32) -> Option<BellItem> {
     if w.status.finished() || w.on > today {
         return None;
     }
+    let tickets = match w.also {
+        0 => w.ticket.to_string(),
+        n => format!("{} and {n} more", w.ticket),
+    };
     let (when, title) = if w.on < today || now >= w.at {
         if w.on < today && w.status != MopStatus::Running {
             return None;
@@ -236,30 +242,24 @@ pub fn window_item(w: &Window<'_>, today: Date, now: u32) -> Option<BellItem> {
         (
             BellWhen::Now,
             if w.status == MopStatus::Running {
-                format!("Change running: {} · {}", w.ticket, w.title)
+                format!("Change running: {tickets} · {}", w.title)
             } else {
-                format!("Change window now: {} · {}", w.ticket, w.title)
+                format!("Change window now: {tickets} · {}", w.title)
             },
         )
     } else if w.at - now <= SOON_MINUTES {
         (
             BellWhen::Now,
             format!(
-                "Change window in {} min: {} · {}",
+                "Change window in {} min: {tickets} · {}",
                 w.at - now,
-                w.ticket,
                 w.title
             ),
         )
     } else {
         (
             BellWhen::Today,
-            format!(
-                "Change window at {}: {} · {}",
-                clock(w.at),
-                w.ticket,
-                w.title
-            ),
+            format!("Change window at {}: {tickets} · {}", clock(w.at), w.title),
         )
     };
     Some(BellItem {
@@ -398,6 +398,7 @@ mod tests {
         let w = |status, on, at| Window {
             mop,
             ticket: "CHG0146615",
+            also: 0,
             title: "Core switch swap",
             status,
             on,
@@ -406,6 +407,12 @@ mod tests {
         let later = window_item(&w(MopStatus::Ready, day, 22 * 60), day, 9 * 60).unwrap();
         assert_eq!(later.when, BellWhen::Today);
         assert!(later.title.starts_with("Change window at 22:00"));
+        let mut several = w(MopStatus::Ready, day, 22 * 60);
+        several.also = 2;
+        assert!(window_item(&several, day, 9 * 60)
+            .unwrap()
+            .title
+            .contains(": CHG0146615 and 2 more · "));
         let soon = window_item(&w(MopStatus::Ready, day, 22 * 60), day, 21 * 60 + 20).unwrap();
         assert_eq!(soon.when, BellWhen::Now);
         assert!(soon.title.starts_with("Change window in 40 min"));

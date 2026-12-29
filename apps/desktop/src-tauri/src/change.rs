@@ -6,6 +6,7 @@ use shiftbook_app::views::{note_view, NoteView};
 use shiftbook_core::change::{ran_minutes, template_order, MopStatus};
 use shiftbook_core::dates::{format_date, format_timestamp, parse_date};
 use shiftbook_core::ids::{NoteId, OwnerId};
+use shiftbook_core::mop::{import_text, import_title};
 use shiftbook_core::notes::NoteKind;
 use shiftbook_storage::change::{MopFrom, MopRun};
 use shiftbook_storage::SqliteStore;
@@ -13,6 +14,7 @@ use tauri::State;
 use time::OffsetDateTime;
 
 use crate::api::date_arg;
+use crate::notes::{MopFile, MopImport, SkippedFile};
 use crate::session::{CommandError, VaultSession};
 
 type Res<T> = Result<T, CommandError>;
@@ -59,6 +61,8 @@ pub struct MopRunView {
     mop_id: String,
     title: String,
     ticket: String,
+    /// The other tickets it covers.
+    also: Vec<String>,
     template_id: Option<String>,
     status: MopStatus,
     /// The change window's day, `YYYY-MM-DD`.
@@ -81,6 +85,7 @@ fn run_view(r: MopRun) -> MopRunView {
         mop_id: r.mop.to_string(),
         title: r.title,
         ticket: r.ticket,
+        also: r.also,
         template_id: r.template.map(|t| t.to_string()),
         status: r.status,
         window_on: r.window.map(|(on, _)| format_date(on)),
@@ -184,6 +189,43 @@ pub async fn attach_mop(
     Ok(note_view(note, OffsetDateTime::now_utc(), after))
 }
 
+/// Maps to `DataApi.attachMopFile()`: copy a dropped file in as `ticket`'s MOP, named after
+/// the file. The file itself is never touched. One that isn't text comes back as skipped,
+/// with why.
+#[tauri::command]
+pub async fn attach_mop_file(
+    s: State<'_, VaultSession>,
+    ticket: String,
+    file: MopFile,
+    today: String,
+) -> Res<MopImport> {
+    let (store, owner) = s.data().await?;
+    let body = match import_text(&file.text) {
+        Ok(body) => body,
+        Err(why) => {
+            return Ok(MopImport {
+                made: Vec::new(),
+                skipped: vec![SkippedFile {
+                    name: file.name,
+                    why: why.to_string(),
+                }],
+            })
+        }
+    };
+    let from = MopFrom::File {
+        title: import_title(&file.name),
+        body,
+    };
+    let note = store
+        .attach_mop(owner, &ticket, from, date_arg(&today)?)
+        .await?;
+    let after = store.prefs(owner).await?.notes_auto_archive_days;
+    Ok(MopImport {
+        made: vec![note_view(note, OffsetDateTime::now_utc(), after)],
+        skipped: Vec::new(),
+    })
+}
+
 /// Maps to `DataApi.mopRuns()`: MOPs on tickets, newest first (only `ticket`'s when given).
 #[tauri::command]
 pub async fn mop_runs(s: State<'_, VaultSession>, ticket: Option<String>) -> Res<Vec<MopRunView>> {
@@ -216,6 +258,28 @@ pub async fn mop_link(
     Ok(store
         .link_mop(owner, id_arg(&id)?, &ticket, date_arg(&today)?)
         .await?)
+}
+
+/// Maps to `DataApi.mopAddTickets()`: put a MOP that is on a ticket on more tickets too, as
+/// typed (one or several). True when one was on no day and went on `today`'s Tickets tray.
+#[tauri::command]
+pub async fn mop_add_tickets(
+    s: State<'_, VaultSession>,
+    id: String,
+    tickets: String,
+    today: String,
+) -> Res<bool> {
+    let (store, owner) = s.data().await?;
+    Ok(store
+        .add_mop_tickets(owner, id_arg(&id)?, &tickets, date_arg(&today)?)
+        .await?)
+}
+
+/// Maps to `DataApi.mopDropTicket()`: take a MOP off one of the other tickets it covers.
+#[tauri::command]
+pub async fn mop_drop_ticket(s: State<'_, VaultSession>, id: String, ticket: String) -> Res<()> {
+    let (store, owner) = s.data().await?;
+    Ok(store.drop_mop_ticket(owner, id_arg(&id)?, &ticket).await?)
 }
 
 /// Maps to `DataApi.mopSetStatus()`.
@@ -285,6 +349,7 @@ pub(crate) async fn window_items(
                 &shiftbook_core::change::Window {
                     mop: r.mop,
                     ticket: &r.ticket,
+                    also: r.also.len(),
                     title: &r.title,
                     status: r.status,
                     on,

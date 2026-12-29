@@ -2,6 +2,18 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## 29 Dec 2026 (files, several MOPs, several tickets)
+The owner asked to drag a file onto the Attach a MOP window, and "what if I need to add multiple
+MOPs and/or tickets?":
+- **Text files dropped there, or picked with Choose files…, become that ticket's MOPs**, one each,
+  named after the file, with their words exactly as they are. Dropping files anywhere else still
+  copies them into the wiki (round 16). Word, PDF and rich text files are refused, with a reason.
+- **A ticket can have several MOPs, and still has one card and one chip** (rounds 19 and 20 stand).
+  The chip says how many and lists them; "Attach another MOP…" is in the same places as before.
+- **One MOP can cover several tickets** (`mop_tickets`, migration 30): + Another ticket in its
+  window. It is one MOP with one status, change window and set of ticks, shown on each ticket.
+  Finishing it offers to tick each ticket done; its time goes on the ticket it was made for.
+
 ## Round 28 — 29 Dec 2026 (every screen keeps your words)
 From the data safety audit (21 Dec); the owner approved "every screen keeps your words":
 - **Notepads and notes all save one way** (`web/src/lib/typing.svelte.ts`): a moment after typing

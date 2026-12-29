@@ -15,6 +15,7 @@ function run(over: Partial<MopRun> = {}): MopRun {
     mopId: 'm',
     title: 'Core switch swap',
     ticket: 'CHG0012345',
+    also: [],
     templateId: null,
     status: 'done',
     windowOn: null,

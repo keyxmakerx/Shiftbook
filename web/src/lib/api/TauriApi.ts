@@ -619,6 +619,9 @@ export class TauriApi implements DataApi {
   attachMop(ticket: string, templateId: string | null, pageId: string | null, values: [string, string][], title: string, today: IsoDate): Promise<Note> {
     return call('attach_mop', { ticket, templateId, pageId, values, title, today });
   }
+  attachMopFile(ticket: string, file: MopFile, today: IsoDate): Promise<MopImport> {
+    return call('attach_mop_file', { ticket, file, today });
+  }
   mopRuns(ticket: string | null): Promise<MopRun[]> {
     return call('mop_runs', { ticket });
   }
@@ -627,6 +630,12 @@ export class TauriApi implements DataApi {
   }
   mopLink(id: string, ticket: string, today: IsoDate): Promise<boolean> {
     return call('mop_link', { id, ticket, today });
+  }
+  mopAddTickets(id: string, tickets: string, today: IsoDate): Promise<boolean> {
+    return call('mop_add_tickets', { id, tickets, today });
+  }
+  mopDropTicket(id: string, ticket: string): Promise<void> {
+    return call('mop_drop_ticket', { id, ticket });
   }
   ticketRenumber(from: string, to: string, remember: boolean): Promise<string> {
     return call('ticket_renumber', { from, to, remember });

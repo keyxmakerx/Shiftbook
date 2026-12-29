@@ -1,7 +1,7 @@
 // Display helpers for the MOP notebook (round 16): the colours Numbered mode paints, the
 // counts in the status bar, Find, and reading dropped files. The rules (blanks, ticks and
 // what a tick crosses out, file text and titles) live in crates/core/src/mop.rs.
-import type { MopBook, MopFile } from './api';
+import type { MopBook, MopFile, MopRun } from './api';
 
 /** How a line is coloured: heading, rollback heading, numbered step, check line or plain. */
 export type LineTone = 'h' | 'rb' | 'n' | 'v' | '';
@@ -105,8 +105,9 @@ export async function readFiles(files: Iterable<File>, max = 50): Promise<MopFil
   return Promise.all(
     list.map(async (f) => ({
       name: f.name,
-      // Files over a few MB can't be one note anyway; core says so.
-      text: f.size > 2_000_000 ? '\0' : await f.text(),
+      // Files over a few MB can't be one note anyway. The first bytes are enough for core to
+      // say why (a Word file with pictures is often this big).
+      text: f.size > 2_000_000 ? `${await f.slice(0, 8).text()}\0` : await f.text(),
       template: /template/i.test(f.name),
     })),
   );
@@ -115,6 +116,11 @@ export async function readFiles(files: Iterable<File>, max = 50): Promise<MopFil
 /** True while something being dragged over the window holds files. */
 export function hasFiles(e: DragEvent): boolean {
   return [...(e.dataTransfer?.types ?? [])].includes('Files');
+}
+
+/** Every ticket a MOP covers, its main one first. */
+export function runTickets(run: Pick<MopRun, 'ticket' | 'also'>): string[] {
+  return [run.ticket, ...run.also];
 }
 
 /** A MOP's name as shown beside its ticket: nothing for one still called "MOP for <ticket>"
