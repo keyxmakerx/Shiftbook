@@ -412,6 +412,11 @@ select.text-in {
   animation: rise calc(0.5s * var(--m)) var(--spring) both;
 }
 
+/* Keeps the card's top margin inside the page, so a short card never makes it scroll. */
+#app:has(> .narrow) {
+  display: flow-root;
+}
+
 .narrow::after {
   content: '';
   position: absolute;

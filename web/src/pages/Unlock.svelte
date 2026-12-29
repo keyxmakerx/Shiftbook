@@ -172,7 +172,7 @@
   }
 </script>
 
-<main class="narrow" class:wide={rescue && !startingOver}>
+<main class="narrow" class:wide={rescue && !startingOver} class:slim={!rescue && !startingOver && (usePin || kind === 'password')}>
   {#if startingOver}
     <DeleteAllData locked onCancel={() => (startingOver = false)} />
   {:else if rescue}
@@ -207,11 +207,9 @@
     </div>
   {:else}
     <h1>Shiftbook is locked</h1>
-    <p class="lead">
-      {kind === 'password'
-        ? 'Enter your password to open your work log.'
-        : 'Enter the recovery key you saved when you set up Shiftbook.'}
-    </p>
+    {#if kind === 'recovery_key'}
+      <p class="lead">Enter the recovery key you saved when you set up Shiftbook.</p>
+    {/if}
 
     {#if pinNote}
       <p class="help" role="status">{pinNote}</p>
@@ -251,7 +249,7 @@
         </button>
       {/if}
       <button type="button" class="link" onclick={switchKind} disabled={working}>
-        {kind === 'password' ? 'Forgot your password? Use your recovery key' : 'Use your password instead'}
+        {kind === 'password' ? 'Forgot your password?' : 'Use your password instead'}
       </button>
       {#if kind === 'recovery_key'}
         <button type="button" class="link" onclick={() => (startingOver = true)} disabled={working}>
@@ -263,6 +261,20 @@
 </main>
 
 <style>
+  /* Only what you need to get in. The recovery key keeps the wider card: it is 52 characters. */
+  .slim {
+    max-width: 360px;
+  }
+
+  .slim h1 {
+    margin-bottom: 14px;
+    font-size: 21px;
+  }
+
+  .slim h1:has(+ .lead) {
+    margin-bottom: 6px;
+  }
+
   .wide {
     max-width: 640px;
   }
