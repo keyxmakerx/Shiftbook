@@ -13,6 +13,7 @@
   import { addDays, dayMonth, dayMonthYear, fmtMinutes, longDay } from '../lib/format';
   import { markDone, markRenewed, refreshRepeating, repeating, startWork } from '../lib/repeating.svelte';
   import { app, attempt, refresh } from '../lib/store.svelte';
+  import { keepBox } from '../lib/drafts.svelte';
   import { toast } from '../lib/toast.svelte';
 
   const WARN = [
@@ -67,6 +68,22 @@
   }
 
   let form = $state<Form>({ id: null, name: '', kind: '', expires: false, frequencyId: '', date: '', warnDays: 1, alerts: true, notes: '', codeId: null });
+  /** The form as it was opened: only a changed one is worth keeping. */
+  let opened = $state('');
+  let formReady = $state(false);
+  keepBox(
+    () => (formReady ? `box:repeating:${form.id ?? 'new'}` : null),
+    () => (JSON.stringify(form) === opened ? '' : JSON.stringify(form)),
+    (kept) => {
+      if (kept) form = JSON.parse(kept) as Form;
+    },
+  );
+
+  function show(f: Form) {
+    form = f;
+    opened = JSON.stringify(f);
+  }
+
   let renewing = $state<{ id: string; name: string; date: string } | null>(null);
   let nameEl: HTMLInputElement | undefined = $state();
 
@@ -77,7 +94,8 @@
       kinds = choices.kinds;
     }
     if (app.codes.length > 0) kindCodes = (await attempt(() => api.kindCodes())) ?? [];
-    form = blank();
+    if (!opened) show(blank());
+    formReady = true;
     await refreshRepeating();
   });
 
@@ -92,7 +110,7 @@
 
   function edit(r: Recurring) {
     renewing = null;
-    form = {
+    show({
       id: r.id,
       name: r.name,
       kind: r.kind ?? '',
@@ -103,7 +121,7 @@
       alerts: r.alerts,
       notes: r.notes,
       codeId: r.codeId,
-    };
+    });
     nameEl?.focus();
   }
 
@@ -136,7 +154,7 @@
     const ok = await attempt(() => api.saveRecurring(form.id, input).then(() => true));
     if (!ok) return;
     toast(form.id ? `Saved “${form.name.trim()}”.` : `Added “${form.name.trim()}”.`);
-    form = blank();
+    show(blank());
     await Promise.all([refreshRepeating(), refreshBell()]);
   }
 
@@ -185,7 +203,7 @@
   async function remove(r: Recurring) {
     const ok = await attempt(() => api.setRecurringDeleted(r.id, true).then(() => true));
     if (!ok) return;
-    if (form.id === r.id) form = blank();
+    if (form.id === r.id) show(blank());
     await Promise.all([refreshRepeating(), refreshBell()]);
     toast(`Removed “${r.name}”. Days you ticked it stay.`, 'Undo', () => {
       void attempt(() => api.setRecurringDeleted(r.id, false).then(() => true)).then((back) => {
@@ -215,7 +233,7 @@
   <section class="paper list" aria-label="Repeating things">
     <header>
       <h1>Repeating things</h1>
-      <button class="btn primary" type="button" onclick={() => ((form = blank()), (renewing = null), nameEl?.focus())}>
+      <button class="btn primary" type="button" onclick={() => (show(blank()), (renewing = null), nameEl?.focus())}>
         <Icon name="plus" size={14} /> Add
       </button>
     </header>
@@ -322,7 +340,7 @@
           <input type="checkbox" bind:checked={form.alerts} /> Remind me
         </label>
         <span class="grow"></span>
-        {#if form.id}<button type="button" class="btn" onclick={() => (form = blank())}>Cancel</button>{/if}
+        {#if form.id}<button type="button" class="btn" onclick={() => show(blank())}>Cancel</button>{/if}
         <button type="button" class="btn primary" onclick={() => void save()}>Save</button>
       </div>
       <p class="note">

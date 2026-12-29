@@ -16,17 +16,19 @@
   import { responseButton } from '../lib/responses';
   import { toast } from '../lib/toast.svelte';
   import { workTickets, type WorkTicket } from '../lib/workTickets';
+  import { keepBox } from '../lib/drafts.svelte';
+  import { trayPage } from '../lib/pages.svelte';
+  import { Typing, type Page } from '../lib/typing.svelte';
+  import TypingState from './TypingState.svelte';
   import Icon from './Icon.svelte';
   import MopChip from './MopChip.svelte';
   import WikiLinks from './WikiLinks.svelte';
 
   let { card, onchanged, onclose }: { card: CanvasCard; onchanged: () => void; onclose: () => void } = $props();
 
-  const SAVE_AFTER_MS = 700;
   let open = $state<string | null>(null);
-  let draft = $state('');
+  const typing = new Typing().attach();
   let adding = $state('');
-  let timer: ReturnType<typeof setTimeout> | null = null;
 
   const entry = $derived(card.entry!);
   const tickets = $derived(workTickets(card));
@@ -53,43 +55,62 @@
     if ((await set(done)) && done) toast(`${w.number} is done`, 'Undo', () => void set(false), null, responseButton(w.number));
   }
 
-  function openNote(w: WorkTicket) {
-    void flush();
-    open = open === w.number ? null : w.number;
-    draft = w.note ?? '';
-  }
-
-  function typed() {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void flush(), SAVE_AFTER_MS);
-  }
-
-  async function flush() {
-    if (timer) clearTimeout(timer);
-    timer = null;
-    const w = tickets.find((x) => x.number === open);
-    if (!w || draft.trim() === (w.note ?? '').trim()) return;
+  /** Open a ticket's notepad here, or fold it away. */
+  async function openNote(w: WorkTicket) {
+    await typing.leave();
+    if (open === w.number) {
+      typing.open(null, '');
+      open = null;
+      return;
+    }
     const s = w.sources[0]!;
-    const text = draft;
-    const ok = await attempt(async () => {
-      if (s.kind === 'entry') {
-        await api.ticketSetNote(s.id, text);
-        await refresh();
-      } else applyTray(await api.traySetNote(s.id, text));
-      return true;
+    const stored = await attempt(async () => {
+      const page = pageFor(w.number, s);
+      const text = await page.read();
+      if (text !== null) typing.open(page, text);
+      return text;
     });
-    if (ok) {
+    if (typeof stored === 'string') open = w.number;
+  }
+
+  function pageFor(number: string, s: WorkTicket['sources'][number]): Page {
+    const saved = () => {
       onchanged();
       // The bell lists the to-dos in a notepad.
       void refreshBell();
+    };
+    if (s.kind === 'tray') {
+      return trayPage(s.id, () => number, (day) => {
+        if (app.tray?.date === day.date) app.tray = day;
+        saved();
+      });
     }
+    const on = days.find((d) => d.tickets.some((t) => t.id === s.id)) ?? entry;
+    return {
+      place: `ticket:${s.id}`,
+      title: () => number,
+      read: async () => (await api.getEntry(on.id)).tickets.find((t) => t.id === s.id)?.note ?? '',
+      write: async (text, was) => {
+        await api.ticketSetNote(s.id, text, was);
+        void refresh();
+        saved();
+      },
+    };
   }
+
+  // A ticket half typed at the bottom is there again the next time this opens.
+  keepBox(
+    () => `box:attach:${entry.id}`,
+    () => adding,
+    (text) => (adding = text),
+  );
 
   async function add() {
     if (!adding.trim()) return;
     const text = adding;
-    adding = '';
-    if (await attempt(() => api.addEntryTickets(entry.id, text).then(() => true))) onchanged();
+    if (!(await attempt(() => api.addEntryTickets(entry.id, text).then(() => true)))) return;
+    if (adding === text) adding = '';
+    onchanged();
   }
 
   /** Take a ticket off this work: off every day's entry on the card, with Undo. A Tickets-tray
@@ -101,7 +122,11 @@
       return d && !d.isTray ? [{ ticket: s.id, entry: d.id }] : [];
     });
     if (!on.length) return;
-    if (open === w.number) open = null;
+    if (open === w.number) {
+      await typing.leave();
+      typing.open(null, '');
+      open = null;
+    }
     const ok = await attempt(async () => {
       for (const o of on) await api.removeTicket(o.ticket);
       return true;
@@ -120,7 +145,7 @@
   const onEntry = (w: WorkTicket) => w.sources.some((s) => s.kind === 'entry') && !entry.isTray;
 
   async function close() {
-    await flush();
+    await typing.leave();
     onclose();
   }
 </script>
@@ -192,16 +217,17 @@
         {#if open === t.number}
           <textarea
             class="pad"
-            bind:value={draft}
+            bind:value={typing.text}
             use:focusNow
             use:todoBoxes
             rows="4"
             placeholder={t.done ? 'A few words…' : 'Still open: what is left?'}
             aria-label="Notepad for {t.number}"
-            oninput={typed}
-            onblur={() => void flush()}
+            oninput={() => typing.typed()}
+            onblur={() => void typing.save()}
           ></textarea>
-          <WikiLinks text={draft} />
+          <WikiLinks text={typing.text} />
+          <TypingState {typing} />
         {:else}
           <button type="button" class="note" class:muted={!t.note} onclick={() => openNote(t)} title="Open its notepad">
             {t.note?.split('\n')[0] ?? 'Click for its notepad'}

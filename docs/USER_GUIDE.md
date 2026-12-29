@@ -80,6 +80,11 @@ works the way it does is in `DECISIONS.md`.
   an entry**: its title becomes what you did and the jot is archived; on the Desk, right-click
   a note card and **Put on a ticket** to move its words into that ticket's notepad, so the
   ticket is one card instead of two). On a phone, all of this is the **Day** page.
+- **Your words are kept:** notepads and notes save as you type, and say **Saved** when they are.
+  Locking, or closing the window, saves what you were in the middle of. Boxes you hadn't finished
+  (a jot, Log work, a form) still hold your words when you unlock. If the same notepad was changed
+  somewhere else, it asks: **Keep both**, **Keep mine** or **Use the newer one**. If something
+  can't be saved, it says why and keeps your words until you fix it, copy it or throw it away.
 - **Windows, the bottom bar and the bell:** **Pop out** in a slide-out (or Open in a window on
   a right-click menu) puts a notepad or a note in a window that floats over everything and
   saves as you type. Drag its title bar to move it and its corner to resize it; ▴ rolls it up

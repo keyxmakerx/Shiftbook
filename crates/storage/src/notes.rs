@@ -20,7 +20,7 @@ use time::OffsetDateTime;
 
 use crate::error::StorageError;
 use crate::repo::{now_text, parse_opt_ts, parse_ts, parse_uuid, Result};
-use crate::work::project_exists;
+use crate::work::{not_newer, project_exists};
 use crate::SqliteStore;
 
 /// What a note is made of when it's written or changed.
@@ -38,6 +38,35 @@ pub struct NoteInput {
     pub tags: String,
     /// Written as a MOP template (only when created; see [`SqliteStore::set_note_template`]).
     pub template: bool,
+}
+
+/// Changes to a note: only the parts that are set change (round 28).
+#[derive(Debug, Clone, Default)]
+pub struct NoteChanges {
+    /// Jot, Daily, Meeting, Page or MOP.
+    pub kind: Option<NoteKind>,
+    /// Title; blank uses the body's first line.
+    pub title: Option<String>,
+    /// What's written in it.
+    pub body: Option<String>,
+    /// The project it belongs to, if any.
+    pub project: Option<Option<ProjectId>>,
+    /// Tags as typed, comma-separated.
+    pub tags: Option<String>,
+}
+
+impl NoteChanges {
+    fn onto(&self, now: &Note) -> NoteInput {
+        let c = self.clone();
+        NoteInput {
+            kind: c.kind.unwrap_or(now.kind),
+            title: c.title.unwrap_or_else(|| now.title.clone()),
+            body: c.body.unwrap_or_else(|| now.body.clone()),
+            project: c.project.unwrap_or(now.project_id),
+            tags: c.tags.unwrap_or_else(|| join_tags(&now.tags)),
+            template: now.template,
+        }
+    }
 }
 
 macro_rules! note_columns {
@@ -141,15 +170,51 @@ impl SqliteStore {
 
     /// Change a note's kind, title, body, project or tags.
     pub async fn update_note(&self, owner: OwnerId, id: NoteId, input: &NoteInput) -> Result<Note> {
-        let (title, tags) = checked(input)?;
-        let mut conn = self.pool.acquire().await?;
+        self.edit_note(owner, id, |_| Ok(input.clone())).await
+    }
+
+    /// Change only some parts of a note; the rest stay as they are now. With `was`, the body
+    /// the screen started from, a newer body is never written over.
+    pub async fn change_note(
+        &self,
+        owner: OwnerId,
+        id: NoteId,
+        changes: &NoteChanges,
+        was: Option<&str>,
+    ) -> Result<Note> {
+        self.edit_note(owner, id, |now| {
+            if let Some(body) = &changes.body {
+                not_newer(was, Some(&now.body), body)?;
+            }
+            Ok(changes.onto(now))
+        })
+        .await
+    }
+
+    async fn edit_note(
+        &self,
+        owner: OwnerId,
+        id: NoteId,
+        edit: impl FnOnce(&Note) -> Result<NoteInput> + Send,
+    ) -> Result<Note> {
+        let mut conn = self.write_tx().await?;
+        let row = sqlx::query(concat!(
+            "SELECT ",
+            note_columns!(),
+            " FROM notes WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL"
+        ))
+        .bind(id.to_string())
+        .bind(owner.to_string())
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(StorageError::NotFound)?;
+        let before = note_from_row(&row)?;
+        let input = edit(&before)?;
+        let (title, tags) = checked(&input)?;
         if let Some(p) = input.project {
             project_exists(&mut conn, owner, p).await?;
         }
-        drop(conn);
         // A wiki page keeps what it said before as an earlier version (round 18).
-        let before = self.get_note(owner, id).await?;
-        let mut conn = self.pool.begin().await?;
         crate::wiki::keep_version(&mut conn, &before, &title, &input.body).await?;
         let done = sqlx::query(
             "UPDATE notes SET kind = $1, title = $2, body = $3, project_id = $4, tags = $5, \

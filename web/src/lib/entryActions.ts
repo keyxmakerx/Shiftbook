@@ -2,7 +2,7 @@
 // Canvas): add time, move it to a project, recolour the project, delete, log it again, copy
 // its tickets and bring it up tomorrow, plus the paper menu that offers all of them.
 import { api } from './api';
-import type { Entry } from './api';
+import type { Entry, EntryChanges } from './api';
 import { followUpItem } from './bringUp';
 import { sameWork } from './sameWork';
 import type { MenuItem, MenuSpec } from './menu.svelte';
@@ -18,14 +18,14 @@ import { dayMonth, fmtMinutes, weekdayShort } from './format';
 import { startRename } from './rename.svelte';
 import { askSplit } from './splitPrompt.svelte';
 
-/** The entry as an update with these changes (the project, so far). */
-export function input(e: Entry, changes: Partial<{ projectId: string | null; recurringId: string | null }>) {
+/** The entry as the start of a new one like it. */
+function copyOf(e: Entry) {
   return {
     date: e.date,
     minutes: e.minutes,
     description: e.description,
-    projectId: changes.projectId !== undefined ? changes.projectId : e.projectId,
-    recurringId: changes.recurringId !== undefined ? changes.recurringId : e.recurringId,
+    projectId: e.projectId,
+    recurringId: e.recurringId,
     category: e.category,
     notes: e.notes,
     timesheetCodeId: e.timesheetCodeId,
@@ -55,16 +55,16 @@ export async function addEntryTime(entry: Entry, minutes: number): Promise<void>
 }
 
 /**
- * Save the same change on each entry, then show them. Undo puts back what this changed (the
- * name, project and repeating thing) and keeps anything written since, like the notepad.
+ * Save the same change on each entry, then show them. Only what changed is sent, and Undo puts
+ * back only that, so the notepad and anything else changed since stay (round 28).
  */
 async function changeAll(
   list: Entry[],
-  change: (e: Entry) => ReturnType<typeof input>,
+  change: EntryChanges,
 ): Promise<(() => void) | null> {
   const pairs: { before: Entry; after: Entry }[] = [];
   for (const before of list) {
-    const after = await attempt(() => api.updateEntry(before.id, change(before)));
+    const after = await attempt(() => api.updateEntry(before.id, change));
     if (!after) break;
     pairs.push({ before, after });
   }
@@ -75,10 +75,12 @@ async function changeAll(
     void Promise.all(
       pairs.map(({ before, after }) =>
         attempt(() =>
-          api.updateEntry(after.id, {
-            ...input(after, { projectId: before.projectId, recurringId: before.recurringId }),
-            description: before.description,
-          }),
+          api.updateEntry(
+            after.id,
+            change.description !== undefined
+              ? { description: before.description }
+              : { projectId: before.projectId, recurringId: before.recurringId },
+          ),
         ),
       ),
     ).then(refresh);
@@ -89,13 +91,13 @@ async function changeAll(
  * that its Desk card folds in: they move with it, so the card stays one card.
  */
 export async function moveEntryTo(entry: Entry, projectId: string | null, also: readonly Entry[] = []): Promise<void> {
-  const undo = await changeAll(sameWork(entry, also), (e) => input(e, { projectId, recurringId: null }));
+  const undo = await changeAll(sameWork(entry, also), { projectId, recurringId: null });
   if (undo) toast(`Moved to ${projectById(projectId)?.name ?? 'No project'}`, 'Undo', undo);
 }
 
 /** File an entry under a repeating thing (round 15): it leaves its project. `also` as above. */
 export async function moveEntryToRepeating(entry: Entry, recurringId: string, also: readonly Entry[] = []): Promise<void> {
-  const undo = await changeAll(sameWork(entry, also), (e) => input(e, { projectId: null, recurringId }));
+  const undo = await changeAll(sameWork(entry, also), { projectId: null, recurringId });
   if (!undo) return;
   const name = repeating.items.find((r) => r.id === recurringId)?.name ?? 'the repeating thing';
   toast(`Moved to ${name}`, 'Undo', undo);
@@ -105,7 +107,7 @@ export async function moveEntryToRepeating(entry: Entry, recurringId: string, al
 export async function renameAll(entry: Entry, name: string, also: readonly Entry[] = []): Promise<boolean> {
   const next = name.trim();
   if (!next || next === entry.description) return false;
-  const undo = await changeAll(sameWork(entry, also), (e) => ({ ...input(e, {}), description: next }));
+  const undo = await changeAll(sameWork(entry, also), { description: next });
   if (!undo) return false;
   toast(`Renamed to “${next}”`, 'Undo', undo);
   return true;
@@ -154,7 +156,7 @@ export async function splitEntry(entry: Entry): Promise<void> {
     // The second part goes, and the first gets its name and time back.
     void attempt(async () => {
       await api.deleteEntry(done.second.id);
-      return api.updateEntry(entry.id, { ...input(done.first, {}), description: entry.description, minutes: entry.minutes });
+      return api.updateEntry(entry.id, { description: entry.description, minutes: entry.minutes });
     }).then(refresh);
   });
 }
@@ -167,7 +169,7 @@ export async function mergeEntries(keep: Entry, other: Entry): Promise<void> {
   await refresh();
   flashEntry(keep.id);
   toast(`Merged “${other.description || 'Untitled'}” into “${done.entry.description || 'Untitled'}” · ${fmtMinutes(done.entry.minutes)}`, 'Undo', () => {
-    void attempt(() => api.unmergeEntries(keep.id, other.id, done.minutesBefore, done.notesBefore, done.moved)).then(refresh);
+    void attempt(() => api.unmergeEntries(keep.id, other.id, done.minutesBefore, done.notesBefore, done.entry.notes, done.moved)).then(refresh);
   });
 }
 
@@ -179,7 +181,7 @@ export function canMerge(a: Entry, b: Entry): boolean {
 async function logAgainToday(entry: Entry) {
   const created = await attempt(() =>
     api.createEntry(
-      { ...input(entry, {}), date: app.today, minutes: 30 },
+      { ...copyOf(entry), date: app.today, minutes: 30 },
       entry.tickets.map((t) => t.number).join('\n'),
     ),
   );

@@ -15,6 +15,7 @@
   import { projectMenu, projectTickets } from '../lib/projectActions';
   import ProjectCode from '../components/ProjectCode.svelte';
   import { hasTimesheet } from '../lib/words';
+  import { keepBox } from '../lib/drafts.svelte';
   import { toast } from '../lib/toast.svelte';
 
   let glances = $state<ProjectGlance[]>([]);
@@ -36,6 +37,8 @@
     void app.today;
     void load();
   });
+
+  keepBox('box:new-project', () => name, (kept) => (name = kept));
 
   async function add() {
     if (!name.trim()) return;

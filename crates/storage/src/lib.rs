@@ -24,6 +24,7 @@ pub mod canvas;
 pub mod change;
 pub mod comeback;
 pub mod db;
+pub mod drafts;
 pub mod error;
 pub mod extras;
 mod fsutil;

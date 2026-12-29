@@ -23,10 +23,12 @@
   import ProjectCode from './ProjectCode.svelte';
   import { toast } from '../lib/toast.svelte';
   import { openWindow } from '../lib/windows.svelte';
+  import { draftFor } from '../lib/drafts.svelte';
+  import { dailyPage, NoteBoxes, notePage } from '../lib/pages.svelte';
+  import { Typing, type Page } from '../lib/typing.svelte';
+  import TypingState from './TypingState.svelte';
   import Icon from './Icon.svelte';
   import WikiLinks from './WikiLinks.svelte';
-
-  const SAVE_AFTER_MS = 700;
 
   let data = $state<BoardData | null>(null);
   /** An open project's hours and tickets, the same sums as its card on the Projects page. */
@@ -35,7 +37,8 @@
 
   // ----- loading -----
   async function load(key: string) {
-    await flush();
+    if (data?.key === key) await typing.save();
+    else await typing.leave();
     const d = await attempt(() => api.board(app.today, key));
     if (boards.key !== key) return;
     if (!d) return closeBoard();
@@ -43,7 +46,10 @@
     data = d;
     void loadGlance(key);
     // Keep the note that's open, or the new one being started.
-    if (arrived || (!fresh && !notes().some((n) => n.id === current?.id))) choose(notes().find((n) => n.id === current?.id) ?? notes()[0] ?? null);
+    if (arrived || (!fresh && !notes().some((n) => n.id === current?.id))) {
+      if (!arrived) await typing.leave();
+      choose(notes().find((n) => n.id === current?.id) ?? notes()[0] ?? null);
+    }
   }
 
   async function loadGlance(key: string) {
@@ -70,7 +76,6 @@
 
   onMount(() => {
     screen?.focus();
-    return () => void flush();
   });
 
   /** Step to another board. Projects are listed on their own page, not again here. */
@@ -85,7 +90,7 @@
   }
 
   async function close() {
-    await flush();
+    await typing.leave();
     closeBoard();
   }
 
@@ -99,29 +104,14 @@
   let current = $state<Note | null>(null);
   /** Writing a note that doesn't exist yet (it's made on the first save). */
   let fresh = $state(false);
-  let title = $state('');
-  let body = $state('');
-  let status = $state<'' | 'saving' | 'saved'>('');
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  const boxes = new NoteBoxes();
+  const typing = new Typing().attach();
 
   function choose(n: Note | null) {
     current = n;
     fresh = false;
-    title = n?.title ?? '';
-    body = n?.body ?? '';
-    status = '';
-  }
-
-  function typed() {
-    status = '';
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void save(), SAVE_AFTER_MS);
-  }
-
-  async function flush() {
-    if (!timer) return;
-    clearTimeout(timer);
-    await save();
+    boxes.show(n);
+    typing.open(n ? pageOf(n) : null, n?.body ?? '');
   }
 
   /** Put a saved note back into the board's cards, so the list and links follow. */
@@ -132,43 +122,45 @@
     if (current?.id === n.id) current = n;
   }
 
-  async function save() {
-    timer = null;
-    if (!data) return;
-    if (fresh) return void (await create());
-    const n = current;
-    if (!n || (title === n.title && body === n.body)) return;
-    status = 'saving';
-    const saved = await attempt(() =>
-      api.updateNote(n.id, { kind: n.kind, title, body, projectId: n.projectId, tags: n.tags.join(', ') }),
-    );
-    if (saved) put(saved);
-    status = saved ? 'saved' : '';
+  function pageOf(n: Note): Page {
+    return notePage(n.id, () => n.title, boxes, put);
   }
 
-  /** The first save of a new note makes it, in a way that puts it on this board. */
-  async function create() {
-    const key = data?.key ?? '';
-    if (!body.trim() && !title.trim()) return;
-    status = 'saving';
-    let made: Note | null | undefined;
-    if (key === 'daily') {
-      made = await attempt(() => api.saveDailyNote(app.today, body));
-    } else if (key.startsWith('project:')) {
-      const projectId = key.slice('project:'.length);
-      made = await attempt(() => api.createNote({ kind: 'page', title, body, projectId, tags: '' }));
-    }
-    status = made ? 'saved' : '';
-    if (!made) return;
-    fresh = false;
-    current = made;
-    title = made.title;
-    await reload();
+  /** A note not made yet: the first save makes it, in a way that puts it on this board. */
+  function freshPage(key: string, start: string): Page {
+    const made = async (n: Note | null) => {
+      if (!n) return;
+      fresh = false;
+      current = n;
+      typing.became(pageOf(n));
+      await reload();
+    };
+    if (key === 'daily') return dailyPage(app.today, start, null, (n) => {
+        if (n) boxes.show(n);
+        void made(n);
+      });
+    const projectId = key.startsWith('project:') ? key.slice('project:'.length) : null;
+    return {
+      place: 'note:new',
+      title: () => boxes.now.title,
+      read: async () => null,
+      also: () => fresh && !!boxes.now.title.trim(),
+      write: async (body) => {
+        const { title } = boxes.now;
+        if (!projectId || (!body.trim() && !title.trim())) return;
+        const n = await api.createNote({ kind: 'page', title, body, projectId, tags: '' });
+        // A title typed on meanwhile is saved next; one left blank shows what it became.
+        const later = boxes.now.title;
+        boxes.show(n);
+        if (later !== title) boxes.now.title = later;
+        void made(n);
+      },
+    };
   }
 
   /** New note: a page for a project, today's note for Daily or a meeting. */
   async function newNote() {
-    await flush();
+    await typing.leave();
     const key = data?.key ?? '';
     if (key.startsWith('series:')) {
       const n = await attempt(() => api.meetingNote(key.slice('series:'.length), app.today));
@@ -184,7 +176,9 @@
     choose(null);
     fresh = true;
     // Today's note starts with the day's meetings and what was brought up (round 21).
-    if (key === 'daily') body = (await attempt(() => api.dailyNoteStart(app.today))) ?? '';
+    const start = key === 'daily' ? ((await attempt(() => api.dailyNoteStart(app.today))) ?? '') : '';
+    boxes.show(null, { title: key === 'daily' ? '' : (draftFor('note:new')?.title ?? '') });
+    typing.open(freshPage(key, start), start);
     setTimeout(() => screen?.querySelector<HTMLTextAreaElement>('.body')?.focus(), 0);
   }
 
@@ -441,7 +435,7 @@
               <ul class="note-list">
                 {#each notes() as n (n.id)}
                   <li>
-                    <button type="button" class="page" class:here={!fresh && current?.id === n.id} onclick={() => void flush().then(() => choose(n))}>
+                    <button type="button" class="page" class:here={!fresh && current?.id === n.id} onclick={() => void typing.leave().then(() => choose(n))}>
                       <span class="pt">{n.title}</span>
                       <span class="ps">{snippet(n.body, n.title, '', 60) || KIND_LABEL[n.kind]}</span>
                     </button>
@@ -455,16 +449,17 @@
               {#if current || fresh}
                 <input
                   class="title-in"
-                  bind:value={title}
-                  oninput={typed}
+                  bind:value={boxes.now.title}
+                  oninput={() => typing.typed()}
+                  onblur={() => void typing.save()}
                   placeholder={fresh ? 'Title (or leave blank to use the first line)' : 'Title'}
                   aria-label="Note title"
                   disabled={data.key === 'daily' || data.key.startsWith('series:') || current?.kind === 'daily'}
                 />
-                <textarea use:tabIndent use:todoBoxes class="body" bind:value={body} oninput={typed} placeholder="Write here. It saves as you type." aria-label="Note"></textarea>
-                <WikiLinks text={body} />
+                <textarea use:tabIndent use:todoBoxes class="body" bind:value={typing.text} oninput={() => typing.typed()} onblur={() => void typing.save()} placeholder="Write here. It saves as you type." aria-label="Note"></textarea>
+                <WikiLinks text={typing.text} />
                 <div class="foot">
-                  <span class="status" aria-live="polite">{status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}</span>
+                  <span class="status"><TypingState {typing} /></span>
                   {#if current}
                     {@const n = current}
                     <button type="button" class="btn slim ghost" onclick={() => openWindow('note', n.id)}>

@@ -60,9 +60,7 @@ const KINDS: { kind: NoteKind; label: string }[] = [
 ];
 
 async function setKind(note: Note, kind: NoteKind): Promise<Note | undefined> {
-  return attempt(() =>
-    api.updateNote(note.id, { kind, title: note.title, body: note.body, projectId: note.projectId, tags: note.tags.join(', ') }),
-  );
+  return attempt(() => api.updateNote(note.id, { kind }));
 }
 
 /** Change a note's kind, with Undo. */

@@ -11,12 +11,19 @@ import { noticeReturn } from './resume';
 import { findHeldTime } from './heldTime.svelte';
 import { app, checkResume, loadAll, rollDay } from './store.svelte';
 import { loadWindows } from './windows.svelte';
+import { deskPanel } from './deskPanel.svelte';
+import { draftFor, loadDrafts } from './drafts.svelte';
 import { refreshMops } from './mops.svelte';
 import { refreshOldNumbers } from './ticketNumbers.svelte';
 
 /** Call from a component's `onMount`; returns the cleanup. */
 export function startShell(onProblem: (message: string) => void): () => void {
-  loadAll()
+  loadDrafts()
+    .then(() => {
+      // A half-written jot is put back in its box: don't leave it folded away.
+      if (draftFor('box:jot')) deskPanel.notes = true;
+      return loadAll();
+    })
     .then(() => {
       loadWindows();
       void refreshMops();

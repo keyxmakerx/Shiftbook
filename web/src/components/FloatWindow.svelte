@@ -3,12 +3,15 @@
   // One window (round 12): a notepad or a note floating over Shiftbook. Drag the title bar to
   // move it, the corner to resize it. ▴ rolls it up to the title bar, – tucks it into the
   // bottom bar, ⤢ fills the screen, ✕ closes it. What's typed saves as you go.
-  import { onMount, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { tabIndent } from '../lib/indent';
   import { api } from '../lib/api';
   import type { Note, NoteKind, WindowSpot } from '../lib/api';
   import { app, attempt, projectById, projectColor, putEntry } from '../lib/store.svelte';
   import { closeWindow, focusWindow, moveWindow, resizeWindow, setWindowMode, windows, winKey } from '../lib/windows.svelte';
+  import { entryPage, notePage, trayPage } from '../lib/pages.svelte';
+  import { Typing, type Page } from '../lib/typing.svelte';
+  import TypingState from './TypingState.svelte';
   import Icon from './Icon.svelte';
   import WikiLinks from './WikiLinks.svelte';
   import TicketNumber from './TicketNumber.svelte';
@@ -22,17 +25,13 @@
 
   let { win }: { win: WindowSpot } = $props();
 
-  const SAVE_AFTER_MS = 700;
   const key = $derived(winKey(win));
   const front = $derived(windows.front === key);
 
-  // What the window shows. It loads again when something changes elsewhere, unless there's
-  // typing here not saved yet; a save first checks nothing else wrote the notepad meanwhile.
+  // What the window shows. It loads again when something changes elsewhere.
   let title = $state('');
   let sub = $state('');
   let color = $state('var(--accent)');
-  let text = $state('');
-  let saved = '';
   let note: Note | null = null;
   let isGone = $state(false);
   /** A MOP on a ticket (round 18): the window shows its status, Read / Edit / Run and run log. */
@@ -50,45 +49,43 @@
   async function pickKind(kind: NoteKind) {
     if (!note || kind === note.kind) return;
     // Save the typing first, so the change keeps it.
-    if (timer) clearTimeout(timer);
-    await save();
+    await typing.save();
     await changeKind(note, kind, () => void load());
   }
-  let status = $state<'' | 'saving' | 'saved'>('');
-  /** The newer text written somewhere else while this window had unsaved typing. */
-  let clash = $state<string | null>(null);
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  const typing = new Typing().attach();
 
   // Live position and size while dragging; saved when let go.
   let live = $state<{ x: number; y: number; w: number; h: number } | null>(null);
 
-  // Loading happens in the effect below (on opening, and after changes elsewhere).
-  onMount(() => {
-    return () => {
-      if (timer || clash !== null) {
-        if (timer) clearTimeout(timer);
-        void save(true);
-      }
-    };
-  });
-
-  // Something changed elsewhere (a card, the tray, a sync): show it, unless typing is waiting.
+  // The title and colour follow changes made elsewhere (the text does so by itself).
   $effect(() => {
     void app.changed;
-    untrack(() => {
-      if (!timer && clash === null && text === saved) void load();
-    });
+    untrack(() => void load());
   });
 
-  /** Load what the window shows; false when it's gone. */
+  /** What the box was opened as: a note made a MOP saves inside MopRun, and back. */
+  let opened: 'mop' | 'text' | null = null;
+
+  /** Load what the window shows. */
   async function load() {
     const now = await current();
-    if (now === null) return;
-    // Stored notepads lose trailing blank lines, so the text coming back from this window's own
-    // save can be one Enter short of what's in the box. Only replace the box when the text
-    // really differs, or a fresh new line vanishes and the cursor jumps back a line.
-    if (now.trimEnd() !== text.trimEnd()) text = now;
-    saved = text;
+    const as = isMop ? 'mop' : 'text';
+    if (now === null || opened === as) return;
+    opened = as;
+    typing.open(isMop ? null : pageFor(), now);
+  }
+
+  function pageFor(): Page {
+    const name = () => title;
+    if (win.kind === 'entry') {
+      return entryPage(win.id, name, putEntry);
+    }
+    if (win.kind === 'tray') {
+      return trayPage(win.id, name, (day) => {
+        if (app.tray?.date === day.date) app.tray = day;
+      });
+    }
+    return notePage(win.id, name, null, (n) => (note = n));
   }
 
   /** The text as stored now (and the title and colour), or null when it's gone. */
@@ -124,71 +121,6 @@
   function gone(yes: true): null {
     isGone = yes;
     return null;
-  }
-
-  /**
-   * Save the typing. If the notepad was written somewhere else since this window loaded it,
-   * nothing is overwritten: the window asks which to keep. `closing` keeps both instead (the
-   * newer text, then this window's), as there's no window left to ask in.
-   */
-  async function save(closing = false) {
-    timer = null;
-    if (text === saved && clash === null) return;
-    const stored = await current();
-    if (stored === null) return;
-    let body = text;
-    // Trailing blank lines don't count: storing drops them (see load).
-    if (stored.trimEnd() !== saved.trimEnd() && stored.trimEnd() !== text.trimEnd()) {
-      if (!closing) {
-        clash = stored;
-        status = '';
-        return;
-      }
-      body = `${stored}\n\n${text}`;
-    }
-    clash = null;
-    status = 'saving';
-    let ok = false;
-    if (win.kind === 'entry') {
-      const e = await attempt(() => api.setEntryNotes(win.id, body));
-      if (e) putEntry(e);
-      ok = !!e;
-    } else if (win.kind === 'tray') {
-      const day = await attempt(() => api.traySetNote(win.id, body));
-      if (day && app.tray?.date === day.date) app.tray = day;
-      ok = !!day;
-    } else if (win.kind === 'note' && note) {
-      const n = note;
-      const updated = await attempt(() =>
-        api.updateNote(n.id, { kind: n.kind, title: n.title, body, projectId: n.projectId, tags: n.tags.join(', ') }),
-      );
-      if (updated) note = updated;
-      ok = !!updated;
-    }
-    if (ok) saved = body;
-    status = ok ? 'saved' : '';
-    // The Desk's links follow what notepads say.
-    if (ok) app.changed++;
-  }
-
-  /** Overwrite the newer text with this window's. */
-  function keepMine() {
-    if (clash === null) return;
-    saved = clash;
-    clash = null;
-    void save();
-  }
-
-  /** Drop this window's typing and show the newer text. */
-  function useNewer() {
-    if (clash === null) return;
-    text = saved = clash;
-    clash = null;
-  }
-
-  function typed() {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void save(), SAVE_AFTER_MS);
   }
 
   function drag(e: PointerEvent, resize: boolean) {
@@ -317,26 +249,15 @@
         use:tabIndent
         use:todoBoxes
         class="body"
-        bind:value={text}
+        bind:value={typing.text}
         placeholder={win.kind === 'note' ? 'Write here…' : 'Notes…'}
         aria-label="{title} notepad"
-        oninput={typed}
-        onblur={() => {
-          if (timer) clearTimeout(timer);
-          void save();
-        }}
+        oninput={() => typing.typed()}
+        onblur={() => void typing.save()}
       ></textarea>
-      <div class="wl"><WikiLinks {text} /></div>
+      <div class="wl"><WikiLinks text={typing.text} /></div>
       <footer>
-        {#if clash !== null}
-          <span class="clash" role="alert">
-            Changed somewhere else since you opened this.
-            <button type="button" onclick={keepMine}>Keep mine</button>
-            <button type="button" onclick={useNewer}>Show the newer one</button>
-          </span>
-        {:else}
-          <span aria-live="polite">{status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : 'Saves as you type'}</span>
-        {/if}
+        <TypingState {typing} idle="Saves as you type" />
         {#if win.kind === 'note' && noteKind && noteKind !== 'mop'}
           <label class="kind">
             Kind
@@ -404,9 +325,6 @@
       height calc(0.25s * var(--m)) var(--ease);
   }
 
-  .clash button {
-    margin-left: 6px;
-  }
 
   .win.moving {
     transition: none;

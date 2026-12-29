@@ -98,6 +98,45 @@ async function openTopBox() {
 const topBoxCloses = () =>
   until('the top box to close', () => inPage(`return document.querySelector('${TOP_BOX}').tabIndex === -1`));
 
+/** Find logged work in the top box and open it: its details slide in. */
+async function openWork(name) {
+  await openTopBox();
+  await type(name);
+  await until(`${name} in the results`, () =>
+    inPage(`return !!document.querySelector('[role=option][aria-selected=true]')?.innerText.includes(arguments[0])`, name),
+  );
+  await press(KEY.enter);
+  await until('its notepad', () => inPage(`return !!document.querySelector('.drawer.on #dr-notes')`));
+}
+/** The box shows exactly this. */
+const boxHolds = (selector, text) =>
+  until(`${selector} to hold "${text}"`, () => inPage('return document.querySelector(arguments[0])?.value === arguments[1]', selector, text), 8000);
+/** What is stored as the notepad of the logged work with this title. */
+const stored = (title) =>
+  send('POST', `/session/${session}/execute/async`, {
+    script: `const [title, done] = arguments; const { invoke } = window.__TAURI_INTERNALS__;
+      const day = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      invoke('list_entries', { from: day, to: day }).then((l) => done(l.find((e) => e.description === title) ?? null), (e) => done(String(e)))`,
+    args: [title],
+  });
+/** Another screen (or device) writes in that notepad meanwhile. */
+const writeElsewhere = async (title, text) => {
+  const e = await stored(title);
+  await send('POST', `/session/${session}/execute/async`, {
+    script: `const [id, text, was, done] = arguments;
+      window.__TAURI_INTERNALS__.invoke('set_entry_notes', { id, notes: text, was }).then(() => done(true), (x) => done(String(x)))`,
+    args: [e.id, text, e.notes ?? ''],
+  });
+};
+async function unlock() {
+  await shows('Shiftbook is locked');
+  await focus('#unlock-secret');
+  await type(PASSWORD);
+  await press(KEY.enter);
+  await shows('Desk');
+}
+const LOG_BOX = 'input[placeholder*="patched print server"]';
+
 const steps = [
   ['Set a password', async () => {
     await shows('Welcome to Shiftbook');
@@ -173,6 +212,69 @@ const steps = [
     await shows('patched print server');
     await shows('Call about the spare cable');
     await shows('1h 15m today');
+  }],
+  // Round 28: every screen keeps what is being typed. No waiting before the lock here: the
+  // words are on their way when it comes.
+  ['Half-written words survive a lock', async () => {
+    await focus(LOG_BOX);
+    await type('half a log line');
+    await inPage(`document.querySelector('button.folded').click()`);
+    await focus('textarea[aria-label="Jot"]');
+    await type('half a jot');
+    await openWork('fix printer');
+    await focus('#dr-notes');
+    await type('left at the front desk');
+    await press(KEY.ctrl, 'l');
+    await unlock();
+    await boxHolds(LOG_BOX, 'half a log line');
+    await boxHolds('textarea[aria-label="Jot"]', 'half a jot');
+    const { notes } = await stored('fix printer');
+    if (notes !== 'left at the front desk') throw new Error(`The notepad was stored as "${notes}"`);
+  }],
+  ['Newer words are never written over', async () => {
+    await openWork('fix printer');
+    await boxHolds('#dr-notes', 'left at the front desk');
+    await writeElsewhere('fix printer', 'left at the front desk, bay 2');
+    await focus('#dr-notes');
+    await type(' by me');
+    await shows('Changed somewhere else since you opened this.');
+    await pressButton('Keep both');
+    await shows('Saved');
+    const { notes } = await stored('fix printer');
+    if (!notes.startsWith('left at the front desk, bay 2\n\n') || !notes.includes('by me'))
+      throw new Error(`The notepad was stored as "${notes}"`);
+  }],
+  ['Undo puts back only what it changed', async () => {
+    await pressButton('Done');
+    await focus('[data-entry-row]');
+    await press('\uE032'); // F2 renames
+    await until('the name box', () => inPage(`return document.activeElement.value === 'fix printer'`));
+    await press(KEY.ctrl, 'a');
+    await type('mend printer');
+    await press(KEY.enter);
+    await shows('mend printer');
+    await openWork('mend printer');
+    await focus('#dr-notes');
+    await type('written after the new name ');
+    await shows('Saved');
+    await pressButton('Undo');
+    await until('the old name', async () => typeof (await stored('fix printer')) === 'object' && (await stored('fix printer')));
+    const { notes } = await stored('fix printer');
+    if (!notes.includes('written after the new name')) throw new Error(`The notepad was stored as "${notes}"`);
+    await boxHolds('#dr-title', 'fix printer');
+  }],
+  ['Words that are too long are kept, not dropped', async () => {
+    await inPage(`const e = document.querySelector('#dr-notes'); e.value = 'long paste '.repeat(2000);
+      e.dispatchEvent(new Event('input', { bubbles: true }))`);
+    await shows('Not saved.');
+    await press(KEY.ctrl, 'l');
+    await unlock();
+    await shows("isn't saved yet");
+    await pressButton('Open it');
+    await until('the long words to be back', () =>
+      inPage(`return document.querySelector('textarea[aria-label="fix printer notepad"]')?.value.startsWith('long paste long paste')`),
+    );
+    await shows('Not saved.');
   }],
 ];
 

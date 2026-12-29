@@ -224,7 +224,7 @@ fn a_mix_of_actions_keeps_every_copy_in_step() {
         let wed = date!(2026 - 10 - 21);
         let day = s.tray_add(me, mon, "INC1 INC2 REQ3").await.unwrap();
         assert_in_step(&s, me).await;
-        s.tray_set_note(me, day.items[0].id, "called the user")
+        s.tray_set_note(me, day.items[0].id, "called the user", None)
             .await
             .unwrap();
         s.tray_set_project(me, day.items[1].id, Some(p.id))
@@ -237,7 +237,7 @@ fn a_mix_of_actions_keeps_every_copy_in_step() {
             .await
             .unwrap();
         assert_in_step(&s, me).await;
-        s.set_ticket_note(me, rec.tickets[0].id, "parts ordered")
+        s.set_ticket_note(me, rec.tickets[0].id, "parts ordered", None)
             .await
             .unwrap();
         s.set_ticket_done(me, rec.tickets[0].id, true)
@@ -277,9 +277,14 @@ fn a_ticket_keeps_everything_when_its_number_changes() {
         let day = date!(2026 - 12 - 01);
         let next = date!(2026 - 12 - 02);
         let tray = s.tray_add(me, day, "CHG0148775").await.unwrap();
-        s.tray_set_note(me, tray.items[0].id, "Cert renewal, call the NOC first")
-            .await
-            .unwrap();
+        s.tray_set_note(
+            me,
+            tray.items[0].id,
+            "Cert renewal, call the NOC first",
+            None,
+        )
+        .await
+        .unwrap();
         s.tray_add(me, next, "CHG0148775").await.unwrap();
         s.create_entry(me, &input(next, 30, "Prep the cert"), "CHG0148775")
             .await

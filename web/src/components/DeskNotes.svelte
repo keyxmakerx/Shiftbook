@@ -1,19 +1,9 @@
-<script module lang="ts">
-  import { onBeforeLock } from '../lib/lock';
-
-  // The Today tab saves a moment after typing stops; a save still waiting runs before a lock.
-  let pending: (() => Promise<void>) | null = null;
-  onBeforeLock(async () => {
-    await pending?.();
-  });
-</script>
-
 <script lang="ts">
   import { todoBoxes } from '../lib/todos';
   // Notes on the Desk (round 4: notes always to hand). Jot keeps a quick thought as a Jot note,
   // Today is the day's Daily note, Meetings lists recent meeting notes. Everything lands in
   // Notes like any other note.
-  import { onDestroy, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { api } from '../lib/api';
   import type { MeetingSeries, Note } from '../lib/api';
   import { dayMonth, weekdayShort } from '../lib/format';
@@ -21,6 +11,10 @@
   import { logNoteSection, noteKindSections } from '../lib/noteActions';
   import { app, attempt, openNote } from '../lib/store.svelte';
   import { toast } from '../lib/toast.svelte';
+  import { dailyPage } from '../lib/pages.svelte';
+  import { keepBox } from '../lib/drafts.svelte';
+  import { Typing } from '../lib/typing.svelte';
+  import TypingState from './TypingState.svelte';
   import Icon from './Icon.svelte';
 
   type Tab = 'jot' | 'today' | 'meetings';
@@ -29,13 +23,14 @@
     { id: 'today', label: 'Today' },
     { id: 'meetings', label: 'Meetings' },
   ];
-  const SAVE_AFTER_MS = 700;
 
   let tab = $state<Tab>('jot');
 
   // ----- Jot -----
   let jot = $state('');
   let jots = $state<Note[]>([]);
+  // Half a jot is still here after a lock, or after looking at another screen.
+  keepBox('box:jot', () => jot, (text) => (jot = text));
 
   async function loadJots() {
     const list = await attempt(() => api.listNotes('', 'jot', false));
@@ -52,52 +47,25 @@
   }
 
   // ----- Today (the day's Daily note) -----
-  let daily = $state('');
-  let dailyFor = $state('');
-  let saving = $state<'' | 'waiting' | 'saved'>('');
+  const typing = new Typing().attach();
   // The note is showing its start (meetings, brought-up things) and isn't saved yet.
   let started = $state(false);
-  let timer: ReturnType<typeof setTimeout> | null = null;
-
-  async function flush() {
-    if (timer === null) return;
-    clearTimeout(timer);
-    timer = null;
-    pending = null;
-    const day = dailyFor;
-    const body = daily;
-    const ok = await attempt(() => api.saveDailyNote(day, body));
-    if (ok !== undefined && dailyFor === day) saving = 'saved';
-  }
-
-  function typed() {
-    started = false;
-    saving = 'waiting';
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => void flush(), SAVE_AFTER_MS);
-    pending = flush;
-  }
 
   async function loadDaily(day: string) {
-    await flush();
+    await typing.leave();
     const note = await attempt(() => api.dailyNote(day));
+    if (note === undefined || app.selected !== day) return;
     // A day with no note yet starts with its meetings and what was brought up for it
     // (round 21). Only today: it is about now. Nothing is saved until something is typed.
     const start = !note && day === app.today ? ((await attempt(() => api.dailyNoteStart(day))) ?? '') : '';
     if (app.selected !== day) return;
-    daily = note?.body ?? start;
-    dailyFor = day;
-    saving = '';
+    typing.open(dailyPage(day, start, note?.id ?? null), note?.body ?? start);
     started = !note && start !== '';
   }
 
   $effect(() => {
     const day = app.selected;
     untrack(() => void loadDaily(day));
-  });
-
-  onDestroy(() => {
-    void flush();
   });
 
   // ----- Meetings -----
@@ -198,20 +166,21 @@
     <textarea
       class="text-in pad"
       use:todoBoxes
-      bind:value={daily}
-      oninput={typed}
+      bind:value={typing.text}
+      oninput={() => {
+        started = false;
+        typing.typed();
+      }}
+      onblur={() => void typing.save()}
       rows="7"
       placeholder="Today's note. What happened, what's next. It saves as you type."
       aria-label="Today's note"
     ></textarea>
-    <p class="status" aria-live="polite">
-      {saving === 'waiting'
-        ? 'Saving…'
-        : saving === 'saved'
-          ? 'Saved in Notes'
-          : started
-            ? 'Started from today’s meetings and what you brought up. It’s kept once you type or tick.'
-            : ''}
+    <p class="status">
+      <TypingState
+        {typing}
+        idle={started ? 'Started from today’s meetings and what you brought up. It’s kept once you type or tick.' : ''}
+      />
     </p>
   {:else}
     {#each meetings as n (n.id)}

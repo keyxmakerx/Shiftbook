@@ -2,6 +2,23 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## Round 28 — 29 Dec 2026 (every screen keeps your words)
+From the data safety audit (21 Dec); the owner approved "every screen keeps your words":
+- **Notepads and notes all save one way** (`web/src/lib/typing.svelte.ts`): a moment after typing
+  stops, on leaving the box, and before a lock or a close. "Saved" shows only once it is.
+- **Undo puts back only what it changed.** A move, rename or merge that is undone leaves words
+  written since then alone. Screens send only what changed, not the whole entry or note.
+- **Newer words are never written over.** If a notepad was changed somewhere else meanwhile, it asks:
+  Keep both, Keep mine, or Use the newer one. With no one there to ask (a lock, a closed window) it
+  keeps both, the newer words first.
+- **Half-written boxes come back after a lock or a crash:** a jot, Log work, the top box, ticket
+  boxes, the wrap-up, lists, and the forms for projects, repeating things, responses and fields.
+  Passwords, PINs and sync secrets are never kept.
+- **Words that can't be saved** (too long, say) stay in the notepad with the reason. After a lock a
+  bar offers Open it, Copy it or Throw it away.
+- **A lock or a close waits for saves**, 5 seconds at most.
+- Unsaved typing is kept in the encrypted data file (`drafts`), on this device only.
+
 ## Round 27 — 23 Dec 2026 (one place for projects)
 The last merge from the feature audit (round 23), agreed the same way:
 - **Settings → Projects is gone** (changes round 21). The Projects page adds, renames, colours and

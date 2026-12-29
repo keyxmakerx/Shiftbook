@@ -714,6 +714,40 @@ pub struct Note {
     pub deleted_at: Option<OffsetDateTime>,
 }
 
+/// A meeting that repeats on set weekdays at a set time (see [`crate::meetings`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingSeries {
+    /// Id.
+    pub id: MeetingSeriesId,
+    /// Owner.
+    pub owner_id: OwnerId,
+    /// Name, e.g. "Weekly ops".
+    pub name: String,
+    /// The weekdays it meets, Monday first.
+    pub days: [bool; 7],
+    /// Start time in minutes after local midnight.
+    pub at: u32,
+    /// Minutes ahead the bell starts reminding.
+    pub remind_minutes: u32,
+    /// How long it usually lasts, in minutes (round 15).
+    pub length_minutes: u32,
+    /// The project its time is logged to, if any.
+    pub project_id: Option<ProjectId>,
+    /// The last day its "Just finished" item was logged or skipped.
+    #[serde(with = "iso_date::option")]
+    pub handled_on: Option<Date>,
+    /// When created (UTC).
+    #[serde(with = "rfc3339")]
+    pub created_at: OffsetDateTime,
+    /// When last changed (UTC).
+    #[serde(with = "rfc3339")]
+    pub updated_at: OffsetDateTime,
+    /// When soft-deleted, if ever.
+    #[serde(with = "rfc3339::option")]
+    pub deleted_at: Option<OffsetDateTime>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -758,38 +792,4 @@ mod tests {
         assert_eq!(ListName::Category.as_str(), "category");
         assert_eq!(ListName::RecurringType.as_str(), "recurring_type");
     }
-}
-
-/// A meeting that repeats on set weekdays at a set time (see [`crate::meetings`]).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct MeetingSeries {
-    /// Id.
-    pub id: MeetingSeriesId,
-    /// Owner.
-    pub owner_id: OwnerId,
-    /// Name, e.g. "Weekly ops".
-    pub name: String,
-    /// The weekdays it meets, Monday first.
-    pub days: [bool; 7],
-    /// Start time in minutes after local midnight.
-    pub at: u32,
-    /// Minutes ahead the bell starts reminding.
-    pub remind_minutes: u32,
-    /// How long it usually lasts, in minutes (round 15).
-    pub length_minutes: u32,
-    /// The project its time is logged to, if any.
-    pub project_id: Option<ProjectId>,
-    /// The last day its "Just finished" item was logged or skipped.
-    #[serde(with = "iso_date::option")]
-    pub handled_on: Option<Date>,
-    /// When created (UTC).
-    #[serde(with = "rfc3339")]
-    pub created_at: OffsetDateTime,
-    /// When last changed (UTC).
-    #[serde(with = "rfc3339")]
-    pub updated_at: OffsetDateTime,
-    /// When soft-deleted, if ever.
-    #[serde(with = "rfc3339::option")]
-    pub deleted_at: Option<OffsetDateTime>,
 }
