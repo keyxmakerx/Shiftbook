@@ -4,7 +4,7 @@
 import { api } from './api';
 import type { CarriedItem, TrayDay, TrayItem } from './api';
 import { comeBackDay, followUpItem } from './bringUp';
-import { attachMop, mopFor, openMop } from './mops.svelte';
+import { attachMop, mopsMenu, mopsOn, openMop } from './mops.svelte';
 import { fmtMinutes } from './format';
 import { loggedWords, redoLogged, undoLogged } from './logged';
 import type { MenuItem, MenuSpec } from './menu.svelte';
@@ -144,8 +144,9 @@ export function trayMenu(item: TrayItem, notepad?: () => void): MenuSpec {
   ];
   if (notepad) items.push({ label: item.note ? 'Open the notepad' : 'Write in the notepad', icon: 'edit', act: notepad });
   // Its MOP (round 18) when it has one; attaching one from a template is under More.
-  const hasMop = !!mopFor(item.ticket);
-  if (hasMop) items.push({ label: 'Open its MOP', icon: 'book', act: () => openMop(item.ticket) });
+  const runs = mopsOn(item.ticket).length;
+  if (runs > 1) items.push({ label: 'Open a MOP', icon: 'book', value: String(runs), sub: mopsMenu(item.ticket).sections.slice(0, 1) });
+  else if (runs) items.push({ label: 'Open its MOP', icon: 'book', act: () => openMop(item.ticket) });
   // Its link in the browser (round 21), when a link field matches; copying it is under More.
   items.push(...openLinkItems(item.ticket, item.links));
   items.push(
@@ -193,7 +194,7 @@ export function trayMenu(item: TrayItem, notepad?: () => void): MenuSpec {
     })),
     { label: 'Change ticket number…', icon: 'edit', act: () => void changeTicketNumber(item.ticket) },
   ];
-  if (!hasMop) more.push({ label: 'Attach a MOP…', icon: 'book', act: () => attachMop(item.ticket) });
+  more.push({ label: runs ? 'Attach another MOP…' : 'Attach a MOP…', icon: 'book', act: () => attachMop(item.ticket) });
   items.push({ label: 'More', icon: 'more', sub: [{ items: more }] });
   return {
     sections: [

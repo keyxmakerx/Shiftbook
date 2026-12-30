@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mop-drop-ticket"
+description = "Enables the mop_drop_ticket command without any pre-configured scope."
+commands.allow = ["mop_drop_ticket"]
+
+[[permission]]
+identifier = "deny-mop-drop-ticket"
+description = "Denies the mop_drop_ticket command without any pre-configured scope."
+commands.deny = ["mop_drop_ticket"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mop-add-tickets"
+description = "Enables the mop_add_tickets command without any pre-configured scope."
+commands.allow = ["mop_add_tickets"]
+
+[[permission]]
+identifier = "deny-mop-add-tickets"
+description = "Denies the mop_add_tickets command without any pre-configured scope."
+commands.deny = ["mop_add_tickets"]

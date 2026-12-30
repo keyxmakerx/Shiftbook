@@ -37,6 +37,7 @@
     words,
   } from '../lib/store.svelte';
   import { pickMopFiles } from '../lib/mopbook.svelte';
+  import { runTickets } from '../lib/mop';
   import { mopFor, mops, openMop, openMopWindow, STATUS_WORD } from '../lib/mops.svelte';
   import { copyStandup } from '../lib/standup';
   import { openRecent } from '../lib/recent.svelte';
@@ -67,7 +68,7 @@
   function mopsFor(typed: string): MopRun[] {
     const q = typed.trim().toLowerCase();
     if (q.length < 3 || /\s/.test(q)) return [];
-    return mops.list.filter((r) => r.ticket.toLowerCase().includes(q)).slice(0, 5);
+    return mops.list.filter((r) => runTickets(r).some((t) => t.toLowerCase().includes(q))).slice(0, 5);
   }
   /** Wiki pages and MOP templates open in the wiki (round 18). */
   const inWiki = (n: Note) => n.kind === 'page' || (n.kind === 'mop' && n.template);
@@ -356,7 +357,7 @@
   const MAX_MOP_HITS = 3;
 
   function mopHits(tickets: readonly TrayItem[], shown: readonly MopRun[] = []): Hit[] {
-    const seenTickets = new Set<string>(shown.map((r) => r.ticket.toLowerCase()));
+    const seenTickets = new Set<string>(shown.flatMap((r) => runTickets(r).map((t) => t.toLowerCase())));
     const out: Hit[] = [];
     for (const t of tickets) {
       const key = t.ticket.toLowerCase();
@@ -582,7 +583,7 @@
             <span class="mono amt">{fmtMinutes(t.minutes)}</span>
           {:else if hit.kind === 'mop'}
             <i class="dot" style:--c="var(--ok)"></i>
-            <span class="what"><b class="mono">{hit.run.ticket}</b><small>{words().mop} · {STATUS_WORD[hit.run.status]} · {hit.run.title}</small></span>
+            <span class="what"><b class="mono">{runTickets(hit.run).join(', ')}</b><small>{words().mop} · {STATUS_WORD[hit.run.status]} · {hit.run.title}</small></span>
           {:else if hit.kind === 'mopTicket'}
             {@const run = mopFor(hit.ticket)}
             <i class="dot cmd" aria-hidden="true">›</i>

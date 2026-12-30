@@ -146,7 +146,11 @@ works the way it does is in `DECISIONS.md`.
   ticket), **Save as a file** (an unencrypted text copy named after the MOP, after a warning)
   and **Save as template**. Templates are kept in the Wiki; **Use a template**
   in a ticket's slide-out, or Ctrl+Space with the ticket number, starts a MOP from one with
-  the ticket filled in.
+  the ticket filled in. To use MOPs you already have as text files, open **Attach a MOP…** on
+  the ticket and drop them there, or press **Choose files…**. Each is copied in under the
+  file's name; your files stay as they are. A ticket can have several MOPs: its chip says how
+  many, and clicking it lists them. When one MOP covers several changes, press **+ Another
+  ticket** in the MOP's window; it shows on each ticket, with one set of ticks.
 - **Your day:** a daily target for each weekday (the bar above Log work uses it), a “Same as yesterday” row
   in Log work, and an optional end-of-day **wrap-up** card (off by default) with hours today,
   entries that need a code, the tray and a short “Tomorrow I start with…” list. At that time

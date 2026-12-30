@@ -128,6 +128,20 @@ const writeElsewhere = async (title, text) => {
     args: [e.id, text, e.notes ?? ''],
   });
 };
+/** The names of a ticket's MOPs, in order. */
+const mopsOn = (ticket) =>
+  send('POST', `/session/${session}/execute/async`, {
+    script: `const [ticket, done] = arguments;
+      window.__TAURI_INTERNALS__.invoke('mop_runs', { ticket }).then((l) => done(l.map((r) => r.title).sort()), (e) => done([String(e)]))`,
+    args: [ticket],
+  });
+const pressMenu = (label) =>
+  until(`"${label}" in the menu`, () =>
+    inPage(
+      `const b = [...document.querySelectorAll('[role^=menuitem]')].find((b) => b.innerText.includes(arguments[0])); if (!b) return false; b.click(); return true`,
+      label,
+    ),
+  );
 async function unlock() {
   await shows('Shiftbook is locked');
   await focus('#unlock-secret');
@@ -212,6 +226,40 @@ const steps = [
     await shows('patched print server');
     await shows('Call about the spare cable');
     await shows('1h 15m today');
+  }],
+  // Files dropped while Attach a MOP is open are for that ticket. A script can't drag from the
+  // desktop, so this makes the same events the window gets.
+  ['Drop files into Attach a MOP', async () => {
+    const drop = (...files) =>
+      inPage(
+        `const d = new DataTransfer(); for (const [name, text] of arguments[0]) d.items.add(new File([text], name));
+         for (const t of ['dragover', 'drop']) document.querySelector('.dlg').dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true }))`,
+        files,
+      );
+    // The ticket line on the card opens the box of its tickets.
+    await until("the card's ticket", () =>
+      inPage(`const b = [...document.querySelectorAll('button')].find((b) => b.innerText.includes('INC0045678')); b?.click(); return !!b`),
+    );
+    await pressButton('+ MOP');
+    await shows('Attach a MOP to INC0045678');
+    await drop(['steps.docx', 'PK\u0003\u0004']);
+    await shows("Word files can't be read yet");
+    await drop(['Printer swap.txt', '1. Unplug it\r\n2. Swap it'], ['Printer test.txt', '1. Print a page']);
+    await until('both MOPs on the ticket', async () => (await mopsOn('INC0045678')).join() === 'Printer swap,Printer test');
+    await until('its chip to say 2 MOPs', () =>
+      inPage(`const b = document.querySelector('button[title^="2 MOPs for INC0045678"]'); b?.click(); return !!b`),
+    );
+    await pressMenu('Printer swap');
+    await shows('Unplug it');
+  }],
+  ['Put one MOP on another ticket too', async () => {
+    await pressButton('+ Another ticket');
+    await focus('input[aria-label="Other tickets for this MOP"]');
+    await type('INC0045679');
+    await press(KEY.enter);
+    await until('the MOP on the other ticket', async () => (await mopsOn('INC0045679')).join() === 'Printer swap');
+    await until('its × there', () => inPage(`return !!document.querySelector('[aria-label="Take this MOP off INC0045679"]')`));
+    await inPage(`document.querySelector('[aria-label="Printer swap window"] [aria-label="Close"]').click()`);
   }],
   // Round 28: every screen keeps what is being typed. No waiting before the lock here: the
   // words are on their way when it comes.

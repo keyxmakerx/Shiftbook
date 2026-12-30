@@ -2,13 +2,15 @@
   // Attach a MOP to a ticket (round 18, card r18-mop): pick a template (the ones used lately
   // and the ticket's project's come first, and a search box narrows a long list), answer its
   // {{blanks}} once (the ticket and title fill themselves), and the MOP opens in a window.
-  // Or copy a wiki page in as it is, or start blank.
+  // Or copy a wiki page in as it is, drop or choose text files (each becomes a MOP), or start blank.
   // Quicker (owner ask): a template with nothing left to type makes the MOP in one click, the
   // number keys 1-9 pick from the list, and Enter in the search box takes the top match.
   import { api } from '../lib/api';
   import type { MopTemplate, WikiRow } from '../lib/api';
   import { focusNow } from '../lib/focus';
-  import { makeMop, mops } from '../lib/mops.svelte';
+  import { hasFiles } from '../lib/mop';
+  import { chooseFiles } from '../lib/mopbook.svelte';
+  import { makeMop, makeMopsFromFiles, mops } from '../lib/mops.svelte';
   import { attempt, openWiki } from '../lib/store.svelte';
   import Icon from './Icon.svelte';
 
@@ -19,6 +21,10 @@
   let picked = $state<MopTemplate | null>(null);
   let blanks = $state<{ name: string; value: string; auto: boolean }[]>([]);
   let pageId = $state('');
+  let over = $state(false);
+  let reading = $state(false);
+  /** Why any of the last files couldn't be used. */
+  let problems = $state<string[]>([]);
 
   const needle = $derived(find.trim().toLowerCase());
   // The cursor starts in the first blank still to fill (the ticket fills itself).
@@ -31,6 +37,8 @@
     picked = null;
     find = '';
     pageId = '';
+    over = false;
+    problems = [];
     void (async () => {
       templates = (await attempt(() => api.mopTemplates(a.ticket))) ?? [];
       // From a template's page in the wiki: straight to its blanks.
@@ -74,15 +82,43 @@
     void pick(t);
   }
 
+  async function takeFile(files: FileList) {
+    const a = ask;
+    if (!a || reading) return;
+    reading = true;
+    problems = [];
+    problems = await makeMopsFromFiles(a.ticket, files);
+    reading = false;
+  }
+
   function close() {
     mops.attach = null;
   }
 </script>
 
+<svelte:window
+  ondragover={(e) => {
+    if (ask && hasFiles(e)) {
+      e.preventDefault();
+      over = true;
+    }
+  }}
+  ondragleave={(e) => {
+    if (!e.relatedTarget) over = false;
+  }}
+  ondrop={(e) => {
+    over = false;
+    if (!ask || !hasFiles(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer?.files.length) void takeFile(e.dataTransfer.files);
+  }}
+/>
+
 {#if ask}
   <div class="scrim" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && close()}>
     <div
       class="paper dlg"
+      class:over
       role="dialog"
       aria-modal="true"
       aria-label="Attach a MOP to {ask.ticket}"
@@ -98,6 +134,9 @@
         <h3>{picked ? picked.title : `Attach a MOP to ${ask.ticket}`}</h3>
         <button type="button" class="x" aria-label="Close" onclick={close}><Icon name="x" size={14} /></button>
       </header>
+      {#if problems.length}
+        <div class="problem" role="alert">{#each problems as p, i (i)}<p>{p}</p>{/each}</div>
+      {/if}
 
       {#if picked}
         <p class="sub">Each blank once; it's filled in everywhere it appears. Leave one empty to fill it in later.</p>
@@ -179,6 +218,9 @@
             <button type="button" class="btn" onclick={() => void makeMop(ask.ticket, { title: ask.title ? `${ask.ticket} · ${ask.title}` : '' })}>
               <Icon name="plus" size={14} /> Start a blank MOP
             </button>
+            <button type="button" class="btn" disabled={reading} onclick={() => chooseFiles((files) => void takeFile(files))}>
+              <Icon name="upload" size={14} /> Choose files…
+            </button>
             <button
               type="button"
               class="btn"
@@ -190,6 +232,7 @@
               <Icon name="book" size={14} /> Templates in the wiki
             </button>
           </div>
+          <p class="drop"><Icon name="upload" size={16} /> {over ? 'Let go to add to this ticket' : 'Or drop text files here (.txt, .md, .log)'}</p>
         </div>
       {/if}
     </div>
@@ -217,6 +260,42 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .dlg.over {
+    outline: 2px dashed var(--accent);
+    outline-offset: 3px;
+  }
+
+  .drop {
+    margin: 0;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 8px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+
+  .over .drop {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+
+  .problem {
+    padding: 8px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--ink);
+  }
+
+  .problem p {
+    margin: 0;
   }
 
   header {

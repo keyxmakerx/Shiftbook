@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { counts, findAll, formatBook, looksLikeText, ownName, paint } from './mop';
+import { counts, findAll, formatBook, looksLikeText, ownName, paint, readFiles, runTickets } from './mop';
 
 describe('MOP notebook display', () => {
   it('colours headings, steps, checks and blanks', () => {
@@ -42,6 +42,21 @@ describe('MOP notebook display', () => {
     expect(looksLikeText('Core swap.txt')).toBe(true);
     expect(looksLikeText('README')).toBe(true);
     expect(looksLikeText('change.docx')).toBe(false);
+  });
+});
+
+describe('readFiles', () => {
+  it('reads text, and only the first bytes of a file too big to keep', async () => {
+    const big = new File(['PK\u0003\u0004', 'x'.repeat(2_000_001)], 'b.docx');
+    const [a, b] = await readFiles([big, new File(['1. Swap it'], 'a.txt')]);
+    expect(a).toEqual({ name: 'a.txt', text: '1. Swap it', template: false });
+    expect(b!.text).toBe('PK\u0003\u0004xxxx\0');
+  });
+});
+
+describe('runTickets', () => {
+  it('lists the main ticket first', () => {
+    expect(runTickets({ ticket: 'CHG1', also: ['CHG2', 'CHG3'] })).toEqual(['CHG1', 'CHG2', 'CHG3']);
   });
 });
 

@@ -459,6 +459,8 @@ export interface MopRun {
   mopId: string;
   title: string;
   ticket: string;
+  /** The other tickets it covers, in the order they were added. */
+  also: string[];
   templateId: string | null;
   status: MopStatus;
   /** The change window's day. */
@@ -1679,6 +1681,9 @@ export interface DataApi {
   /** Make a MOP for a ticket from a template (with its blanks), a wiki page (copied) or blank.
    *  A ticket not in Shiftbook yet is made and put on `today`'s tray. */
   attachMop(ticket: string, templateId: string | null, pageId: string | null, values: [string, string][], title: string, today: IsoDate): Promise<Note>;
+  /** Copy a file in as a ticket's MOP, named after the file, which stays as it is. One that
+   *  can't be read comes back in `skipped`, with why. Tauri: `attach_mop_file`. */
+  attachMopFile(ticket: string, file: MopFile, today: IsoDate): Promise<MopImport>;
   /** MOPs on tickets, newest first; only `ticket`'s when given. Tauri: `mop_runs`. */
   mopRuns(ticket: string | null): Promise<MopRun[]>;
   /** One MOP's run, or null for a note that isn't on a ticket. Tauri: `mop_run`. */
@@ -1686,6 +1691,11 @@ export interface DataApi {
   /** Put a MOP written on its own on a ticket (made if new). A ticket on no day goes on
    *  `today`'s Tickets tray in the same step, and the answer is true. Tauri: `mop_link`. */
   mopLink(id: string, ticket: string, today: IsoDate): Promise<boolean>;
+  /** Put a MOP that is on a ticket on more tickets too, as typed (one or several). It stays one
+   *  MOP with one run. True when one of them went on `today`'s tray. Tauri: `mop_add_tickets`. */
+  mopAddTickets(id: string, tickets: string, today: IsoDate): Promise<boolean>;
+  /** Take a MOP off one of the other tickets it covers. Tauri: `mop_drop_ticket`. */
+  mopDropTicket(id: string, ticket: string): Promise<void>;
   /** Give a ticket a new number, keeping its notepad, MOPs, time and days; whole mentions of
    *  the old number in its MOPs change too. `remember` keeps the old number with it (false
    *  to undo). Rejects with `duplicate` when the number is another ticket's. Returns the new

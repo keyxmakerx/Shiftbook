@@ -380,7 +380,8 @@ pub fn import_text(text: &str) -> Result<String, ImportProblem> {
     if text.starts_with("PK\u{3}\u{4}") {
         return Err(ImportProblem::Word);
     }
-    if text.contains('\0') {
+    // A PDF or rich text file can pass for text, but would come in as gibberish.
+    if text.contains('\0') || text.starts_with("%PDF-") || text.starts_with("{\\rtf") {
         return Err(ImportProblem::NotText);
     }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
@@ -666,7 +667,11 @@ mod tests {
         assert_eq!(file_name_for("Swap: core/edge?"), "Swap- core-edge-.txt");
         assert_eq!(file_name_for(" .. "), "MOP.txt");
         assert_eq!(import_text("PK\u{3}\u{4}rest"), Err(ImportProblem::Word));
-        assert_eq!(import_text("a\0b"), Err(ImportProblem::NotText));
+        for odd in ["a\0b", "%PDF-1.7\nstream", "{\\rtf1\\ansi Steps}"] {
+            assert_eq!(import_text(odd), Err(ImportProblem::NotText));
+        }
+        // How the UI sends a big Word file: only its first bytes.
+        assert_eq!(import_text("PK\u{3}\u{4}\0"), Err(ImportProblem::Word));
         assert!(import_text(&"x".repeat(crate::notes::MAX_BODY_CHARS + 1)).is_err());
     }
 

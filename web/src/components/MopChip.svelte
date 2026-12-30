@@ -1,17 +1,32 @@
 <script lang="ts">
   // A ticket's MOP (round 18): "MOP · Ready" opens it; with `offer`, a ticket without one gets
-  // "+ MOP" to pick a template. In the tickets box, the slide-out and on the Tickets page; a
+  // "+ MOP" to pick a template, and one with a MOP gets a small + for another. A ticket with
+  // several still has one chip: it says how many, and lists them when clicked. In the tickets box, the slide-out and on the Tickets page; a
   // Desk card's front shows only a MOP the ticket has (round 19).
-  import { attachMop, mopFor, openMopWindow, STATUS_WORD } from '../lib/mops.svelte';
+  import { openMenu } from '../lib/menu.svelte';
+  import { attachMop, mopsMenu, mopsOn, openMopWindow, STATUS_WORD } from '../lib/mops.svelte';
   import { ownName } from '../lib/mop';
 
   let { ticket, title = '', offer = false }: { ticket: string; title?: string; offer?: boolean } = $props();
-  const run = $derived(mopFor(ticket));
+  const runs = $derived(mopsOn(ticket));
+  const run = $derived(runs[0] ?? null);
   // The name the owner gave it shows on the chip, so a ticket's card says which MOP it has.
   const name = $derived(run ? ownName(run.title, ticket) : '');
 </script>
 
-{#if run}
+{#if run && runs.length > 1}
+  <button
+    type="button"
+    class="chip {run.status}"
+    aria-haspopup="menu"
+    title="{runs.length} MOPs for {ticket}: pick one to open"
+    onpointerdown={(e) => e.stopPropagation()}
+    onclick={(e) => {
+      e.stopPropagation();
+      openMenu(e.currentTarget, mopsMenu(ticket, title));
+    }}
+  ><span class="st">{runs.length} MOPs</span></button>
+{:else if run}
   <button
     type="button"
     class="chip {run.status}"
@@ -22,6 +37,19 @@
       openMopWindow(run.mopId);
     }}
   ><span class="st">MOP · {STATUS_WORD[run.status]}</span>{#if name}<span class="nm">· {name}</span>{/if}</button>
+  {#if offer}
+    <button
+      type="button"
+      class="chip add"
+      title="Attach another MOP to {ticket}"
+      aria-label="Attach another MOP to {ticket}"
+      onpointerdown={(e) => e.stopPropagation()}
+      onclick={(e) => {
+        e.stopPropagation();
+        attachMop(ticket, title);
+      }}
+    >+</button>
+  {/if}
 {:else if offer}
   <button
     type="button"

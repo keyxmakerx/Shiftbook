@@ -737,7 +737,9 @@ impl crate::SqliteStore {
             sync_tray(&mut tx, owner, corrupt_date(&day)?).await?;
         }
         let mops: Vec<String> = sqlx::query_scalar(
-            "SELECT id FROM mop_runs WHERE owner_id = $1 AND item_id = $2 AND deleted_at IS NULL",
+            "SELECT id FROM mop_runs WHERE owner_id = $1 AND item_id = $2 AND deleted_at IS NULL \
+             UNION SELECT mop_id FROM mop_tickets WHERE owner_id = $1 AND item_id = $2 \
+             AND deleted_at IS NULL",
         )
         .bind(owner.to_string())
         .bind(&item)
