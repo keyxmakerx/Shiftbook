@@ -18,7 +18,7 @@ Every design decision must keep Phase 2 cheap — see "Non-negotiable rules".
 - **Storage:** Rust crate `crates/storage` using `sqlx` with SQLite (Phase 1). Must stay Postgres-compatible.
 - **Frontend:** TypeScript + Svelte 5 + Vite, built as a static SPA in `web/`.
 - **Tests:** `cargo test` for Rust; Vitest for frontend logic; Playwright smoke test later.
-- **CI:** GitHub Actions — test on ubuntu/windows/macos; release builds via `tauri-apps/tauri-action`.
+- **CI:** GitHub Actions — test on ubuntu/windows (macOS paused, see DECISIONS.md); release builds via `tauri-apps/tauri-action`.
 
 ## Repository layout
 ```

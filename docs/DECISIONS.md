@@ -2,6 +2,12 @@
 
 Decisions made on the sign-off sheet (`tools/signoff/`), newest first.
 
+## 30 Dec 2026 (no Mac check for now)
+- **Changes are checked on Windows and Linux only, for now.** GitHub often has no free Mac, so the
+  Mac check was cancelled without running and made good changes look broken. The owner asked to
+  remove it. Releases still build the Mac app, which can wait for a free Mac in the same way, but
+  the tests don't run on a Mac. To bring it back, add `macos-latest` to `ci.yml`.
+
 ## 29 Dec 2026 (files, several MOPs, several tickets)
 The owner asked to drag a file onto the Attach a MOP window, and "what if I need to add multiple
 MOPs and/or tickets?":
