@@ -41,7 +41,7 @@ npm run tauri dev      # run the desktop app (starts Vite, then the Tauri window
 npm run tauri build    # build installers into target/release/bundle/
 ```
 
-Checks (the same ones CI runs on Windows, macOS and Linux):
+Checks (the same ones CI runs on Windows and Linux):
 
 ```bash
 # in web/
