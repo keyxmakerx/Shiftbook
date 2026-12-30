@@ -1,7 +1,7 @@
 <script lang="ts">
   // A timesheet code picker. Codes can be long ("Operations › Phase 2 - Infrastructure
-  // maintenance and patching"), so the select never grows past its box and the chosen code
-  // is written out in full underneath, where it wraps instead of being cut off.
+  // maintenance and patching"), so the select never grows past its box. When the box is too
+  // narrow for the chosen code, it is written out in full underneath, where it wraps.
   import { app } from '../lib/store.svelte';
   import type { TimesheetCode } from '../lib/api';
 
@@ -28,11 +28,18 @@
   const choices = $derived(app.codes.filter((c) => !c.hidden || c.id === value));
   const chosen = $derived(app.codes.find((c) => c.id === value) ?? null);
   const shown = $derived(chosen ? full(chosen) : empty);
-  // Short enough to read in the box: no need to write it out again.
-  const LONG = 32;
+
+  // The code is measured on a hidden copy, because how much fits depends on the box and the
+  // text size. A select's own width says nothing about the text it cuts off.
+  let boxWidth = $state(0);
+  let textWidth = $state(0);
+  // The select's own padding (10px, and 30px for the arrow), with a little to spare.
+  const PADDING = 44;
+  const cutOff = $derived(boxWidth > 0 && textWidth + PADDING > boxWidth);
 </script>
 
-<div class="code-pick">
+<div class="code-pick" bind:clientWidth={boxWidth}>
+  <span class="measure" aria-hidden="true"><span bind:clientWidth={textWidth}>{shown}</span></span>
   <select
     class="text-in"
     value={value ?? ''}
@@ -45,7 +52,7 @@
       <option value={c.id}>{full(c)}</option>
     {/each}
   </select>
-  {#if shown.length > LONG}
+  {#if cutOff}
     <span class="full" aria-hidden="true">{shown}</span>
   {/if}
 </div>
@@ -58,6 +65,20 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
+    position: relative;
+  }
+
+  .measure {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .measure > span {
+    display: inline-block;
   }
 
   select {
